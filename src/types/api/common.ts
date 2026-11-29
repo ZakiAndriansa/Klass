@@ -2,6 +2,8 @@
  * Bentuk umum respons API, dipakai backend (`src/server/http`) dan frontend (`src/lib/api-client`).
  */
 
+import { z } from "zod";
+
 /** Keterangan halaman pada respons daftar. */
 export type ListMeta = {
   page: number;
@@ -23,3 +25,20 @@ export type ApiFailure = {
     details: unknown;
   };
 };
+
+/** Query daftar berhalaman, dipakai semua endpoint yang mengembalikan `meta`. */
+export const paginationSchema = z.object({
+  page: z.coerce
+    .number({ error: "Halaman harus berupa angka." })
+    .int("Halaman harus bilangan bulat.")
+    .min(1, "Halaman minimal 1.")
+    .default(1),
+  limit: z.coerce
+    .number({ error: "Limit harus berupa angka." })
+    .int("Limit harus bilangan bulat.")
+    .min(1, "Limit minimal 1.")
+    .max(100, "Limit maksimal 100.")
+    .default(20),
+});
+
+export type PaginationQuery = z.infer<typeof paginationSchema>;
