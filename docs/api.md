@@ -335,6 +335,18 @@ Menghapus subkelas dari dalam kelas.
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
 | Tipe               | Tidak ada                                            |
 
+`POST /api/v1/subclasses/{subclassId}/pj`
+
+Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas                                                              |
+| Body               | `{ "userId": "ID Pengguna" }`                                            |
+| Respons berhasil   | 201 dengan `data: SubclassPjDto`                                         |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `SubclassPjDto`, `AssignPjInput` di `src/types/api/subclass.ts`          |
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
