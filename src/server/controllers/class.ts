@@ -74,7 +74,7 @@ export async function listClassRequests(
 ): Promise<{ items: ClassRequestDto[]; meta: ListMeta }> {
   const { page, limit, status } = classRequestQuerySchema.parse(Object.fromEntries(searchParams));
 
-  await requireSuperadmin;
+  await requireSuperadmin();
 
   const { rows, total } = await classModel.listRequests({ page, limit }, { status });
 
@@ -89,7 +89,7 @@ export async function listClassRequests(
 
 /**Menolak pengajuan */
 export async function rejectClassRequests(classId: string): Promise<ClassDto> {
-  await requireSuperadmin;
+  await requireSuperadmin();
 
   const row = await classModel.rejectRequest(classId);
   if (!row) throw new NotFoundError("Pengajuan kelas tidak ditemukan.");
@@ -99,7 +99,7 @@ export async function rejectClassRequests(classId: string): Promise<ClassDto> {
 
 /**Menerima pengajuan (Yang mengajukan menjadi PJ (Admin)) */
 export async function approveClassRequests(classId: string): Promise<ClassDto> {
-  await requireSuperadmin;
+  await requireSuperadmin();
 
   const row = await classModel.approveRequest(classId);
   if (!row) throw new NotFoundError("Pengajuan kelas tidak ditemukan.");
