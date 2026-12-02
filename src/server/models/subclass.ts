@@ -168,6 +168,8 @@ export const subclassModel = {
     return db.transaction(async (transaksi) => {
       if (!(await lockClass(transaksi, classId))) return null;
       if (!(await readSubclass(transaksi, subclassId, classId))) return null;
+      const jumlahPj = await transaksi.$count(subclassPj, eq(subclassPj.subclassId, subclassId));
+      if (jumlahPj >= 2) throw new ConflictError("Subkelas ini sudah punya 2 PJ.");
       await savePj(transaksi, classId, subclassId, [userId]);
       const pj = await readPj(transaksi, subclassId, userId);
       if (!pj) throw new Error("Penanggung jawab yang baru ditunjuk tidak ditemukan.");

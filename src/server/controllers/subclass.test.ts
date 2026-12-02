@@ -629,4 +629,22 @@ describe("subkelas controller - assignPj", () => {
 
     expect(subclassModel.assignPj).not.toHaveBeenCalled();
   });
+
+  it("meneruskan ConflictError bila subkelas sudah memiliki 2 PJ", async () => {
+    const sekarang = new Date();
+    vi.mocked(subclassModel.findById).mockResolvedValue({
+      id: "sub-1",
+      classId: "kelas-abc",
+      name: "DPBO",
+      description: "Ini kelas DPBO",
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
+    vi.mocked(subclassModel.assignPj).mockRejectedValue(
+      new ConflictError("Subkelas ini sudah punya 2 PJ."),
+    );
+
+    await expect(assignPj("sub-1", { userId: "pj-ketiga" })).rejects.toThrow(ConflictError);
+  });
 });

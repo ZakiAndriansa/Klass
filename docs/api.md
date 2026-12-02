@@ -337,7 +337,7 @@ Menghapus subkelas dari dalam kelas.
 
 `POST /api/v1/subclasses/{subclassId}/pj`
 
-Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
+Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subkelas maksimal memiliki 2 PJ. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
 
 | Hal                | Isi                                                                      |
 | ------------------ | ------------------------------------------------------------------------ |
@@ -346,6 +346,8 @@ Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Pengguna 
 | Respons berhasil   | 201 dengan `data: SubclassPjDto`                                         |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
 | Tipe               | `SubclassPjDto`, `AssignPjInput` di `src/types/api/subclass.ts`          |
+
+Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
 
 ### Templat untuk endpoint baru
 
