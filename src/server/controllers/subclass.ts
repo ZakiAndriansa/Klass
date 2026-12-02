@@ -3,7 +3,13 @@ import "server-only";
 import { NotFoundError } from "@/server/http/errors";
 import { subclassModel } from "@/server/models/subclass";
 import { requireClassAdmin } from "@/server/permissions";
-import { createSubclassSchema, updateSubclassSchema, type SubclassDto } from "@/types/api/subclass";
+import {
+  assignPjSchema,
+  createSubclassSchema,
+  updateSubclassSchema,
+  type SubclassDto,
+  type SubclassPjDto,
+} from "@/types/api/subclass";
 import { requireAuth } from "@/server/auth";
 
 /**
@@ -93,4 +99,32 @@ export async function deleteSubclass(subclassId: string): Promise<null> {
   }
 
   return null;
+}
+
+/**
+ * Menunjuk seorang untuk menjadi PJ subkelas.
+ * Siapa yang boleh: Hanya Admin kelas tersebut.
+ */
+export async function assignPj(subclassId: string, bodyInput: unknown): Promise<SubclassPjDto> {
+  const input = assignPjSchema.parse(bodyInput);
+
+  await requireAuth();
+
+  const oldSubclass = await subclassModel.findById(subclassId);
+  if (!oldSubclass) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  await requireClassAdmin(oldSubclass.classId);
+
+  const getline = await subclassModel.assignPj(oldSubclass.classId, subclassId, input.userId);
+  if (!getline) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  return {
+    subclassId: getline.subclassId,
+    userId: getline.userId,
+    createdAt: getline.createdAt.toISOString(),
+  };
 }

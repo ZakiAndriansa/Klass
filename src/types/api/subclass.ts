@@ -46,6 +46,15 @@ export const updateSubclassSchema = z.object({
 
 export type UpdateSubclassInput = z.infer<typeof updateSubclassSchema>;
 
+/**
+ * SKEMA ZOD (POST /api/v1/subclasses/[subclassId]/pj)
+ */
+export const assignPjSchema = z.object({
+  userId: z.string().trim().min(1, "User ID tidak boleh kosong."),
+});
+
+export type AssignPjInput = z.infer<typeof assignPjSchema>;
+
 export type SubclassDto = {
   id: string;
   classId: string;
@@ -53,4 +62,10 @@ export type SubclassDto = {
   description: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type SubclassPjDto = {
+  subclassId: string;
+  userId: string;
+  createdAt: string;
 };

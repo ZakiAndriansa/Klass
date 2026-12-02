@@ -67,6 +67,7 @@ describe("subclassModel", () => {
       writeResult,
       readResult(kelas),
       readResult(subkelas),
+      countResult(0),
       countResult(1),
       writeResult,
       readResult(["subkelas", "anggota", sampleTime]),
@@ -86,12 +87,22 @@ describe("subclassModel", () => {
       readResult(kelas),
       readResult(subkelas),
       countResult(1),
+      countResult(1),
       duplikat,
       writeResult,
     );
 
     await expect(subclassModel.assignPj("kelas", "subkelas", "anggota")).rejects.toThrow(
       ConflictError,
+    );
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("menolak penunjukan PJ ke-3 jika subkelas sudah memiliki 2 PJ", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(subkelas), countResult(2), writeResult);
+
+    await expect(subclassModel.assignPj("kelas", "subkelas", "anggota-3")).rejects.toThrow(
+      new ConflictError("Subkelas ini sudah punya 2 PJ."),
     );
     expect(executedSql().at(-1)).toBe("rollback");
   });
