@@ -128,3 +128,25 @@ export async function assignPj(subclassId: string, bodyInput: unknown): Promise<
     createdAt: getline.createdAt.toISOString(),
   };
 }
+
+/**
+ * Mencabut seorang untuk dari PJ subkelas.
+ * Siapa yang boleh: Hanya Admin kelas tersebut.
+ */
+export async function unassignPj(subclassId: string, userId: string): Promise<null> {
+  await requireAuth();
+
+  const oldSubclass = await subclassModel.findById(subclassId);
+  if (!oldSubclass) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  await requireClassAdmin(oldSubclass.classId);
+
+  const getline = await subclassModel.unassignPj(oldSubclass.classId, subclassId, userId);
+  if (!getline) {
+    throw new NotFoundError("PJ Subkelas tidak ditemukan.");
+  }
+
+  return null;
+}
