@@ -3,7 +3,13 @@ import "server-only";
 import { NotFoundError } from "@/server/http/errors";
 import { subclassModel } from "@/server/models/subclass";
 import { requireClassAdmin } from "@/server/permissions";
-import { createSubclassSchema, updateSubclassSchema, type SubclassDto } from "@/types/api/subclass";
+import {
+  assignPjSchema,
+  createSubclassSchema,
+  updateSubclassSchema,
+  type SubclassDto,
+  type SubclassPjDto,
+} from "@/types/api/subclass";
 import { requireAuth } from "@/server/auth";
 
 /**
@@ -70,5 +76,55 @@ export async function updateSubclass(subclassId: string, bodyInput: unknown): Pr
     description: getline.description,
     createdAt: getline.createdAt.toISOString(),
     updatedAt: getline.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Menghapus subkelas dalam suatu kelas.
+ * Siapa yang boleh: Hanya Admin kelas tersebut.
+ */
+export async function deleteSubclass(subclassId: string): Promise<null> {
+  await requireAuth();
+
+  const oldSubclass = await subclassModel.findById(subclassId);
+  if (!oldSubclass) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  await requireClassAdmin(oldSubclass.classId);
+
+  const getline = await subclassModel.remove(oldSubclass.classId, subclassId);
+  if (!getline) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  return null;
+}
+
+/**
+ * Menunjuk seorang untuk menjadi PJ subkelas.
+ * Siapa yang boleh: Hanya Admin kelas tersebut.
+ */
+export async function assignPj(subclassId: string, bodyInput: unknown): Promise<SubclassPjDto> {
+  const input = assignPjSchema.parse(bodyInput);
+
+  await requireAuth();
+
+  const oldSubclass = await subclassModel.findById(subclassId);
+  if (!oldSubclass) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  await requireClassAdmin(oldSubclass.classId);
+
+  const getline = await subclassModel.assignPj(oldSubclass.classId, subclassId, input.userId);
+  if (!getline) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
+  return {
+    subclassId: getline.subclassId,
+    userId: getline.userId,
+    createdAt: getline.createdAt.toISOString(),
   };
 }
