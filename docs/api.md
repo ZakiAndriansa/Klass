@@ -323,6 +323,158 @@ Mengubah isi suatu subkelas di dalam kelas.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                 |
 | Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                      |
 
+### Kelas (F2)
+
+Tipe: `ClassDto`, `MyClassDto`, `CreateClassInput` di `src/types/api/class.ts`.
+
+`GET /api/v1/classes`
+
+Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang masih berstatus `pending` atau `rejected` belum tampil di sini, karena daftarnya dibaca dari keanggotaan.
+
+| Hal                | Isi                                              |
+| ------------------ | ------------------------------------------------ |
+| Siapa yang boleh   | Pengguna yang sudah login                        |
+| Query              | `?page=1&limit=20`                               |
+| Respons berhasil   | 200, `data` berisi `MyClassDto[]` beserta `meta` |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`               |
+| Tipe               | `MyClassDto` di `src/types/api/class.ts`         |
+
+```json
+{
+  "data": [
+    {
+      "id": "8f1c...",
+      "name": "Informatika A 2025",
+      "status": "active",
+      "isListed": true,
+      "inviteCode": null,
+      "memberLimit": null,
+      "style": null,
+      "createdAt": "2026-11-20T03:00:00.000Z",
+      "updatedAt": "2026-11-20T03:00:00.000Z",
+      "role": "admin"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+`POST /api/v1/classes`
+
+Mengajukan kelas baru. Kelas hasil pengajuan berstatus `pending`, jadi belum tampil di `GET /api/v1/classes` dan belum bisa dibuka lewat `GET /api/v1/classes/{classId}` sampai disetujui superadmin. Pengaju otomatis menjadi admin kelas itu setelah disetujui.
+
+| Hal                | Isi                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                                              |
+| Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "inviteCode"?: "IF-A-2025", "memberLimit"?: 40 }` |
+| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"`                          |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`, `CONFLICT` (kode undangan sudah dipakai kelas lain) |
+| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`       |
+
+Aturan body:
+
+1. `name` wajib, 3–50 karakter setelah spasi di tepi dibuang.
+2. `isListed` opsional, bawaan `true`. Bila `false`, `inviteCode` wajib diisi; tanpa itu dijawab `VALIDATION_ERROR`.
+3. `inviteCode` opsional, 4–32 karakter, boleh `null`. Bentuknya bebas, tidak dibuat server. `CONFLICT` bila sudah dipakai kelas lain.
+4. `memberLimit` opsional, bilangan bulat minimal 1, boleh `null` yang berarti tanpa batas.
+5. `createdBy` tidak pernah dibaca dari body; pemiliknya diambil dari sesi.
+
+`GET /api/v1/classes/{classId}`
+
+Info satu kelas beserta peran pengguna di dalamnya.
+
+| Hal                | Isi                                                                  |
+| ------------------ | -------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas, atau superadmin                                       |
+| Body               | Tidak ada                                                            |
+| Respons berhasil   | 200, `data` berbentuk `MyClassDto`                                  |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `FORBIDDEN`                            |
+| Tipe               | `MyClassDto` di `src/types/api/class.ts`                            |
+
+Kelas yang belum disetujui atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada. Kelas terdaftar yang dibuka orang luar dijawab `FORBIDDEN`; kelas tidak terdaftar dijawab `NOT_FOUND` supaya keberadaannya tidak bocor.
+
+### Antrian pengajuan kelas (F3)
+
+Tipe: `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts`.
+
+`GET /api/v1/class-requests`
+
+Antrian pengajuan kelas, berhalaman. Hanya superadmin.
+
+| Hal                | Isi                                                             |
+| ------------------ | --------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                      |
+| Query              | `?page=1&limit=20&status=pending`                               |
+| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`           |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                 |
+| Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts` |
+
+```json
+{
+  "data": [
+    {
+      "id": "8f1c...",
+      "name": "Informatika A 2025",
+      "status": "pending",
+      "isListed": false,
+      "inviteCode": "IF-A-2025",
+      "memberLimit": 40,
+      "style": null,
+      "createdAt": "2026-11-20T03:00:00.000Z",
+      "updatedAt": "2026-11-20T03:00:00.000Z",
+      "requesterName": "Ahmad"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+`status` boleh `pending`, `active`, `rejected`, atau `archived`; bila tidak dikirim, semua status ikut. `requesterName` bernilai `null` bila akun pengajunya sudah tidak ada.
+
+`POST /api/v1/class-requests/{requestId}/approve`
+
+Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi admin kelas itu.
+
+`POST /api/v1/class-requests/{requestId}/reject`
+
+Menolak pengajuan. Status kelas berubah menjadi `rejected`.
+
+| Hal                | Isi                                                                     |
+| ------------------ | ----------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                              |
+| Body               | Tidak ada                                                               |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                       |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan) |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                 |
+
+`requestId` adalah ID kelas yang sedang diajukan, sesuai aturan penamaan URL di atas. Keputusan hanya bisa diambil sekali; pengajuan yang sudah `active`, `rejected`, atau `archived` dijawab `CONFLICT`.
+
+### Kustomisasi tampilan kelas (F6)
+
+Tipe: `ClassDto`, `ClassStyle` di `src/types/api/class.ts`.
+
+`PATCH /api/v1/classes/{classId}/theme`
+
+Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu sendiri, **bukan** dibungkus `{ "style": {...} }`.
+
+| Hal                | Isi                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                             |
+| Body               | `{ "color": "#1f3b73", "textColor": "#ffffff", "logoUrl"?: null, "backgroundUrl"?: null, "bannerUrl"?: null }` |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                       |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)     |
+| Tipe               | `ClassStyle` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                              |
+
+```json
+{ "color": "#1f3b73", "textColor": "#ffffff", "logoUrl": null }
+```
+
+1. `color` dan `textColor` wajib kode heksadesimal 6 digit, misalnya `#f5c542`.
+2. `logoUrl`, `backgroundUrl`, dan `bannerUrl` opsional: tautan http atau https, maksimal 2048 karakter, boleh `null` untuk menghapus.
+3. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
+
+Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. URL kelas itu sendiri hanya melayani `GET`.
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.

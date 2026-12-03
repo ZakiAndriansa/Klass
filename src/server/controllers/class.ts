@@ -46,9 +46,9 @@ export async function createClass(input: unknown): Promise<ClassDto> {
 
 /**List kelas yang diikuti pengguna */
 export async function listMyClasses(
-  searcParams: URLSearchParams,
+  searchParams: URLSearchParams,
 ): Promise<{ items: MyClassDto[]; meta: ListMeta }> {
-  const { page, limit } = paginationSchema.parse(Object.fromEntries(searcParams));
+  const { page, limit } = paginationSchema.parse(Object.fromEntries(searchParams));
   const user = await requireAuth();
   const { rows, total } = await classModel.listByUser(user.id, { page, limit });
 
@@ -88,7 +88,7 @@ export async function listClassRequests(
 }
 
 /**Menolak pengajuan */
-export async function rejectClassRequests(classId: string): Promise<ClassDto> {
+export async function rejectClassRequest(classId: string): Promise<ClassDto> {
   await requireSuperadmin();
 
   const row = await classModel.rejectRequest(classId);
@@ -98,7 +98,7 @@ export async function rejectClassRequests(classId: string): Promise<ClassDto> {
 }
 
 /**Menerima pengajuan (Yang mengajukan menjadi PJ (Admin)) */
-export async function approveClassRequests(classId: string): Promise<ClassDto> {
+export async function approveClassRequest(classId: string): Promise<ClassDto> {
   await requireSuperadmin();
 
   const row = await classModel.approveRequest(classId);

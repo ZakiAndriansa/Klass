@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import { ZodError } from "zod";
+
 import { requireAuth } from "@/server/auth";
 import { ForbiddenError, UnauthorizedError } from "@/server/http";
 import { classModel } from "@/server/models/class";
 import { requireClassAdmin, requireClassMember, requireSuperadmin } from "@/server/permissions";
 
 import {
-  approveClassRequests,
+  approveClassRequest,
   createClass,
   getClass,
   listClassRequests,
   listMyClasses,
-  rejectClassRequests,
+  rejectClassRequest,
   updateClassTheme,
 } from "./class";
 
@@ -48,7 +48,7 @@ const superadmin = { ...pengguna, id: "user-admin", isSuperadmin: true };
 function barisKelas(ubah: Record<string, unknown> = {}) {
   return {
     id: "class-1",
-    name: "Ilmu Komputer A-2025",
+    name: "Informatika A",
     createdBy: "user-1",
     status: "pending" as const,
     isListed: true,
@@ -75,10 +75,10 @@ describe("createClass", () => {
   it("menyimpan atas nama pengguna yang login, bukan atas nama body", async () => {
     vi.mocked(classModel.create).mockResolvedValue(barisKelas() as never);
 
-    const hasil = await createClass({ name: "  Ilmu Komputer A-2025  ", createdBy: "penyusup" });
+    const hasil = await createClass({ name: "  Informatika A  ", createdBy: "penyusup" });
 
     expect(classModel.create).toHaveBeenCalledWith({
-      name: "Ilmu Komputer A-2025",
+      name: "Informatika A",
       createdBy: "user-1",
       isListed: undefined,
       inviteCode: undefined,
@@ -97,14 +97,14 @@ describe("createClass", () => {
     );
 
     await createClass({
-      name: "Ilmu Komputer A-2025",
+      name: "Informatika A",
       isListed: false,
       inviteCode: "KLS-2026",
       memberLimit: 30,
     });
 
     expect(classModel.create).toHaveBeenCalledWith({
-      name: "Ilmu Komputer A-2025",
+      name: "Informatika A",
       createdBy: "user-1",
       isListed: false,
       inviteCode: "KLS-2026",
@@ -120,9 +120,7 @@ describe("createClass", () => {
   it("menolak pengguna yang belum login", async () => {
     vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError());
 
-    await expect(createClass({ name: "Ilmu Komputer A-2025" })).rejects.toBeInstanceOf(
-      UnauthorizedError,
-    );
+    await expect(createClass({ name: "Informatika A" })).rejects.toBeInstanceOf(UnauthorizedError);
     expect(classModel.create).not.toHaveBeenCalled();
   });
 });
@@ -216,14 +214,14 @@ describe("approveClassRequest dan rejectClassRequest", () => {
       barisKelas({ status: "active" }) as never,
     );
 
-    await expect(approveClassRequests("class-1")).resolves.toMatchObject({ status: "active" });
+    await expect(approveClassRequest("class-1")).resolves.toMatchObject({ status: "active" });
     expect(classModel.approveRequest).toHaveBeenCalledWith("class-1");
   });
 
   it("melempar NotFoundError bila pengajuan tidak ada", async () => {
     vi.mocked(classModel.approveRequest).mockResolvedValue(null as never);
 
-    await expect(approveClassRequests("class-1")).rejects.toThrow(
+    await expect(approveClassRequest("class-1")).rejects.toThrow(
       "Pengajuan kelas tidak ditemukan.",
     );
   });
@@ -233,13 +231,13 @@ describe("approveClassRequest dan rejectClassRequest", () => {
       barisKelas({ status: "rejected" }) as never,
     );
 
-    await expect(rejectClassRequests("class-1")).resolves.toMatchObject({ status: "rejected" });
+    await expect(rejectClassRequest("class-1")).resolves.toMatchObject({ status: "rejected" });
   });
 
   it("menolak yang bukan superadmin", async () => {
     vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
 
-    await expect(rejectClassRequests("class-1")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(rejectClassRequest("class-1")).rejects.toBeInstanceOf(ForbiddenError);
     expect(classModel.rejectRequest).not.toHaveBeenCalled();
   });
 });
