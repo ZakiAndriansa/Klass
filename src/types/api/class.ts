@@ -29,6 +29,15 @@ export const createClassSchema = z.object({
 });
 export type CreateClassInput = z.infer<typeof createClassSchema>;
 
+/**
+ * SKEMA ZOD (PATCH /api/v1/classes/[classId])
+ *
+ * Berbeda dari `createClassSchema`, semua field opsional: yang tidak dikirim
+ * tidak diubah. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+ */
+export const updateClassSchema = createClassSchema.partial();
+export type UpdateClassInput = z.infer<typeof updateClassSchema>;
+
 export const classRequestQuerySchema = paginationSchema.extend({
   status: classStatusSchema.optional(),
 });
