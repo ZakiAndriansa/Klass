@@ -318,13 +318,9 @@ describe("updateClass", () => {
     });
   });
 
-  it("meneruskan body kosong apa adanya ke model", async () => {
-    vi.mocked(requireClassAdmin).mockResolvedValue({ role: "admin" } as never);
-    vi.mocked(classModel.updateSettings).mockResolvedValue(barisKelas() as never);
-
-    await updateClass("class-1", {});
-
-    expect(classModel.updateSettings).toHaveBeenCalledWith("class-1", {});
+  it("menolak body kosong sebelum memanggil model", async () => {
+    await expect(updateClass("class-1", {})).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
   });
 
   it("menolak nama terlalu pendek sebelum memanggil model", async () => {

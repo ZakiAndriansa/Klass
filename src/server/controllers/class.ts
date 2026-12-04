@@ -123,11 +123,11 @@ export async function updateClassTheme(classId: string, input: unknown): Promise
 
 /**Mengubah nama, isListed, inviteCode, dan memberLimit kelas */
 export async function updateClass(classId: string, input: unknown): Promise<ClassDto> {
+  // Body kosong `{}` sudah ditolak skema (400), jadi yang sampai ke sini
+  // selalu membawa minimal satu field.
   const perubahan = updateClassSchema.parse(input);
   await requireClassAdmin(classId);
 
-  // Body kosong diteruskan apa adanya. Model yang memutuskan tidak ada yang
-  // diubah lalu mengembalikan baris lama, bukan menolaknya sebagai galat.
   const row = await classModel.updateSettings(classId, perubahan);
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 

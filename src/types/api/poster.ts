@@ -33,20 +33,25 @@ export type CreatePosterInput = z.infer<typeof createPosterSchema>;
  * Semua field opsional dan tanpa nilai awal, supaya `PATCH` benar-benar parsial:
  * field yang tidak dikirim tidak diubah. `sortOrder` tidak ada di sini karena
  * urutan hanya diubah lewat `POST /api/v1/posters/reorder` sekaligus.
+ *
+ * Body kosong `{}` ditolak, sesuai aturan nomor 6 di `docs/api.md`: `PATCH` yang
+ * tidak membawa satu field pun berarti kirimannya sendiri yang salah.
  */
-export const updatePosterSchema = z.object({
-  title: z
-    .string({ error: "Judul poster wajib berupa teks." })
-    .trim()
-    .min(1, "Judul poster tidak boleh kosong.")
-    .max(150, "Judul poster maksimal 150 karakter.")
-    .optional(),
-  imageUrl: z
-    .url({ protocol: /^https?$/, error: "imageUrl harus tautan http atau https." })
-    .max(2048, "imageUrl maksimal 2048 karakter.")
-    .optional(),
-  isActive: z.boolean({ error: "isActive harus berupa boolean." }).optional(),
-});
+export const updatePosterSchema = z
+  .object({
+    title: z
+      .string({ error: "Judul poster wajib berupa teks." })
+      .trim()
+      .min(1, "Judul poster tidak boleh kosong.")
+      .max(150, "Judul poster maksimal 150 karakter.")
+      .optional(),
+    imageUrl: z
+      .url({ protocol: /^https?$/, error: "imageUrl harus tautan http atau https." })
+      .max(2048, "imageUrl maksimal 2048 karakter.")
+      .optional(),
+    isActive: z.boolean({ error: "isActive harus berupa boolean." }).optional(),
+  })
+  .refine((isi) => Object.keys(isi).length > 0, "Kirim minimal satu field untuk diubah.");
 export type UpdatePosterInput = z.infer<typeof updatePosterSchema>;
 
 /**

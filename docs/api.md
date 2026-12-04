@@ -595,7 +595,7 @@ Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lew
 { "name": "Informatika B", "memberLimit": 40 }
 ```
 
-1. Semua field opsional. Field yang tidak dikirim tidak diubah, dan body `{}` tidak mengubah apa pun tetapi tetap dijawab 200 dengan baris lama.
+1. Semua field opsional. Field yang tidak dikirim tidak diubah. Body kosong `{}` ditolak `VALIDATION_ERROR` (400), jadi model tidak pernah dipanggil tanpa satu field pun.
 2. Bila dikirim, `name` 3–50 karakter dan `inviteCode` 4–32 karakter.
 3. `isListed: false` tanpa `inviteCode` yang tersimpan maupun yang dikirim dijawab `VALIDATION_ERROR`.
 4. `memberLimit: null` berarti tanpa batas. Nilai yang lebih kecil dari jumlah anggota sekarang tidak ditolak saat disimpan, tetapi `join` berikutnya dijawab `CONFLICT` sampai jumlahnya turun.
@@ -841,7 +841,7 @@ Mengubah judul, gambar, atau keadaan aktif poster.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                     |
 | Tipe               | `UpdatePosterInput` (masukan), `PosterDto` (keluaran) di `src/types/api/poster.ts`               |
 
-1. Semua field opsional. Field yang tidak dikirim tidak diubah, dan body `{}` tidak mengubah apa pun tetapi tetap dijawab 200 dengan baris lama.
+1. Semua field opsional. Field yang tidak dikirim tidak diubah. Body kosong `{}` ditolak `VALIDATION_ERROR` (400), jadi model tidak pernah dipanggil tanpa satu field pun.
 2. Bila dikirim, `title` 1–150 karakter dan `imageUrl` tautan http atau https maksimal 2048 karakter.
 3. `sortOrder` tidak ada di sini. Urutan hanya diubah lewat `POST /api/v1/posters/reorder`.
 

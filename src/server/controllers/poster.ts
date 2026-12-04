@@ -63,11 +63,11 @@ export async function createPoster(input: unknown): Promise<PosterDto> {
  * Siapa yang boleh: Superadmin
  */
 export async function updatePoster(posterId: string, input: unknown): Promise<PosterDto> {
+  // Body kosong `{}` sudah ditolak skema (400), jadi yang sampai ke sini
+  // selalu membawa minimal satu field.
   const perubahan = updatePosterSchema.parse(input);
   await requireSuperadmin();
 
-  // Body kosong diteruskan apa adanya. Model yang memutuskan tidak ada yang
-  // diubah lalu mengembalikan baris lama, bukan menolaknya sebagai galat.
   const row = await posterModel.update(posterId, perubahan);
   if (!row) throw new NotFoundError("Poster tidak ditemukan.");
 

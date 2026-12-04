@@ -34,8 +34,13 @@ export type CreateClassInput = z.infer<typeof createClassSchema>;
  *
  * Berbeda dari `createClassSchema`, semua field opsional: yang tidak dikirim
  * tidak diubah. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+ *
+ * Body kosong `{}` ditolak, sesuai aturan nomor 6 di `docs/api.md`: `PATCH` yang
+ * tidak membawa satu field pun berarti kirimannya sendiri yang salah.
  */
-export const updateClassSchema = createClassSchema.partial();
+export const updateClassSchema = createClassSchema
+  .partial()
+  .refine((isi) => Object.keys(isi).length > 0, "Kirim minimal satu field untuk diubah.");
 export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 
 /**

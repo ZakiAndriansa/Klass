@@ -54,7 +54,10 @@ beforeEach(() => {
 
 describe("listPosters", () => {
   it("menampilkan poster aktif tanpa meminta login", async () => {
-    vi.mocked(posterModel.listActive).mockResolvedValue({ rows: [barisPoster()], total: 1 } as never);
+    vi.mocked(posterModel.listActive).mockResolvedValue({
+      rows: [barisPoster()],
+      total: 1,
+    } as never);
 
     const hasil = await listPosters(kueri());
 
@@ -206,12 +209,9 @@ describe("updatePoster", () => {
     expect(hasil).toMatchObject({ id: "poster-1", title: "Judul Baru" });
   });
 
-  it("meneruskan body kosong apa adanya ke model", async () => {
-    vi.mocked(posterModel.update).mockResolvedValue(barisPoster() as never);
-
-    await updatePoster("poster-1", {});
-
-    expect(posterModel.update).toHaveBeenCalledWith("poster-1", {});
+  it("menolak body kosong sebelum memanggil model", async () => {
+    await expect(updatePoster("poster-1", {})).rejects.toBeInstanceOf(ZodError);
+    expect(posterModel.update).not.toHaveBeenCalled();
   });
 
   it("mengubah keadaan aktif poster", async () => {
@@ -319,9 +319,9 @@ describe("reorderPosters", () => {
   });
 
   it("menolak sortOrder negatif sebelum memanggil model", async () => {
-    await expect(reorderPosters({ items: [{ id: "poster-1", sortOrder: -1 }] })).rejects.toBeInstanceOf(
-      ZodError,
-    );
+    await expect(
+      reorderPosters({ items: [{ id: "poster-1", sortOrder: -1 }] }),
+    ).rejects.toBeInstanceOf(ZodError);
     expect(posterModel.reorder).not.toHaveBeenCalled();
   });
 
