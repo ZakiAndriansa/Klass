@@ -558,6 +558,99 @@ Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu 
 
 Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. URL kelas itu sendiri hanya melayani `GET`.
 
+### Undangan admin (F3)
+
+Tipe: `AdminInviteDto`, `CreateAdminInviteInput`, `AcceptAdminInviteInput` di `src/types/api/admin-invite.ts`.
+
+Alurnya dua sisi. Superadmin mengundang lewat email (PRD F3), lalu orang yang emailnya cocok menerima undangan itu setelah ia login. Undangan hanya aktif saat penerimanya masuk, bukan saat diundang.
+
+`POST /api/v1/classes/{classId}/admin-invites`
+
+Mengundang seseorang menjadi admin kelas lewat email.
+
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                    |
+| Body               | `{ "email": "orang@example.com" }` — wajib, maksimal 255 karakter             |
+| Respons berhasil   | 201, `data` berbentuk `AdminInviteDto` dengan `status: "pending"`             |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`      |
+| Tipe               | `AdminInviteDto`, `CreateAdminInviteInput` di `src/types/api/admin-invite.ts` |
+
+```json
+{
+  "data": {
+    "id": "2b9e...",
+    "classId": "8f1c...",
+    "email": "orang@example.com",
+    "status": "pending",
+    "invitedBy": "user-1",
+    "createdAt": "2026-11-20T03:00:00.000Z"
+  }
+}
+```
+
+`CONFLICT` terjadi bila email itu masih punya undangan `pending` di kelas yang sama. Undangan yang sudah `accepted` atau `revoked` boleh diundang lagi; barisnya dipakai ulang, bukan dibuat baru. `invitedBy` diambil dari sesi, tidak pernah dari body.
+
+Kelasnya harus sudah `active`. Kelas yang tidak ada, masih `pending`, `rejected`, atau `archived` dijawab `NOT_FOUND`.
+
+`GET /api/v1/classes/{classId}/admin-invites`
+
+Daftar undangan admin di satu kelas, berhalaman, termasuk yang sudah diterima dan dicabut.
+
+| Hal                | Isi                                                          |
+| ------------------ | ------------------------------------------------------------ |
+| Siapa yang boleh   | Superadmin                                                   |
+| Query              | `?page=1&limit=20`                                           |
+| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta`         |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR` |
+| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`          |
+
+`DELETE /api/v1/classes/{classId}/admin-invites/{inviteId}`
+
+Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa dicabut. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                           |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/admin-invites`
+
+Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` yang dikembalikan.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                            |
+| Query              | `?page=1&limit=20`                                   |
+| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta` |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                   |
+| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`  |
+
+Pencocokan memakai email dari sesi, jadi pengguna hanya melihat undangan yang memang ditujukan kepadanya. Alamat ini sengaja tidak berada di bawah `/classes/...` supaya penerima tidak perlu tahu `classId` lebih dulu; ia membacanya dari `classId` di tiap baris.
+
+`POST /api/v1/admin-invites/{inviteId}/accept`
+
+Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berubah menjadi `accepted`.
+
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login dengan email yang sama dengan undangannya           |
+| Body               | `{ "classId": "8f1c..." }` — wajib                                            |
+| Respons berhasil   | 200, `data` berbentuk `AdminInviteDto` dengan `status: "accepted"`            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`                   |
+| Tipe               | `AdminInviteDto`, `AcceptAdminInviteInput` di `src/types/api/admin-invite.ts` |
+
+```json
+{ "classId": "8f1c..." }
+```
+
+`classId` ada di body, bukan di URL, karena URL penerimaan sengaja tidak bersarang lebih dari dua tingkat (lihat bagian "Penamaan URL"). Model mencocokkan `inviteId`, `classId`, dan email sesi sekaligus, jadi `classId` kelas lain dijawab `NOT_FOUND`, bukan diterima diam-diam. Email diambil dari sesi; body yang menyelipkan `email` orang lain tidak berpengaruh.
+
+`CONFLICT` terjadi bila kelasnya sudah diarsipkan, pengguna diblokir dari kelas itu, atau kelas sudah penuh. Kelas yang masih `pending` atau `rejected` juga dijawab `NOT_FOUND`.
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
