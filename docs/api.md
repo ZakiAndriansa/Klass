@@ -10,6 +10,8 @@ Alamat dasar: `/api/v1`
 2. Sumber daya bersarang paling dalam dua tingkat: `/classes/{classId}/subclasses`, lalu `/subclasses/{subclassId}/materials`.
 3. Aksi yang bukan CRUD memakai sub-sumber-daya dengan POST: `POST /classes/{classId}/join`, `POST /class-requests/{id}/approve`.
 4. Daftar selalu berhalaman: `?page=1&limit=20`, batas atas `limit` 100.
+5. Bila sebuah aksi butuh ID kedua yang tidak muat di URL dua tingkat, ID itu dikirim di body, bukan di query: `POST /admin-invites/{inviteId}/accept` dengan `{ "classId": "..." }`. Query hanya dipakai untuk membaca daftar.
+6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Pengecualian lama: `PATCH /profile`, yang masih mewajibkan `name`.
 
 ## Penamaan field
 
@@ -100,6 +102,25 @@ Yang perlu diingat frontend:
 3. **Di Server Component**, panggil controller lewat `forPage()` dari `@/server/permissions`. Fungsi itu mengubah penolakan menjadi perpindahan halaman seperti tabel di atas.
 
 ## Daftar endpoint
+
+### Sudah diputuskan, belum dibuat (F4 dan F5)
+
+Bentuk URL di bawah sudah disetujui Zaki pada 4 Desember 2026 (alasannya di `docs/keputusan.md`). Pembuatnya memindahkan baris yang dikerjakan menjadi bagian lengkap memakai templat di akhir dokumen, lalu menghapusnya dari tabel ini.
+
+| URL                                                 | Kegunaan                         | Siapa yang boleh | Body                                     |
+| --------------------------------------------------- | -------------------------------- | ---------------- | ---------------------------------------- |
+| `PATCH /api/v1/classes/{classId}`                   | Mengubah pengaturan kelas        | Admin kelas      | `{ "name"?: "...", "memberLimit"?: 40 }` |
+| `DELETE /api/v1/classes/{classId}/members/{userId}` | Mengeluarkan anggota (kick)      | Admin kelas      | Tidak ada                                |
+| `POST /api/v1/classes/{classId}/bans`               | Mengeluarkan sekaligus memblokir | Admin kelas      | `{ "userId": "...", "reason"?: "..." }`  |
+| `DELETE /api/v1/classes/{classId}/bans/{userId}`    | Membuka blokir                   | Admin kelas      | Tidak ada                                |
+
+Yang mengikat pembuatnya:
+
+1. `PATCH /classes/{classId}` tidak menerima `style`. Tampilan kelas (F6) tetap lewat `PATCH /classes/{classId}/theme`.
+2. `name` bila dikirim memakai aturan yang sama dengan `POST /classes` (3 sampai 50 karakter), dari satu definisi yang sama.
+3. `memberLimit: null` berarti tanpa batas. Batas boleh lebih kecil dari jumlah anggota sekarang: anggota lama tetap, hanya yang baru bergabung dijawab 409.
+4. Kick dan blokir ditolak 409 bila sasarannya admin terakhir di kelas itu. Yang bisa diblokir hanya orang yang masih menjadi anggota.
+5. Tidak ada URL untuk menaikkan anggota menjadi admin atau menurunkannya. Admin baru hanya lewat undangan (F3).
 
 ### Kesehatan
 
@@ -349,6 +370,42 @@ Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subk
 
 Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
 
+`DELETE /api/v1/subclasses/{subclassId}/pj/{userId}`
+
+Mencabut role PJ dari user di subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                          |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/classes/{classId}/subclasses`
+
+Mengambil daftar subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": SubclassDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `SubclassDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`)    |
+
+`GET /api/v1/subclasses/{subclassId}/pj`
+
+Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                         |
+| ------------------ | --------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)    |
+| Body               | Tidak ada                                                                   |
+| Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
+| Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
+
 ### Kelas (F2)
 
 Tipe: `ClassDto`, `MyClassDto`, `CreateClassInput` di `src/types/api/class.ts`.
@@ -389,13 +446,13 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
 
 Mengajukan kelas baru. Kelas hasil pengajuan berstatus `pending`, jadi belum tampil di `GET /api/v1/classes` dan belum bisa dibuka lewat `GET /api/v1/classes/{classId}` sampai disetujui superadmin. Pengaju otomatis menjadi admin kelas itu setelah disetujui.
 
-| Hal                | Isi                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Pengguna yang sudah login                                                              |
+| Hal                | Isi                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Pengguna yang sudah login                                                                              |
 | Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "inviteCode"?: "IF-A-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"`                          |
-| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`, `CONFLICT` (kode undangan sudah dipakai kelas lain) |
-| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`       |
+| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"`                                            |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`, `CONFLICT` (kode undangan sudah dipakai kelas lain)                |
+| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                        |
 
 Aturan body:
 
@@ -409,13 +466,13 @@ Aturan body:
 
 Info satu kelas beserta peran pengguna di dalamnya.
 
-| Hal                | Isi                                                                  |
-| ------------------ | -------------------------------------------------------------------- |
-| Siapa yang boleh   | Anggota kelas, atau superadmin                                       |
-| Body               | Tidak ada                                                            |
-| Respons berhasil   | 200, `data` berbentuk `MyClassDto`                                  |
-| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `FORBIDDEN`                            |
-| Tipe               | `MyClassDto` di `src/types/api/class.ts`                            |
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Anggota kelas, atau superadmin           |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200, `data` berbentuk `MyClassDto`       |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `FORBIDDEN` |
+| Tipe               | `MyClassDto` di `src/types/api/class.ts` |
 
 Kelas yang belum disetujui atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada. Kelas terdaftar yang dibuka orang luar dijawab `FORBIDDEN`; kelas tidak terdaftar dijawab `NOT_FOUND` supaya keberadaannya tidak bocor.
 
@@ -427,12 +484,12 @@ Tipe: `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts`.
 
 Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 
-| Hal                | Isi                                                             |
-| ------------------ | --------------------------------------------------------------- |
-| Siapa yang boleh   | Superadmin                                                      |
-| Query              | `?page=1&limit=20&status=pending`                               |
-| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`           |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                 |
+| Hal                | Isi                                                                |
+| ------------------ | ------------------------------------------------------------------ |
+| Siapa yang boleh   | Superadmin                                                         |
+| Query              | `?page=1&limit=20&status=pending`                                  |
+| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`              |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                    |
 | Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts` |
 
 ```json
@@ -465,13 +522,13 @@ Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi 
 
 Menolak pengajuan. Status kelas berubah menjadi `rejected`.
 
-| Hal                | Isi                                                                     |
-| ------------------ | ----------------------------------------------------------------------- |
-| Siapa yang boleh   | Superadmin                                                              |
-| Body               | Tidak ada                                                               |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                       |
+| Hal                | Isi                                                                               |
+| ------------------ | --------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                        |
+| Body               | Tidak ada                                                                         |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                  |
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan) |
-| Tipe               | `ClassDto` di `src/types/api/class.ts`                                 |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                            |
 
 `requestId` adalah ID kelas yang sedang diajukan, sesuai aturan penamaan URL di atas. Keputusan hanya bisa diambil sekali; pengajuan yang sudah `active`, `rejected`, atau `archived` dijawab `CONFLICT`.
 
@@ -483,13 +540,13 @@ Tipe: `ClassDto`, `ClassStyle` di `src/types/api/class.ts`.
 
 Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu sendiri, **bukan** dibungkus `{ "style": {...} }`.
 
-| Hal                | Isi                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                             |
+| Hal                | Isi                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                                    |
 | Body               | `{ "color": "#1f3b73", "textColor": "#ffffff", "logoUrl"?: null, "backgroundUrl"?: null, "bannerUrl"?: null }` |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                       |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)     |
-| Tipe               | `ClassStyle` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                              |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                               |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)              |
+| Tipe               | `ClassStyle` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                                      |
 
 ```json
 { "color": "#1f3b73", "textColor": "#ffffff", "logoUrl": null }
