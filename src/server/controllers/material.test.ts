@@ -8,21 +8,36 @@ import {
   UnauthorizedError,
 } from "@/server/http/errors";
 import { materialModel } from "@/server/models/material";
-import { requireSubclassManager } from "@/server/permissions";
+import {
+  requireClassMember,
+  requireSubclassManager,
+  requireSubclassMember,
+} from "@/server/permissions";
 
-import { createMaterial, removeMaterial } from "@/server/controllers/material";
+import {
+  createMaterial,
+  removeMaterial,
+  getMaterial,
+  listMaterials,
+  listMaterialsByClass,
+} from "@/server/controllers/material";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/material", () => ({
   materialModel: {
     create: vi.fn(),
     remove: vi.fn(),
+    findById: vi.fn(),
+    listBySubclass: vi.fn(),
+    listByClass: vi.fn(),
   },
 }));
 
 // Mocking lapisan izin Zaki
 vi.mock("@/server/permissions", () => ({
+  requireClassMember: vi.fn(),
   requireSubclassManager: vi.fn(),
+  requireSubclassMember: vi.fn(),
 }));
 
 type AksesPengelola = Awaited<ReturnType<typeof requireSubclassManager>>;
@@ -403,5 +418,222 @@ describe("materi controller - removeMaterial", () => {
     vi.mocked(materialModel.remove).mockResolvedValue(false);
 
     await expect(removeMaterial("sub-1", "mat-palsu")).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("materi controller - listMaterials", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil daftar materi subkelas dengan pagination bawaan bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(materialModel.listBySubclass).mockResolvedValue({
+      rows: [
+        {
+          id: "mat-1",
+          subclassId: "sub-1",
+          uploadedBy: "user-pj",
+          title: "Bab 1 Normalisasi",
+          fileUrl: null,
+          linkUrl: "https://example.test/bab-1",
+          fileName: null,
+          fileSize: null,
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listMaterials("sub-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(materialModel.listBySubclass).toHaveBeenCalledWith("sub-1", {
+      page: 1,
+      limit: 20,
+    });
+    expect(hasil).toEqual({
+      data: [
+        {
+          id: "mat-1",
+          subclassId: "sub-1",
+          uploadedBy: "user-pj",
+          title: "Bab 1 Normalisasi",
+          fileUrl: null,
+          linkUrl: "https://example.test/bab-1",
+          fileName: null,
+          fileSize: null,
+          createdAt: sekarang.toISOString(),
+          updatedAt: sekarang.toISOString(),
+        },
+      ],
+      meta: { page: 1, limit: 20, total: 1 },
+    });
+  });
+
+  it("menerima query page dan limit dalam bentuk string dari URL", async () => {
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(materialModel.listBySubclass).mockResolvedValue({ rows: [], total: 0 });
+
+    const hasil = await listMaterials("sub-1", { page: "2", limit: "10" });
+
+    expect(materialModel.listBySubclass).toHaveBeenCalledWith("sub-1", {
+      page: 2,
+      limit: 10,
+    });
+    expect(hasil.meta).toEqual({ page: 2, limit: 10, total: 0 });
+  });
+
+  it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(listMaterials("sub-1")).rejects.toThrow(UnauthorizedError);
+    expect(materialModel.listBySubclass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listMaterials("sub-1")).rejects.toThrow(ForbiddenError);
+    expect(materialModel.listBySubclass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query limit melebihi 100 (validasi Zod)", async () => {
+    await expect(listMaterials("sub-1", { limit: "101" })).rejects.toThrow(ZodError);
+    expect(requireSubclassMember).not.toHaveBeenCalled();
+    expect(materialModel.listBySubclass).not.toHaveBeenCalled();
+  });
+});
+
+describe("materi controller - getMaterial", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil detail materi bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(materialModel.findById).mockResolvedValue({
+      id: "mat-1",
+      subclassId: "sub-1",
+      uploadedBy: "user-pj",
+      title: "Bab 1 Normalisasi",
+      fileUrl: null,
+      linkUrl: "https://example.test/bab-1",
+      fileName: null,
+      fileSize: null,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await getMaterial("sub-1", "mat-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(materialModel.findById).toHaveBeenCalledWith("sub-1", "mat-1");
+    expect(hasil).toEqual({
+      id: "mat-1",
+      subclassId: "sub-1",
+      uploadedBy: "user-pj",
+      title: "Bab 1 Normalisasi",
+      fileUrl: null,
+      linkUrl: "https://example.test/bab-1",
+      fileName: null,
+      fileSize: null,
+      createdAt: sekarang.toISOString(),
+      updatedAt: sekarang.toISOString(),
+    });
+  });
+
+  it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(getMaterial("sub-1", "mat-1")).rejects.toThrow(UnauthorizedError);
+    expect(materialModel.findById).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(getMaterial("sub-1", "mat-1")).rejects.toThrow(ForbiddenError);
+    expect(materialModel.findById).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila materi tidak ditemukan di database", async () => {
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(materialModel.findById).mockResolvedValue(null as never);
+
+    await expect(getMaterial("sub-1", "mat-palsu")).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("materi controller - listMaterialsByClass", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil seluruh daftar materi kelas bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireClassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(materialModel.listByClass).mockResolvedValue({
+      rows: [
+        {
+          id: "mat-1",
+          subclassId: "sub-1",
+          uploadedBy: "user-pj",
+          title: "Bab 1 Normalisasi",
+          fileUrl: null,
+          linkUrl: "https://example.test/bab-1",
+          fileName: null,
+          fileSize: null,
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listMaterialsByClass("kelas-abc", { page: "1", limit: "20" });
+
+    expect(requireClassMember).toHaveBeenCalledWith("kelas-abc");
+    expect(materialModel.listByClass).toHaveBeenCalledWith("kelas-abc", {
+      page: 1,
+      limit: 20,
+    });
+    expect(hasil.meta).toEqual({ page: 1, limit: 20, total: 1 });
+    expect(hasil.data).toHaveLength(1);
+  });
+
+  it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
+    vi.mocked(requireClassMember).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(listMaterialsByClass("kelas-abc")).rejects.toThrow(UnauthorizedError);
+    expect(materialModel.listByClass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireClassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listMaterialsByClass("kelas-abc")).rejects.toThrow(ForbiddenError);
+    expect(materialModel.listByClass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query page tidak valid (validasi Zod)", async () => {
+    await expect(listMaterialsByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
+    expect(requireClassMember).not.toHaveBeenCalled();
+    expect(materialModel.listByClass).not.toHaveBeenCalled();
   });
 });
