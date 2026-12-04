@@ -1,0 +1,289 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+
+import { requireAuth } from "@/server/auth";
+import { ForbiddenError, UnauthorizedError } from "@/server/http";
+import { classModel } from "@/server/models/class";
+import { requireClassAdmin, requireClassMember, requireSuperadmin } from "@/server/permissions";
+
+import {
+  approveClassRequest,
+  createClass,
+  getClass,
+  listClassRequests,
+  listMyClasses,
+  rejectClassRequest,
+  updateClassTheme,
+} from "./class";
+
+vi.mock("@/server/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("@/server/permissions", () => ({
+  requireClassAdmin: vi.fn(),
+  requireClassMember: vi.fn(),
+  requireSuperadmin: vi.fn(),
+}));
+vi.mock("@/server/models/class", () => ({
+  classModel: {
+    create: vi.fn(),
+    listByUser: vi.fn(),
+    listRequests: vi.fn(),
+    approveRequest: vi.fn(),
+    rejectRequest: vi.fn(),
+    updateSettings: vi.fn(),
+  },
+}));
+
+const waktu = new Date("2026-11-22T03:00:00Z");
+
+const pengguna = {
+  id: "user-1",
+  name: "Ahmad",
+  email: "ahmad@example.com",
+  image: null as string | null,
+  isSuperadmin: false,
+};
+
+const superadmin = { ...pengguna, id: "user-admin", isSuperadmin: true };
+
+function barisKelas(ubah: Record<string, unknown> = {}) {
+  return {
+    id: "class-1",
+    name: "Informatika A",
+    createdBy: "user-1",
+    status: "pending" as const,
+    isListed: true,
+    inviteCode: null,
+    memberLimit: null,
+    style: null,
+    createdAt: waktu,
+    updatedAt: waktu,
+    ...ubah,
+  };
+}
+
+function kueri(isi = "") {
+  return new URLSearchParams(isi);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(requireAuth).mockResolvedValue(pengguna as never);
+  vi.mocked(requireSuperadmin).mockResolvedValue(superadmin as never);
+});
+
+describe("createClass", () => {
+  it("menyimpan atas nama pengguna yang login, bukan atas nama body", async () => {
+    vi.mocked(classModel.create).mockResolvedValue(barisKelas() as never);
+
+    const hasil = await createClass({ name: "  Informatika A  ", createdBy: "penyusup" });
+
+    expect(classModel.create).toHaveBeenCalledWith({
+      name: "Informatika A",
+      createdBy: "user-1",
+      isListed: undefined,
+      inviteCode: undefined,
+      memberLimit: undefined,
+    });
+    expect(hasil).toMatchObject({
+      id: "class-1",
+      status: "pending",
+      createdAt: waktu.toISOString(),
+    });
+  });
+
+  it("meneruskan isListed, inviteCode, dan memberLimit bila dikirim", async () => {
+    vi.mocked(classModel.create).mockResolvedValue(
+      barisKelas({ isListed: false, inviteCode: "KLS-2026", memberLimit: 30 }) as never,
+    );
+
+    await createClass({
+      name: "Informatika A",
+      isListed: false,
+      inviteCode: "KLS-2026",
+      memberLimit: 30,
+    });
+
+    expect(classModel.create).toHaveBeenCalledWith({
+      name: "Informatika A",
+      createdBy: "user-1",
+      isListed: false,
+      inviteCode: "KLS-2026",
+      memberLimit: 30,
+    });
+  });
+
+  it("menolak nama terlalu pendek sebelum memanggil model", async () => {
+    await expect(createClass({ name: "ab" })).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.create).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengguna yang belum login", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError());
+
+    await expect(createClass({ name: "Informatika A" })).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(classModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMyClasses", () => {
+  it("memakai halaman baku dan mengembalikan kelas beserta perannya", async () => {
+    vi.mocked(classModel.listByUser).mockResolvedValue({
+      rows: [{ classData: barisKelas({ status: "active" }), role: "admin" }],
+      total: 1,
+    } as never);
+
+    const hasil = await listMyClasses(kueri());
+
+    expect(classModel.listByUser).toHaveBeenCalledWith("user-1", { page: 1, limit: 20 });
+    expect(hasil.meta).toEqual({ page: 1, limit: 20, total: 1 });
+    expect(hasil.items[0]).toMatchObject({ id: "class-1", status: "active", role: "admin" });
+  });
+
+  it("membaca page dan limit dari query", async () => {
+    vi.mocked(classModel.listByUser).mockResolvedValue({ rows: [], total: 0 } as never);
+
+    await listMyClasses(kueri("page=3&limit=50"));
+
+    expect(classModel.listByUser).toHaveBeenCalledWith("user-1", { page: 3, limit: 50 });
+  });
+
+  it("menolak limit di atas 100 sebelum memanggil model", async () => {
+    await expect(listMyClasses(kueri("limit=101"))).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.listByUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("getClass", () => {
+  it("mengembalikan kelas dan peran dari lapisan izin", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue({
+      classData: barisKelas({ status: "active" }),
+      role: "member",
+    } as never);
+
+    await expect(getClass("class-1")).resolves.toMatchObject({
+      id: "class-1",
+      role: "member",
+    });
+    expect(requireClassMember).toHaveBeenCalledWith("class-1");
+  });
+
+  it("memberi role null kepada superadmin yang bukan anggota", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue({
+      classData: barisKelas({ status: "active" }),
+      role: null,
+    } as never);
+
+    await expect(getClass("class-1")).resolves.toMatchObject({
+      id: "class-1",
+      role: null,
+    });
+  });
+
+  it("meneruskan penolakan izin apa adanya", async () => {
+    vi.mocked(requireClassMember).mockRejectedValue(new ForbiddenError());
+
+    await expect(getClass("class-1")).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("listClassRequests", () => {
+  it("membaca antrean sebagai superadmin, lengkap dengan nama pengaju", async () => {
+    vi.mocked(classModel.listRequests).mockResolvedValue({
+      rows: [{ classData: barisKelas(), requesterName: "Ahmad" }],
+      total: 1,
+    } as never);
+
+    const hasil = await listClassRequests(kueri());
+
+    expect(requireSuperadmin).toHaveBeenCalled();
+    expect(classModel.listRequests).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      { status: undefined },
+    );
+    expect(hasil.items[0]).toMatchObject({ id: "class-1", requesterName: "Ahmad" });
+  });
+
+  it("meneruskan filter status dari query", async () => {
+    vi.mocked(classModel.listRequests).mockResolvedValue({ rows: [], total: 0 } as never);
+
+    await listClassRequests(kueri("status=rejected"));
+
+    expect(classModel.listRequests).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      { status: "rejected" },
+    );
+  });
+
+  it("menolak status yang tidak dikenal", async () => {
+    await expect(listClassRequests(kueri("status=selesai"))).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.listRequests).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveClassRequest dan rejectClassRequest", () => {
+  it("mengembalikan kelas yang sudah aktif setelah disetujui", async () => {
+    vi.mocked(classModel.approveRequest).mockResolvedValue(
+      barisKelas({ status: "active" }) as never,
+    );
+
+    await expect(approveClassRequest("class-1")).resolves.toMatchObject({ status: "active" });
+    expect(classModel.approveRequest).toHaveBeenCalledWith("class-1");
+  });
+
+  it("melempar NotFoundError bila pengajuan tidak ada", async () => {
+    vi.mocked(classModel.approveRequest).mockResolvedValue(null as never);
+
+    await expect(approveClassRequest("class-1")).rejects.toThrow(
+      "Pengajuan kelas tidak ditemukan.",
+    );
+  });
+
+  it("mengembalikan kelas berstatus rejected setelah ditolak", async () => {
+    vi.mocked(classModel.rejectRequest).mockResolvedValue(
+      barisKelas({ status: "rejected" }) as never,
+    );
+
+    await expect(rejectClassRequest("class-1")).resolves.toMatchObject({ status: "rejected" });
+  });
+
+  it("menolak yang bukan superadmin", async () => {
+    vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(rejectClassRequest("class-1")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(classModel.rejectRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateClassTheme", () => {
+  it("menyimpan style setelah izin admin lolos", async () => {
+    const style = { color: "#f5c542", textColor: "#1c1917", bannerUrl: null };
+    vi.mocked(requireClassAdmin).mockResolvedValue({ role: "admin" } as never);
+    vi.mocked(classModel.updateSettings).mockResolvedValue(barisKelas({ style }) as never);
+
+    await expect(updateClassTheme("class-1", style)).resolves.toMatchObject({ style });
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(classModel.updateSettings).toHaveBeenCalledWith("class-1", { style });
+  });
+
+  it("menolak warna dengan kontras di bawah 4,5:1", async () => {
+    await expect(
+      updateClassTheme("class-1", { color: "#777777", textColor: "#888888" }),
+    ).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("menolak warna yang bukan heksadesimal 6 digit", async () => {
+    await expect(
+      updateClassTheme("class-1", { color: "#fc0", textColor: "#1c1917" }),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("menolak yang bukan admin kelas", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(
+      updateClassTheme("class-1", { color: "#f5c542", textColor: "#1c1917" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+});

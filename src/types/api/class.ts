@@ -1,0 +1,111 @@
+import { z } from "zod";
+
+import type { ClassRole } from "./class-access";
+import { paginationSchema } from "./common";
+
+export const classStatusSchema = z.enum(["pending", "active", "rejected", "archived"]);
+export type ClassStatus = z.infer<typeof classStatusSchema>;
+
+export const createClassSchema = z.object({
+  name: z
+    .string({ error: "Nama kelas wajib diisi." })
+    .trim()
+    .min(3, "Nama kelas minimal 3 karakter.")
+    .max(50, "Nama kelas maksimal 50 karakter"),
+  isListed: z.boolean({ error: "isListed harus berupa boolean." }).optional(),
+  inviteCode: z
+    .string({ error: "Kode undangan harus berupa teks." })
+    .trim()
+    .min(4, "Kode undangan minimal 4 karakter.")
+    .max(32, "Kode undangan maksimal 32 karakter.")
+    .nullable()
+    .optional(),
+  memberLimit: z
+    .number({ error: "Batas anggota harus berupa angka." })
+    .int("Batas anggota harus bilangan bulat.")
+    .min(1, "Batas anggota minimal 1 orang.")
+    .nullable()
+    .optional(),
+});
+export type CreateClassInput = z.infer<typeof createClassSchema>;
+
+export const classRequestQuerySchema = paginationSchema.extend({
+  status: classStatusSchema.optional(),
+});
+export type ClassRequestQuery = z.infer<typeof classRequestQuerySchema>;
+
+const warnaHex = z
+  .string({ error: "Warna wajib diisi." })
+  .regex(/^#[0-9a-fA-F]{6}$/, "Warna harus kode heksadesimal 6 digit, mis. #f5c542.");
+
+/** Kanal warna 0–255 menjadi terang relatif menurut WCAG 2.1. */
+function terangRelatif(nilai: number): number {
+  const kanal = nilai / 255;
+  return kanal <= 0.03928 ? kanal / 12.92 : ((kanal + 0.055) / 1.055) ** 2.4;
+}
+
+function luminans(hex: string): number {
+  const angka = Number.parseInt(hex.slice(1), 16);
+  return (
+    0.2126 * terangRelatif((angka >> 16) & 255) +
+    0.7152 * terangRelatif((angka >> 8) & 255) +
+    0.0722 * terangRelatif(angka & 255)
+  );
+}
+
+export function contrastRatio(warnaA: string, warnaB: string): number {
+  const [terang, gelap] = [luminans(warnaA), luminans(warnaB)].sort((a, b) => b - a);
+  return (terang + 0.05) / (gelap + 0.05);
+}
+
+export const classStyleSchema = z
+  .object({
+    color: warnaHex,
+    textColor: warnaHex,
+    logoUrl: z
+      .url({ protocol: /^https?$/, error: "logoUrl harus tautan http atau https." })
+      .max(2048, "logoUrl maksimal 2048 karakter.")
+      .nullable()
+      .optional(),
+    backgroundUrl: z
+      .url({ protocol: /^https?$/, error: "backgroundUrl harus tautan http atau https." })
+      .max(2048, "backgroundUrl maksimal 2048 karakter.")
+      .nullable()
+      .optional(),
+    bannerUrl: z
+      .url({ protocol: /^https?$/, error: "bannerUrl harus tautan http atau https." })
+      .max(2048, "bannerUrl maksimal 2048 karakter.")
+      .nullable()
+      .optional(),
+  })
+  .superRefine((isi, ctx) => {
+    if (contrastRatio(isi.color, isi.textColor) < 4.5) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["textColor"],
+        message: "Kontras teks terhadap warna kelas minimal 4,5:1 supaya tetap terbaca.",
+      });
+    }
+  });
+
+export type ClassStyle = z.infer<typeof classStyleSchema>;
+
+export type ClassDto = {
+  id: string;
+  name: string;
+  status: ClassStatus;
+  isListed: boolean;
+  inviteCode: string | null;
+  memberLimit: number | null;
+  style: ClassStyle | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/**
+ * Kelas beserta peran pengguna di dalamnya. `role` bernilai `null` bila ia
+ * superadmin tetapi bukan anggota kelas ini, sama seperti `ClassAccessDto`.
+ */
+export type MyClassDto = ClassDto & { role: ClassRole | null };
+
+export type ClassRequestDto = ClassDto & { requesterName: string | null };
