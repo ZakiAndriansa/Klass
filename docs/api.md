@@ -318,94 +318,6 @@ await api<SessionDto>("/dev/session", {
 const { data: sesi } = await api<SessionDto | null>("/session");
 ```
 
-### Subkelas (F7)
-
-`POST /api/v1/classes/{classId}/subclasses`
-
-Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
-
-| Hal                | Isi                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                                          |
-| Body               | `{ "name": "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "pjUserIds"?: ["user-id-1"] }` |
-| Respons berhasil   | 201 dengan `data: SubclassDto`                                                                                       |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
-| Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
-
-`PATCH /api/v1/subclasses/{subclassId}`
-
-Mengubah isi suatu subkelas di dalam kelas.
-
-| Hal                | Isi                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                              |
-| Body               | `{ "name"?: "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)" }` |
-| Respons berhasil   | 200 dengan `data: SubclassDto`                                                           |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                 |
-| Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                      |
-
-`DELETE /api/v1/subclasses/{subclassId}`
-
-Menghapus subkelas dari dalam kelas.
-
-| Hal                | Isi                                                  |
-| ------------------ | ---------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                          |
-| Body               | Tidak ada                                            |
-| Respons berhasil   | 200 dengan `{ "data": null }`                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                            |
-
-`POST /api/v1/subclasses/{subclassId}/pj`
-
-Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subkelas maksimal memiliki 2 PJ. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Admin kelas                                                              |
-| Body               | `{ "userId": "ID Pengguna" }`                                            |
-| Respons berhasil   | 201 dengan `data: SubclassPjDto`                                         |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | `SubclassPjDto`, `AssignPjInput` di `src/types/api/subclass.ts`          |
-
-Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
-
-`DELETE /api/v1/subclasses/{subclassId}/pj/{userId}`
-
-Mencabut role PJ dari user di subkelas tertentu.
-
-| Hal                | Isi                                                  |
-| ------------------ | ---------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                          |
-| Body               | Tidak ada                                            |
-| Respons berhasil   | 200 dengan `{ "data": null }`                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                            |
-
-`GET /api/v1/classes/{classId}/subclasses`
-
-Mengambil daftar subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
-| Body               | Tidak ada                                                                |
-| Respons berhasil   | 200 dengan `{ "data": SubclassDto[], "meta": ListMeta }`                 |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
-| Tipe               | `SubclassDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`)    |
-
-`GET /api/v1/subclasses/{subclassId}/pj`
-
-Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                         |
-| ------------------ | --------------------------------------------------------------------------- |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)    |
-| Body               | Tidak ada                                                                   |
-| Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
-| Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
-
 ### Kelas (F2)
 
 Tipe: `ClassDto`, `MyClassDto`, `CreateClassInput` di `src/types/api/class.ts`.
@@ -650,6 +562,94 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 `classId` ada di body, bukan di URL, karena URL penerimaan sengaja tidak bersarang lebih dari dua tingkat (lihat bagian "Penamaan URL"). Model mencocokkan `inviteId`, `classId`, dan email sesi sekaligus, jadi `classId` kelas lain dijawab `NOT_FOUND`, bukan diterima diam-diam. Email diambil dari sesi; body yang menyelipkan `email` orang lain tidak berpengaruh.
 
 `CONFLICT` terjadi bila kelasnya sudah diarsipkan, pengguna diblokir dari kelas itu, atau kelas sudah penuh. Kelas yang masih `pending` atau `rejected` juga dijawab `NOT_FOUND`.
+
+### Subkelas (F7)
+
+`POST /api/v1/classes/{classId}/subclasses`
+
+Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
+
+| Hal                | Isi                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                                          |
+| Body               | `{ "name": "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "pjUserIds"?: ["user-id-1"] }` |
+| Respons berhasil   | 201 dengan `data: SubclassDto`                                                                                       |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
+| Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
+
+`PATCH /api/v1/subclasses/{subclassId}`
+
+Mengubah isi suatu subkelas di dalam kelas.
+
+| Hal                | Isi                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                              |
+| Body               | `{ "name"?: "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)" }` |
+| Respons berhasil   | 200 dengan `data: SubclassDto`                                                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                 |
+| Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                      |
+
+`DELETE /api/v1/subclasses/{subclassId}`
+
+Menghapus subkelas dari dalam kelas.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                          |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`POST /api/v1/subclasses/{subclassId}/pj`
+
+Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subkelas maksimal memiliki 2 PJ. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas                                                              |
+| Body               | `{ "userId": "ID Pengguna" }`                                            |
+| Respons berhasil   | 201 dengan `data: SubclassPjDto`                                         |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `SubclassPjDto`, `AssignPjInput` di `src/types/api/subclass.ts`          |
+
+Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
+
+`DELETE /api/v1/subclasses/{subclassId}/pj/{userId}`
+
+Mencabut role PJ dari user di subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                          |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/classes/{classId}/subclasses`
+
+Mengambil daftar subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": SubclassDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `SubclassDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`)    |
+
+`GET /api/v1/subclasses/{subclassId}/pj`
+
+Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                         |
+| ------------------ | --------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)    |
+| Body               | Tidak ada                                                                   |
+| Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
+| Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
 
 ### Materi (F8)
 
