@@ -63,9 +63,11 @@ export async function listMyClasses(
 export async function getClass(classId: string): Promise<MyClassDto> {
   const { classData, role } = await requireClassMember(classId);
 
+  // Superadmin yang bukan anggota juga mendapat `null`, sama seperti `/access`.
+  // Jangan diganti menjadi `role ?? "member"`: frontend akan mengira dia anggota.
   return {
     ...toClassDto(classData),
-    role: role ?? "member",
+    role,
   };
 }
 

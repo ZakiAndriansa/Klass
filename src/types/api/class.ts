@@ -111,6 +111,10 @@ export type ClassDto = {
   updatedAt: string;
 };
 
-export type MyClassDto = ClassDto & { role: ClassRole };
+/**
+ * Kelas beserta peran pengguna di dalamnya. `role` bernilai `null` bila ia
+ * superadmin tetapi bukan anggota kelas ini, sama seperti `ClassAccessDto`.
+ */
+export type MyClassDto = ClassDto & { role: ClassRole | null };
 
 export type ClassRequestDto = ClassDto & { requesterName: string | null };
