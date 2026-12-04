@@ -197,9 +197,10 @@ describe("listClassRequests", () => {
     const hasil = await listClassRequests(kueri());
 
     expect(requireSuperadmin).toHaveBeenCalled();
+    // Tanpa query, antrian hanya berisi pengajuan yang belum diputuskan.
     expect(classModel.listRequests).toHaveBeenCalledWith(
       { page: 1, limit: 20 },
-      { status: undefined },
+      { status: "pending" },
     );
     expect(hasil.items[0]).toMatchObject({ id: "class-1", requesterName: "Ahmad" });
   });

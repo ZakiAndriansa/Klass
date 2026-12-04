@@ -38,8 +38,15 @@ export type CreateClassInput = z.infer<typeof createClassSchema>;
 export const updateClassSchema = createClassSchema.partial();
 export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 
+/**
+ * SKEMA ZOD QUERY (GET /api/v1/class-requests)
+ *
+ * Antrian berisi pengajuan yang belum diputuskan, jadi bawaannya `pending`.
+ * Status lain tetap bisa diminta lewat `?status=`, misalnya `rejected` untuk
+ * menelusuri pengajuan yang sudah ditolak.
+ */
 export const classRequestQuerySchema = paginationSchema.extend({
-  status: classStatusSchema.optional(),
+  status: classStatusSchema.default("pending"),
 });
 export type ClassRequestQuery = z.infer<typeof classRequestQuerySchema>;
 
