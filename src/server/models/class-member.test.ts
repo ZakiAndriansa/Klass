@@ -23,6 +23,7 @@ const kelas = [
   "Kelas A",
   "pengaju",
   "active",
+  null,
   1,
   null,
   null,
@@ -38,8 +39,8 @@ describe("classMemberModel", () => {
 
   it("mengembalikan null untuk kelas privat dengan kode yang salah", async () => {
     const privat = [...kelas];
-    privat[4] = 0;
-    privat[5] = "kode-benar";
+    privat[5] = 0;
+    privat[6] = "kode-benar";
     queueResults(writeResult, readResult(privat), writeResult);
 
     await expect(classMemberModel.join("kelas", "pengguna", "salah")).resolves.toBeNull();
@@ -84,7 +85,7 @@ describe("classMemberModel", () => {
 
   it("menolak anggota baru ketika kelas penuh", async () => {
     const terbatas = [...kelas];
-    terbatas[6] = 2;
+    terbatas[7] = 2;
     queueResults(
       writeResult,
       readResult(terbatas),
@@ -179,7 +180,7 @@ describe("classMemberModel", () => {
   it("menolak penerimaan undangan jika akan menambah keanggotaan melebihi kuota", async () => {
     const email = "uji@example.test";
     const terbatas = [...kelas];
-    terbatas[6] = 1;
+    terbatas[7] = 1;
     queueResults(
       writeResult,
       readResult(terbatas),
@@ -233,9 +234,34 @@ describe("classMemberModel", () => {
   });
 
   it("menampilkan semua status undangan admin dalam satu kelas", async () => {
-    const undanganPending = ["undangan-1", "kelas", "a@example.com", "pending", null, sampleTime];
-    const undanganAccepted = ["undangan-2", "kelas", "b@example.com", "accepted", null, sampleTime];
-    const undanganRevoked = ["undangan-3", "kelas", "c@example.com", "revoked", null, sampleTime];
+    // kolom terakhir itu nama kelas (className)
+    const undanganPending = [
+      "undangan-1",
+      "kelas",
+      "a@example.com",
+      "pending",
+      null,
+      sampleTime,
+      "Kelas A",
+    ];
+    const undanganAccepted = [
+      "undangan-2",
+      "kelas",
+      "b@example.com",
+      "accepted",
+      null,
+      sampleTime,
+      "Kelas A",
+    ];
+    const undanganRevoked = [
+      "undangan-3",
+      "kelas",
+      "c@example.com",
+      "revoked",
+      null,
+      sampleTime,
+      "Kelas A",
+    ];
 
     queueResults(countResult(3), readResult(undanganPending, undanganAccepted, undanganRevoked));
 
@@ -248,6 +274,9 @@ describe("classMemberModel", () => {
       "accepted",
       "revoked",
     ]);
+    // nama kelasnya harus ikut kebawa
+    expect(hasil.rows[0].className).toBe("Kelas A");
+    expect(executedSql()[1]).toContain("inner join `classes`");
 
     expect(query.mock.calls[1][1]).toEqual(["kelas", 10]);
   });
@@ -269,7 +298,15 @@ describe("classMemberModel", () => {
   it("menggunakan ID kelas yang benar saat mencari undangan", async () => {
     queueResults(
       countResult(1),
-      readResult(["undangan-1", "kelas-a", "a@example.com", "pending", null, sampleTime]),
+      readResult([
+        "undangan-1",
+        "kelas-a",
+        "a@example.com",
+        "pending",
+        null,
+        sampleTime,
+        "Kelas A",
+      ]),
     );
 
     await classMemberModel.listInvitesByClass("kelas-a", { page: 1, limit: 5 });
@@ -293,7 +330,7 @@ describe("classMemberModel", () => {
   it("mengambil undangan pada halaman kedua", async () => {
     queueResults(
       countResult(6),
-      readResult(["undangan-3", "kelas", "c@example.com", "revoked", null, sampleTime]),
+      readResult(["undangan-3", "kelas", "c@example.com", "revoked", null, sampleTime, "Kelas A"]),
     );
 
     const hasil = await classMemberModel.listInvitesByClass("kelas", { page: 2, limit: 2 });
@@ -301,5 +338,25 @@ describe("classMemberModel", () => {
     expect(hasil.total).toBe(6);
     expect(hasil.rows).toHaveLength(1);
     expect(query.mock.calls[1][1]).toEqual(["kelas", 2, 2]);
+  });
+
+  it("menampilkan undangan admin milik user beserta nama kelasnya", async () => {
+    queueResults(
+      countResult(1),
+      readResult(["undangan-1", "kelas", "a@example.com", "pending", null, sampleTime, "Kelas A"]),
+    );
+
+    const hasil = await classMemberModel.listAdminInvites("a@example.com", { page: 1, limit: 10 });
+
+    expect(hasil.total).toBe(1);
+    expect(hasil.rows[0]).toMatchObject({
+      id: "undangan-1",
+      email: "a@example.com",
+      status: "pending",
+      className: "Kelas A",
+    });
+    // harus digabung sama tabel classes biar dapet nama kelasnya
+    expect(executedSql()[1]).toContain("inner join `classes`");
+    expect(query.mock.calls[1][1]).toEqual(["a@example.com", "pending", 10]);
   });
 });
