@@ -167,6 +167,18 @@ describe("getClass", () => {
     expect(requireClassMember).toHaveBeenCalledWith("class-1");
   });
 
+  it("memberi role null kepada superadmin yang bukan anggota", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue({
+      classData: barisKelas({ status: "active" }),
+      role: null,
+    } as never);
+
+    await expect(getClass("class-1")).resolves.toMatchObject({
+      id: "class-1",
+      role: null,
+    });
+  });
+
   it("meneruskan penolakan izin apa adanya", async () => {
     vi.mocked(requireClassMember).mockRejectedValue(new ForbiddenError());
 
