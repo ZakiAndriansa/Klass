@@ -50,6 +50,33 @@ export const classRequestQuerySchema = paginationSchema.extend({
 });
 export type ClassRequestQuery = z.infer<typeof classRequestQuerySchema>;
 
+/**
+ * SKEMA ZOD QUERY (GET /api/v1/class-requests/me)
+ *
+ * Pengajuan milik pengguna yang sedang login. Berbeda dari antrian superadmin,
+ * bawaannya tidak disaring status: pengaju perlu melihat semua pengajuannya,
+ * termasuk yang sudah ditolak, untuk tahu mana yang masih menunggu.
+ */
+export const myClassRequestQuerySchema = paginationSchema.extend({
+  status: classStatusSchema.optional(),
+});
+export type MyClassRequestQuery = z.infer<typeof myClassRequestQuerySchema>;
+
+/**
+ * SKEMA ZOD (POST /api/v1/class-requests/[requestId]/reject)
+ *
+ * Alasan wajib diisi karena pengaju membacanya untuk tahu apa yang harus
+ * diperbaiki sebelum mengajukan ulang.
+ */
+export const rejectClassRequestSchema = z.object({
+  reason: z
+    .string({ error: "Alasan penolakan wajib diisi." })
+    .trim()
+    .min(1, "Alasan penolakan wajib diisi.")
+    .max(500, "Alasan penolakan maksimal 500 karakter."),
+});
+export type RejectClassRequestInput = z.infer<typeof rejectClassRequestSchema>;
+
 const warnaHex = z
   .string({ error: "Warna wajib diisi." })
   .regex(/^#[0-9a-fA-F]{6}$/, "Warna harus kode heksadesimal 6 digit, mis. #f5c542.");
@@ -114,6 +141,8 @@ export type ClassDto = {
   inviteCode: string | null;
   memberLimit: number | null;
   style: ClassStyle | null;
+  /** Alasan penolakan pengajuan; null selama kelas belum pernah ditolak. */
+  rejectionReason: string | null;
   createdAt: string;
   updatedAt: string;
 };

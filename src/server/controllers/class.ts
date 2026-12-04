@@ -8,6 +8,8 @@ import {
   classRequestQuerySchema,
   classStyleSchema,
   createClassSchema,
+  myClassRequestQuerySchema,
+  rejectClassRequestSchema,
   updateClassSchema,
   type ClassDto,
   type ClassRequestDto,
@@ -26,6 +28,7 @@ function toClassDto(row: ClassRow): ClassDto {
     inviteCode: row.inviteCode ?? null,
     memberLimit: row.memberLimit ?? null,
     style: (row.style as ClassDto["style"]) ?? null,
+    rejectionReason: row.rejectionReason ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -90,11 +93,39 @@ export async function listClassRequests(
   };
 }
 
-/**Menolak pengajuan */
-export async function rejectClassRequest(classId: string): Promise<ClassDto> {
+/**
+ * Daftar pengajuan kelas milik pengguna yang sedang login, berhalaman.
+ *
+ * Dipakai pengaju untuk memantau status pengajuannya sendiri: pending, active,
+ * rejected, atau archived. Kelas yang ditolak membawa rejectionReason supaya
+ * pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang.
+ */
+export async function listMyClassRequests(
+  searchParams: URLSearchParams,
+): Promise<{ items: ClassRequestDto[]; meta: ListMeta }> {
+  const { page, limit, status } = myClassRequestQuerySchema.parse(Object.fromEntries(searchParams));
+  const user = await requireAuth();
+
+  const { rows, total } = await classModel.listRequests(
+    { page, limit },
+    { createdBy: user.id, status },
+  );
+
+  return {
+    items: rows.map(({ classData, requesterName }) => ({
+      ...toClassDto(classData),
+      requesterName: requesterName ?? null,
+    })),
+    meta: { page, limit, total },
+  };
+}
+
+/**Menolak pengajuan beserta alasannya, yang dibaca pengaju sebagai rejectionReason */
+export async function rejectClassRequest(classId: string, input: unknown): Promise<ClassDto> {
+  const { reason } = rejectClassRequestSchema.parse(input);
   await requireSuperadmin();
 
-  const row = await classModel.rejectRequest(classId);
+  const row = await classModel.rejectRequest(classId, reason);
   if (!row) throw new NotFoundError("Pengajuan kelas tidak ditemukan.");
 
   return toClassDto(row);
