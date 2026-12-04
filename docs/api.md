@@ -499,7 +499,7 @@ Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu 
 2. `logoUrl`, `backgroundUrl`, dan `bannerUrl` opsional: tautan http atau https, maksimal 2048 karakter, boleh `null` untuk menghapus.
 3. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
 
-Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. URL kelas itu sendiri hanya melayani `GET`.
+Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `inviteCode`, dan `memberLimit`; ia tidak pernah menyentuh style.
 
 ### Undangan admin (F3)
 
@@ -591,6 +591,84 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 `classId` ada di body, bukan di URL, karena URL penerimaan sengaja tidak bersarang lebih dari dua tingkat (lihat bagian "Penamaan URL"). Model mencocokkan `inviteId`, `classId`, dan email sesi sekaligus, jadi `classId` kelas lain dijawab `NOT_FOUND`, bukan diterima diam-diam. Email diambil dari sesi; body yang menyelipkan `email` orang lain tidak berpengaruh.
 
 `CONFLICT` terjadi bila kelasnya sudah diarsipkan, pengguna diblokir dari kelas itu, atau kelas sudah penuh. Kelas yang masih `pending` atau `rejected` juga dijawab `NOT_FOUND`.
+
+### Keanggotaan kelas (F4)
+
+Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto` di `src/types/api/class.ts`.
+
+`POST /api/v1/classes/{classId}/join`
+
+Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak dibatasi jumlah anggota, kecuali kelas memasang `memberLimit`.
+
+| Hal                | Isi                                                                    |
+| ------------------ | ---------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                   |
+| Body               | `{ "inviteCode"?: "IF-A-2025" }` — wajib berisi kode bila kelas privat |
+| Respons berhasil   | 201, `data` berbentuk `MembershipDto`                                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`            |
+| Tipe               | `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`   |
+
+```json
+{ "classId": "8f1c...", "userId": "user-1", "role": "member", "createdAt": "2026-11-20T03:00:00.000Z" }
+```
+
+1. Body wajib ada, minimal `{}`. Body kosong atau bukan JSON dijawab `VALIDATION_ERROR`.
+2. Kelas yang belum `active` atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada.
+3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
+4. `CONFLICT` terjadi bila pengguna sudah menjadi anggota, diblokir dari kelas ini, atau kelas sudah penuh karena `memberLimit` tercapai.
+5. `userId` dan `role` tidak pernah dibaca dari body. Keduanya dari sesi dan ditetapkan server.
+
+`GET /api/v1/classes/{classId}/members`
+
+Daftar anggota kelas, berhalaman.
+
+| Hal                | Isi                                                          |
+| ------------------ | ------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas, atau superadmin                               |
+| Query              | `?page=1&limit=20`                                           |
+| Respons berhasil   | 200, `data` berisi `ClassMemberDto[]` beserta `meta`         |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR` |
+| Tipe               | `ClassMemberDto` di `src/types/api/class-member.ts`          |
+
+```json
+{
+  "data": [
+    {
+      "classId": "8f1c...",
+      "userId": "user-1",
+      "role": "member",
+      "createdAt": "2026-11-20T03:00:00.000Z",
+      "name": "Ahmad",
+      "image": null
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+Urutannya menurut `createdAt` lalu `userId`, jadi halaman stabil. `image: null` berarti pengguna tidak punya avatar. Kelas privat yang dibuka orang luar dijawab `NOT_FOUND`; kelas terdaftar dijawab `FORBIDDEN`.
+
+`PATCH /api/v1/classes/{classId}`
+
+Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+
+| Hal                | Isi                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                             |
+| Body               | `{ "name"?: "Informatika B", "isListed"?: false, "inviteCode"?: "IF-B-2025", "memberLimit"?: 40 }` |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan) |
+| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`          |
+
+```json
+{ "name": "Informatika B", "memberLimit": 40 }
+```
+
+1. Semua field opsional. Field yang tidak dikirim tidak diubah, dan body `{}` tidak mengubah apa pun tetapi tetap dijawab 200 dengan baris lama.
+2. Bila dikirim, `name` 3–50 karakter dan `inviteCode` 4–32 karakter.
+3. `isListed: false` tanpa `inviteCode` yang tersimpan maupun yang dikirim dijawab `VALIDATION_ERROR`.
+4. `memberLimit: null` berarti tanpa batas. Nilai yang lebih kecil dari jumlah anggota sekarang tidak ditolak saat disimpan, tetapi `join` berikutnya dijawab `CONFLICT` sampai jumlahnya turun.
+5. `createdBy` dan `status` tidak pernah dibaca dari body.
 
 ### Templat untuk endpoint baru
 
