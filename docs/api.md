@@ -10,6 +10,8 @@ Alamat dasar: `/api/v1`
 2. Sumber daya bersarang paling dalam dua tingkat: `/classes/{classId}/subclasses`, lalu `/subclasses/{subclassId}/materials`.
 3. Aksi yang bukan CRUD memakai sub-sumber-daya dengan POST: `POST /classes/{classId}/join`, `POST /class-requests/{id}/approve`.
 4. Daftar selalu berhalaman: `?page=1&limit=20`, batas atas `limit` 100.
+5. Bila sebuah aksi butuh ID kedua yang tidak muat di URL dua tingkat, ID itu dikirim di body, bukan di query: `POST /admin-invites/{inviteId}/accept` dengan `{ "classId": "..." }`. Query hanya dipakai untuk membaca daftar.
+6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Pengecualian lama: `PATCH /profile`, yang masih mewajibkan `name`.
 
 ## Penamaan field
 
@@ -100,6 +102,25 @@ Yang perlu diingat frontend:
 3. **Di Server Component**, panggil controller lewat `forPage()` dari `@/server/permissions`. Fungsi itu mengubah penolakan menjadi perpindahan halaman seperti tabel di atas.
 
 ## Daftar endpoint
+
+### Sudah diputuskan, belum dibuat (F4 dan F5)
+
+Bentuk URL di bawah sudah disetujui Zaki pada 4 Desember 2026 (alasannya di `docs/keputusan.md`). Pembuatnya memindahkan baris yang dikerjakan menjadi bagian lengkap memakai templat di akhir dokumen, lalu menghapusnya dari tabel ini.
+
+| URL                                                 | Kegunaan                         | Siapa yang boleh | Body                                     |
+| --------------------------------------------------- | -------------------------------- | ---------------- | ---------------------------------------- |
+| `PATCH /api/v1/classes/{classId}`                   | Mengubah pengaturan kelas        | Admin kelas      | `{ "name"?: "...", "memberLimit"?: 40 }` |
+| `DELETE /api/v1/classes/{classId}/members/{userId}` | Mengeluarkan anggota (kick)      | Admin kelas      | Tidak ada                                |
+| `POST /api/v1/classes/{classId}/bans`               | Mengeluarkan sekaligus memblokir | Admin kelas      | `{ "userId": "...", "reason"?: "..." }`  |
+| `DELETE /api/v1/classes/{classId}/bans/{userId}`    | Membuka blokir                   | Admin kelas      | Tidak ada                                |
+
+Yang mengikat pembuatnya:
+
+1. `PATCH /classes/{classId}` tidak menerima `style`. Tampilan kelas (F6) tetap lewat `PATCH /classes/{classId}/theme`.
+2. `name` bila dikirim memakai aturan yang sama dengan `POST /classes` (3 sampai 50 karakter), dari satu definisi yang sama.
+3. `memberLimit: null` berarti tanpa batas. Batas boleh lebih kecil dari jumlah anggota sekarang: anggota lama tetap, hanya yang baru bergabung dijawab 409.
+4. Kick dan blokir ditolak 409 bila sasarannya admin terakhir di kelas itu. Yang bisa diblokir hanya orang yang masih menjadi anggota.
+5. Tidak ada URL untuk menaikkan anggota menjadi admin atau menurunkannya. Admin baru hanya lewat undangan (F3).
 
 ### Kesehatan
 
