@@ -45,7 +45,6 @@ describe("materi controller - createMaterial", () => {
     vi.clearAllMocks();
   });
 
-  // 1. Tes berhasil membuat materi berupa tautan (linkUrl)
   it("berhasil membuat materi berupa tautan bila pemanggil adalah pengelola subkelas", async () => {
     const sekarang = new Date();
     vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
@@ -91,7 +90,6 @@ describe("materi controller - createMaterial", () => {
     });
   });
 
-  // 2. Tes berhasil membuat materi berupa file (fileUrl + fileName + fileSize)
   it("berhasil membuat materi berupa file beserta nama dan ukurannya", async () => {
     const sekarang = new Date();
     vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
@@ -129,7 +127,6 @@ describe("materi controller - createMaterial", () => {
     expect(hasil.fileSize).toBe(204800);
   });
 
-  // 3. Tes memastikan uploadedBy diambil dari sesi, bukan dari body
   it("memakai id pengguna dari sesi untuk uploadedBy dan mengabaikan uploadedBy di body", async () => {
     const sekarang = new Date();
     vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
@@ -163,7 +160,6 @@ describe("materi controller - createMaterial", () => {
     });
   });
 
-  // 4. Tes mengubah field opsional yang kosong atau hanya spasi menjadi null
   it("mengubah fileUrl dan fileName kosong atau hanya spasi menjadi null", async () => {
     const sekarang = new Date();
     vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
@@ -198,7 +194,6 @@ describe("materi controller - createMaterial", () => {
     });
   });
 
-  // 5. Tes penolakan izin (belum login / 401)
   it("menolak pembuatan dan tidak memanggil model bila pemanggil belum login", async () => {
     vi.mocked(requireSubclassManager).mockRejectedValue(
       new UnauthorizedError("Kamu harus login lebih dulu."),
@@ -214,7 +209,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 6. Tes penolakan izin (bukan admin kelas atau PJ subkelas / 403)
   it("menolak pembuatan dan tidak memanggil model bila pemanggil bukan admin kelas atau PJ subkelas", async () => {
     vi.mocked(requireSubclassManager).mockRejectedValue(
       new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
@@ -230,7 +224,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 7. Tes subkelas tidak ditemukan (404)
   it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
     vi.mocked(requireSubclassManager).mockRejectedValue(
       new NotFoundError("Subkelas tidak ditemukan."),
@@ -246,7 +239,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 8. Tes kelas sudah diarsipkan (409)
   it("melempar ConflictError bila kelas sudah diarsipkan", async () => {
     vi.mocked(requireSubclassManager).mockRejectedValue(
       new ConflictError("Kelas ini sudah diarsipkan, jadi isinya tidak bisa diubah."),
@@ -262,7 +254,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 9. Tes validasi Zod: judul kosong
   it("menolak pembuatan jika judul materi kosong (validasi Zod)", async () => {
     await expect(
       createMaterial("sub-1", {
@@ -275,7 +266,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 10. Tes validasi Zod: judul lebih dari 150 karakter
   it("menolak pembuatan jika judul materi melebihi 150 karakter (validasi Zod)", async () => {
     const judulPanjang = "a".repeat(151);
 
@@ -290,7 +280,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 11. Tes validasi Zod: fileUrl dan linkUrl sama-sama tidak diisi
   it("menolak pembuatan jika fileUrl dan linkUrl sama-sama kosong (validasi Zod)", async () => {
     await expect(createMaterial("sub-1", { title: "Bab 1" })).rejects.toThrow(ZodError);
 
@@ -298,7 +287,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 12. Tes validasi Zod: linkUrl bukan URL http/https
   it("menolak pembuatan jika linkUrl bukan URL http atau https yang valid (validasi Zod)", async () => {
     await expect(
       createMaterial("sub-1", {
@@ -311,7 +299,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 13. Tes validasi Zod: fileUrl atau linkUrl melebihi 2048 karakter
   it("menolak pembuatan jika fileUrl melebihi 2048 karakter (validasi Zod)", async () => {
     const urlPanjang = "a".repeat(2049);
 
@@ -326,7 +313,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 14. Tes validasi Zod: fileName melebihi 255 karakter
   it("menolak pembuatan jika fileName melebihi 255 karakter (validasi Zod)", async () => {
     const namaFilePanjang = "a".repeat(256);
 
@@ -342,7 +328,6 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  // 15. Tes validasi Zod: fileSize negatif
   it("menolak pembuatan jika fileSize bernilai negatif (validasi Zod)", async () => {
     await expect(
       createMaterial("sub-1", {
