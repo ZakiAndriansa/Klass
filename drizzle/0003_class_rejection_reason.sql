@@ -1,0 +1,2 @@
+ALTER TABLE `classes` ADD `rejection_reason` text;--> statement-breakpoint
+ALTER TABLE `classes` ADD CONSTRAINT `classes_rejection_reason_length_check` CHECK (CHAR_LENGTH(`classes`.`rejection_reason`) <= 500);

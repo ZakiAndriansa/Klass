@@ -24,6 +24,7 @@ const kelas = [
   "Kelas A",
   "pengaju",
   "active",
+  null,
   1,
   null,
   null,

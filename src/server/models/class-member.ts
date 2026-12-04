@@ -3,7 +3,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
-import { classAdminInvites, classBans, classMembers } from "@/server/db/schema/class";
+import { classAdminInvites, classBans, classMembers, classes } from "@/server/db/schema/class";
 import { subclassPj, subclasses } from "@/server/db/schema/subclass";
 import { ConflictError } from "@/server/http/errors";
 
@@ -199,8 +199,19 @@ export const classMemberModel = {
 
     return paginate(halaman, db.$count(classAdminInvites, filter), (limit, offset) =>
       db
-        .select()
+        .select({
+          id: classAdminInvites.id,
+          classId: classAdminInvites.classId,
+          email: classAdminInvites.email,
+          status: classAdminInvites.status,
+          invitedBy: classAdminInvites.invitedBy,
+          createdAt: classAdminInvites.createdAt,
+          // ambil nama kelasnya juga dari tabel classes
+          className: classes.name,
+        })
         .from(classAdminInvites)
+        // gabungin sama tabel classes biar dapet nama kelasnya
+        .innerJoin(classes, eq(classAdminInvites.classId, classes.id))
         .where(filter)
         .orderBy(asc(classAdminInvites.createdAt), asc(classAdminInvites.id))
         .limit(limit)
@@ -212,8 +223,19 @@ export const classMemberModel = {
     const filter = and(eq(classAdminInvites.email, email), eq(classAdminInvites.status, "pending"));
     return paginate(halaman, db.$count(classAdminInvites, filter), (limit, offset) =>
       db
-        .select()
+        .select({
+          id: classAdminInvites.id,
+          classId: classAdminInvites.classId,
+          email: classAdminInvites.email,
+          status: classAdminInvites.status,
+          invitedBy: classAdminInvites.invitedBy,
+          createdAt: classAdminInvites.createdAt,
+          // ambil nama kelasnya juga dari tabel classes
+          className: classes.name,
+        })
         .from(classAdminInvites)
+        // gabungin sama tabel classes biar dapet nama kelasnya
+        .innerJoin(classes, eq(classAdminInvites.classId, classes.id))
         .where(filter)
         .orderBy(asc(classAdminInvites.createdAt), asc(classAdminInvites.id))
         .limit(limit)
