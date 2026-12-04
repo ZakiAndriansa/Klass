@@ -209,10 +209,30 @@ Yang ikut berubah:
 - Penolakan pengajuan sekarang wajib beralasan; sebelumnya alasan sudah ditampilkan ke pengaju
   tetapi UI tidak pernah memintanya.
 
+## 4 Desember 2026: kontrak URL kelas (F3, F4, F5)
+
+Diputuskan Zaki. Bentuk URL-nya dicatat di `docs/api.md`.
+
+| Keputusan                                                                                                            | Alasan                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tidak ada URL untuk menaikkan atau menurunkan admin; `classMemberModel.updateRole` belum dibuka ke luar              | PRD hanya mengenal dua jalan menjadi admin: pengaju yang disetujui, atau ditunjuk superadmin lewat undangan email (F3)                             |
+| Pengaturan kelas diubah lewat `PATCH /classes/{classId}`; tampilan tetap di `PATCH /classes/{classId}/theme`         | Tema punya pemeriksaan sendiri (kontras warna) dan termasuk fitur lain (F6), jadi kontraknya tidak ikut berubah                                    |
+| Batas anggota boleh diisi lebih kecil dari jumlah anggota sekarang                                                   | Anggota lama tidak dikeluarkan, hanya yang baru bergabung ditolak; model sudah berperilaku begitu                                                  |
+| `PATCH` kelas parsial: semua field opsional, `name` bila dikirim tetap 3 sampai 50 karakter, body kosong ditolak     | Dipakai untuk mengubah satu hal saja, misalnya batas anggota; polanya sama dengan `updateSubclassSchema`                                           |
+| Aturan `name` kelas memakai satu definisi untuk `POST` dan `PATCH`                                                   | Nama yang lolos saat dibuat tidak boleh ditolak saat diubah                                                                                        |
+| Kick lewat `DELETE .../members/{userId}`; blokir lewat `POST .../bans`; buka blokir lewat `DELETE .../bans/{userId}` | Blokir punya alasan (`reason`) yang tidak cocok dititipkan di query, dan buka blokir tetap butuh alamat `bans`. Di model tetap satu fungsi         |
+| Penerima undangan admin memakai `GET /admin-invites` dan `POST /admin-invites/{inviteId}/accept`, `classId` di body  | URL tiga tingkat dilarang; query hanya untuk membaca daftar; `classId` sudah ada di hasil daftar undangan sehingga frontend tinggal mengirim balik |
+| Email dan ID penerima undangan dibaca dari sesi, tidak pernah dari body                                              | Kalau dari body, orang bisa menerima undangan milik orang lain                                                                                     |
+
+Belum diputuskan: PRD menulis undangan admin "aktif saat orang itu login pertama". Sekarang belum ada
+kode yang menerima undangan saat login, jadi halaman setelah login yang memanggil dua URL di atas,
+entah otomatis atau lewat tombol. Pilihannya di tangan Aqil; kontraknya sama untuk keduanya.
+
 ## Ditunda
 
 | Hal                                           | Menunggu                          |
 | --------------------------------------------- | --------------------------------- |
+| URL naik turun admin kelas (`updateRole`)     | Kebutuhan nyata di luar PRD       |
 | Login Google aktif (kodenya sudah tersambung) | Kredensial Google Cloud           |
 | Data contoh keanggotaan untuk akun contoh     | Disusun Fadlan dan Zaki           |
 | PWA dan notifikasi                            | Fitur tugas (F10)                 |
