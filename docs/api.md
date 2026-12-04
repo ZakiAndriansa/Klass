@@ -349,6 +349,42 @@ Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subk
 
 Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
 
+`DELETE /api/v1/subclasses/{subclassId}/pj/{userId}`
+
+Mencabut role PJ dari user di subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                          |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/classes/{classId}/subclasses`
+
+Mengambil daftar subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": SubclassDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `SubclassDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`)    |
+
+`GET /api/v1/subclasses/{subclassId}/pj`
+
+Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                         |
+| ------------------ | --------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)    |
+| Body               | Tidak ada                                                                   |
+| Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
+| Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
