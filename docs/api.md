@@ -562,18 +562,18 @@ Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `P
 
 Tipe: `AdminInviteDto`, `CreateAdminInviteInput`, `AcceptAdminInviteInput` di `src/types/api/admin-invite.ts`.
 
-Alurnya dua sisi. Admin kelas mengundang lewat email, lalu orang yang emailnya cocok menerima undangan itu setelah ia login. Undangan hanya aktif saat penerimanya masuk, bukan saat diundang.
+Alurnya dua sisi. Superadmin mengundang lewat email (PRD F3), lalu orang yang emailnya cocok menerima undangan itu setelah ia login. Undangan hanya aktif saat penerimanya masuk, bukan saat diundang.
 
 `POST /api/v1/classes/{classId}/admin-invites`
 
 Mengundang seseorang menjadi admin kelas lewat email.
 
-| Hal                | Isi                                                                    |
-| ------------------ | ---------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                            |
-| Body               | `{ "email": "orang@example.com" }` — wajib, maksimal 255 karakter     |
-| Respons berhasil   | 201, `data` berbentuk `AdminInviteDto` dengan `status: "pending"`      |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` |
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                    |
+| Body               | `{ "email": "orang@example.com" }` — wajib, maksimal 255 karakter             |
+| Respons berhasil   | 201, `data` berbentuk `AdminInviteDto` dengan `status: "pending"`             |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`      |
 | Tipe               | `AdminInviteDto`, `CreateAdminInviteInput` di `src/types/api/admin-invite.ts` |
 
 ```json
@@ -591,41 +591,43 @@ Mengundang seseorang menjadi admin kelas lewat email.
 
 `CONFLICT` terjadi bila email itu masih punya undangan `pending` di kelas yang sama. Undangan yang sudah `accepted` atau `revoked` boleh diundang lagi; barisnya dipakai ulang, bukan dibuat baru. `invitedBy` diambil dari sesi, tidak pernah dari body.
 
+Kelasnya harus sudah `active`. Kelas yang tidak ada, masih `pending`, `rejected`, atau `archived` dijawab `NOT_FOUND`.
+
 `GET /api/v1/classes/{classId}/admin-invites`
 
 Daftar undangan admin di satu kelas, berhalaman, termasuk yang sudah diterima dan dicabut.
 
-| Hal                | Isi                                                        |
-| ------------------ | ---------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                |
-| Query              | `?page=1&limit=20`                                         |
-| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta`        |
+| Hal                | Isi                                                          |
+| ------------------ | ------------------------------------------------------------ |
+| Siapa yang boleh   | Superadmin                                                   |
+| Query              | `?page=1&limit=20`                                           |
+| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta`         |
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR` |
-| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`         |
+| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`          |
 
 `DELETE /api/v1/classes/{classId}/admin-invites/{inviteId}`
 
-Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa dicabut.
+Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa dicabut. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
 
-| Hal                | Isi                                                          |
-| ------------------ | ------------------------------------------------------------ |
-| Siapa yang boleh   | Admin kelas                                                  |
-| Body               | Tidak ada                                                    |
-| Respons berhasil   | 200 dengan `{ "data": null }`                                |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`          |
-| Tipe               | Tidak ada                                                    |
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                           |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                                            |
 
 `GET /api/v1/admin-invites`
 
 Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` yang dikembalikan.
 
-| Hal                | Isi                                                   |
-| ------------------ | ----------------------------------------------------- |
-| Siapa yang boleh   | Pengguna yang sudah login                             |
-| Query              | `?page=1&limit=20`                                    |
-| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta`   |
-| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                    |
-| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`    |
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                            |
+| Query              | `?page=1&limit=20`                                   |
+| Respons berhasil   | 200, `data` berisi `AdminInviteDto[]` beserta `meta` |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                   |
+| Tipe               | `AdminInviteDto` di `src/types/api/admin-invite.ts`  |
 
 Pencocokan memakai email dari sesi, jadi pengguna hanya melihat undangan yang memang ditujukan kepadanya. Alamat ini sengaja tidak berada di bawah `/classes/...` supaya penerima tidak perlu tahu `classId` lebih dulu; ia membacanya dari `classId` di tiap baris.
 
@@ -633,12 +635,12 @@ Pencocokan memakai email dari sesi, jadi pengguna hanya melihat undangan yang me
 
 Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berubah menjadi `accepted`.
 
-| Hal                | Isi                                                                   |
-| ------------------ | --------------------------------------------------------------------- |
-| Siapa yang boleh   | Pengguna yang sudah login dengan email yang sama dengan undangannya    |
-| Body               | `{ "classId": "8f1c..." }` — wajib                                    |
-| Respons berhasil   | 200, `data` berbentuk `AdminInviteDto` dengan `status: "accepted"`    |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`            |
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login dengan email yang sama dengan undangannya           |
+| Body               | `{ "classId": "8f1c..." }` — wajib                                            |
+| Respons berhasil   | 200, `data` berbentuk `AdminInviteDto` dengan `status: "accepted"`            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`                   |
 | Tipe               | `AdminInviteDto`, `AcceptAdminInviteInput` di `src/types/api/admin-invite.ts` |
 
 ```json

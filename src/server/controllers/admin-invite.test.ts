@@ -3,8 +3,9 @@ import { ZodError } from "zod";
 
 import { requireAuth } from "@/server/auth";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
+import { classModel } from "@/server/models/class";
 import { classMemberModel } from "@/server/models/class-member";
-import { requireClassAdmin } from "@/server/permissions";
+import { requireSuperadmin } from "@/server/permissions";
 
 import {
   acceptMyAdminInvite,
@@ -15,7 +16,8 @@ import {
 } from "./admin-invite";
 
 vi.mock("@/server/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("@/server/permissions", () => ({ requireClassAdmin: vi.fn() }));
+vi.mock("@/server/permissions", () => ({ requireSuperadmin: vi.fn() }));
+vi.mock("@/server/models/class", () => ({ classModel: { findById: vi.fn() } }));
 vi.mock("@/server/models/class-member", () => ({
   classMemberModel: {
     createAdminInvite: vi.fn(),
@@ -36,6 +38,24 @@ const pengguna = {
   isSuperadmin: false,
 };
 
+const superadmin = { ...pengguna, id: "user-admin", isSuperadmin: true };
+
+function barisKelas(ubah: Record<string, unknown> = {}) {
+  return {
+    id: "class-1",
+    name: "Informatika A",
+    createdBy: "user-1",
+    status: "active" as const,
+    isListed: true,
+    inviteCode: null,
+    memberLimit: null,
+    style: null,
+    createdAt: waktu,
+    updatedAt: waktu,
+    ...ubah,
+  };
+}
+
 function barisUndangan(ubah: Record<string, unknown> = {}) {
   return {
     id: "invite-1",
@@ -55,15 +75,12 @@ function kueri(isi = "") {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(pengguna as never);
-  vi.mocked(requireClassAdmin).mockResolvedValue({
-    user: pengguna,
-    classData: { id: "class-1" },
-    role: "admin",
-  } as never);
+  vi.mocked(requireSuperadmin).mockResolvedValue(superadmin as never);
+  vi.mocked(classModel.findById).mockResolvedValue(barisKelas() as never);
 });
 
 describe("createAdminInvite", () => {
-  it("memakai id admin yang login sebagai invitedBy, bukan dari body", async () => {
+  it("memakai id superadmin yang login sebagai invitedBy, bukan dari body", async () => {
     vi.mocked(classMemberModel.createAdminInvite).mockResolvedValue(barisUndangan() as never);
 
     const hasil = await createAdminInvite("class-1", {
@@ -71,10 +88,11 @@ describe("createAdminInvite", () => {
       invitedBy: "penyusup",
     });
 
+    expect(requireSuperadmin).toHaveBeenCalled();
     expect(classMemberModel.createAdminInvite).toHaveBeenCalledWith({
       classId: "class-1",
       email: "ahmad@example.com",
-      invitedBy: "user-1",
+      invitedBy: "user-admin",
     });
     expect(hasil).toEqual({
       id: "invite-1",
@@ -87,22 +105,38 @@ describe("createAdminInvite", () => {
   });
 
   it("menolak email yang tidak valid sebelum memanggil model", async () => {
-    await expect(
-      createAdminInvite("class-1", { email: "bukan-email" }),
-    ).rejects.toBeInstanceOf(ZodError);
+    await expect(createAdminInvite("class-1", { email: "bukan-email" })).rejects.toBeInstanceOf(
+      ZodError,
+    );
     expect(classMemberModel.createAdminInvite).not.toHaveBeenCalled();
   });
 
   it("menolak email yang lebih panjang dari 255 karakter", async () => {
     const panjang = `${"a".repeat(250)}@example.com`;
 
-    await expect(createAdminInvite("class-1", { email: panjang })).rejects.toBeInstanceOf(
-      ZodError,
-    );
+    await expect(createAdminInvite("class-1", { email: panjang })).rejects.toBeInstanceOf(ZodError);
     expect(classMemberModel.createAdminInvite).not.toHaveBeenCalled();
   });
 
-  it("melempar NotFoundError bila kelas tidak ditemukan", async () => {
+  it("melempar NotFoundError bila kelas tidak ada", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(null);
+
+    await expect(
+      createAdminInvite("class-1", { email: "ahmad@example.com" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(classMemberModel.createAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila kelas belum active", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(barisKelas({ status: "pending" }) as never);
+
+    await expect(
+      createAdminInvite("class-1", { email: "ahmad@example.com" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(classMemberModel.createAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila model tidak menemukan kelas", async () => {
     vi.mocked(classMemberModel.createAdminInvite).mockResolvedValue(null);
 
     await expect(
@@ -110,8 +144,8 @@ describe("createAdminInvite", () => {
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it("menolak yang bukan admin kelas", async () => {
-    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+  it("menolak yang bukan superadmin", async () => {
+    vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
 
     await expect(
       createAdminInvite("class-1", { email: "ahmad@example.com" }),
@@ -129,7 +163,7 @@ describe("listClassAdminInvites", () => {
 
     const hasil = await listClassAdminInvites("class-1", kueri());
 
-    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(requireSuperadmin).toHaveBeenCalled();
     expect(classMemberModel.listInvitesByClass).toHaveBeenCalledWith("class-1", {
       page: 1,
       limit: 20,
@@ -153,14 +187,21 @@ describe("listClassAdminInvites", () => {
   });
 
   it("menolak limit di atas 100 sebelum memanggil model", async () => {
-    await expect(
-      listClassAdminInvites("class-1", kueri("limit=101")),
-    ).rejects.toBeInstanceOf(ZodError);
+    await expect(listClassAdminInvites("class-1", kueri("limit=101"))).rejects.toBeInstanceOf(
+      ZodError,
+    );
+    expect(classMemberModel.listInvitesByClass).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila kelas belum active", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(barisKelas({ status: "rejected" }) as never);
+
+    await expect(listClassAdminInvites("class-1", kueri())).rejects.toBeInstanceOf(NotFoundError);
     expect(classMemberModel.listInvitesByClass).not.toHaveBeenCalled();
   });
 
   it("meneruskan penolakan izin apa adanya", async () => {
-    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+    vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
 
     await expect(listClassAdminInvites("class-1", kueri())).rejects.toBeInstanceOf(ForbiddenError);
     expect(classMemberModel.listInvitesByClass).not.toHaveBeenCalled();
@@ -172,6 +213,7 @@ describe("revokeClassAdminInvite", () => {
     vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue(true);
 
     await expect(revokeClassAdminInvite("class-1", "invite-1")).resolves.toBeNull();
+    expect(requireSuperadmin).toHaveBeenCalled();
     expect(classMemberModel.revokeAdminInvite).toHaveBeenCalledWith("class-1", "invite-1");
   });
 
@@ -183,8 +225,17 @@ describe("revokeClassAdminInvite", () => {
     );
   });
 
-  it("menolak yang bukan admin kelas", async () => {
-    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+  it("melempar NotFoundError bila kelas belum active", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(barisKelas({ status: "archived" }) as never);
+
+    await expect(revokeClassAdminInvite("class-1", "invite-1")).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    expect(classMemberModel.revokeAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it("menolak yang bukan superadmin", async () => {
+    vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
 
     await expect(revokeClassAdminInvite("class-1", "invite-1")).rejects.toBeInstanceOf(
       ForbiddenError,
