@@ -93,7 +93,7 @@ describe("joinClass", () => {
 
   it("meneruskan ConflictError dari model tanpa mengubahnya", async () => {
     vi.mocked(classMemberModel.join).mockRejectedValue(
-      new ConflictError("Pengguna sudah menjadi anggota kelas ini.")
+      new ConflictError("Pengguna sudah menjadi anggota kelas ini."),
     );
 
     await expect(joinClass("class-1", {})).rejects.toBeInstanceOf(ConflictError);
@@ -151,9 +151,7 @@ describe("listClassMembers", () => {
   });
 
   it("menolak limit di atas 100 sebelum memanggil model", async () => {
-    await expect(listClassMembers("class-1", kueri("limit=101"))).rejects.toBeInstanceOf(
-      ZodError
-    );
+    await expect(listClassMembers("class-1", kueri("limit=101"))).rejects.toBeInstanceOf(ZodError);
     expect(classMemberModel.listMembers).not.toHaveBeenCalled();
   });
 

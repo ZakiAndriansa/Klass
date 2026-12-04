@@ -668,7 +668,12 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 | Tipe               | `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`   |
 
 ```json
-{ "classId": "8f1c...", "userId": "user-1", "role": "member", "createdAt": "2026-11-20T03:00:00.000Z" }
+{
+  "classId": "8f1c...",
+  "userId": "user-1",
+  "role": "member",
+  "createdAt": "2026-11-20T03:00:00.000Z"
+}
 ```
 
 1. Body wajib ada, minimal `{}`. Body kosong atau bukan JSON dijawab `VALIDATION_ERROR`.
@@ -711,13 +716,13 @@ Urutannya menurut `createdAt` lalu `userId`, jadi halaman stabil. `image: null` 
 
 Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
 
-| Hal                | Isi                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                             |
+| Hal                | Isi                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                        |
 | Body               | `{ "name"?: "Informatika B", "isListed"?: false, "inviteCode"?: "IF-B-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan) |
-| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`          |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                   |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)  |
+| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                    |
 
 ```json
 { "name": "Informatika B", "memberLimit": 40 }

@@ -4,11 +4,7 @@ import { requireAuth } from "@/server/auth";
 import { NotFoundError } from "@/server/http";
 import { classMemberModel } from "@/server/models/class-member";
 import { requireClassMember } from "@/server/permissions";
-import {
-  joinClassSchema,
-  type ClassMemberDto,
-  type MembershipDto,
-} from "@/types/api/class-member";
+import { joinClassSchema, type ClassMemberDto, type MembershipDto } from "@/types/api/class-member";
 import { paginationSchema, type ListMeta } from "@/types/api/common";
 
 type MemberRow = NonNullable<Awaited<ReturnType<typeof classMemberModel.join>>>;
