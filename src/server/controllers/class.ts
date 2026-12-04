@@ -8,6 +8,7 @@ import {
   classRequestQuerySchema,
   classStyleSchema,
   createClassSchema,
+  updateClassSchema,
   type ClassDto,
   type ClassRequestDto,
   type MyClassDto,
@@ -113,6 +114,19 @@ export async function updateClassTheme(classId: string, input: unknown): Promise
   await requireClassAdmin(classId);
 
   const row = await classModel.updateSettings(classId, { style });
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**Mengubah nama, isListed, inviteCode, dan memberLimit kelas */
+export async function updateClass(classId: string, input: unknown): Promise<ClassDto> {
+  const perubahan = updateClassSchema.parse(input);
+  await requireClassAdmin(classId);
+
+  // Body kosong diteruskan apa adanya. Model yang memutuskan tidak ada yang
+  // diubah lalu mengembalikan baris lama, bukan menolaknya sebagai galat.
+  const row = await classModel.updateSettings(classId, perubahan);
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
   return toClassDto(row);
