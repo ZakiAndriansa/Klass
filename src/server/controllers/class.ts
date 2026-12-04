@@ -8,6 +8,7 @@ import {
   classRequestQuerySchema,
   classStyleSchema,
   createClassSchema,
+  updateClassSchema,
   type ClassDto,
   type ClassRequestDto,
   type MyClassDto,
@@ -115,6 +116,19 @@ export async function updateClassTheme(classId: string, input: unknown): Promise
   await requireClassAdmin(classId);
 
   const row = await classModel.updateSettings(classId, { style });
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**Mengubah nama, isListed, inviteCode, dan memberLimit kelas */
+export async function updateClass(classId: string, input: unknown): Promise<ClassDto> {
+  // Body kosong `{}` sudah ditolak skema (400), jadi yang sampai ke sini
+  // selalu membawa minimal satu field.
+  const perubahan = updateClassSchema.parse(input);
+  await requireClassAdmin(classId);
+
+  const row = await classModel.updateSettings(classId, perubahan);
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
   return toClassDto(row);

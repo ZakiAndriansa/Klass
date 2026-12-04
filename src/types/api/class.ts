@@ -29,8 +29,29 @@ export const createClassSchema = z.object({
 });
 export type CreateClassInput = z.infer<typeof createClassSchema>;
 
+/**
+ * SKEMA ZOD (PATCH /api/v1/classes/[classId])
+ *
+ * Berbeda dari `createClassSchema`, semua field opsional: yang tidak dikirim
+ * tidak diubah. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+ *
+ * Body kosong `{}` ditolak, sesuai aturan nomor 6 di `docs/api.md`: `PATCH` yang
+ * tidak membawa satu field pun berarti kirimannya sendiri yang salah.
+ */
+export const updateClassSchema = createClassSchema
+  .partial()
+  .refine((isi) => Object.keys(isi).length > 0, "Kirim minimal satu field untuk diubah.");
+export type UpdateClassInput = z.infer<typeof updateClassSchema>;
+
+/**
+ * SKEMA ZOD QUERY (GET /api/v1/class-requests)
+ *
+ * Antrian berisi pengajuan yang belum diputuskan, jadi bawaannya `pending`.
+ * Status lain tetap bisa diminta lewat `?status=`, misalnya `rejected` untuk
+ * menelusuri pengajuan yang sudah ditolak.
+ */
 export const classRequestQuerySchema = paginationSchema.extend({
-  status: classStatusSchema.optional(),
+  status: classStatusSchema.default("pending"),
 });
 export type ClassRequestQuery = z.infer<typeof classRequestQuerySchema>;
 
