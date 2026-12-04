@@ -148,10 +148,26 @@ export const classModel = {
     });
   },
 
-  async rejectRequest(id: string) {
+  async rejectRequest(id: string, rejectionReason: string | null = null) {
+    // cek dulu alasannya, gak boleh lebih dari 500 karakter
+    if (rejectionReason !== null && rejectionReason.length > 500) {
+      throw new ValidationError("Alasan penolakan maksimal 500 karakter.");
+    }
+
     return db.transaction(async (transaksi) => {
-      if (!(await readPendingRequest(transaksi, id))) return null;
-      await transaksi.update(classes).set({ status: "rejected" }).where(eq(classes.id, id));
+      const kelas = await readPendingRequest(transaksi, id);
+
+      // kalau kelasnya gak ada, balikin null
+      if (!kelas) {
+        return null;
+      }
+
+      // ubah status jadi rejected sekalian simpan alasannya
+      await transaksi
+        .update(classes)
+        .set({ status: "rejected", rejectionReason: rejectionReason })
+        .where(eq(classes.id, id));
+
       return readClassById(transaksi, id);
     });
   },

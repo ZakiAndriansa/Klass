@@ -22,6 +22,13 @@
       "when": 1795305877960,
       "tag": "0002_subclass_description",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1796384686232,
+      "tag": "0003_class_rejection_reason",
+      "breakpoints": true
     }
   ]
 }
