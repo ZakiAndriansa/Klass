@@ -41,3 +41,18 @@ export async function createMaterial(subclassId: string, bodyInput: unknown): Pr
     updatedAt: getline.updatedAt.toISOString(),
   };
 }
+
+/**
+ * Menghapus materi dalam subkelas tertentu
+ * Siapa yang boleh : Admin kelas atau PJ subkelas tersebut.
+ */
+export async function removeMaterial(subclassId: string, materialId: string): Promise<null> {
+  await requireSubclassManager(subclassId);
+
+  const getline = await materialModel.remove(subclassId, materialId);
+  if (!getline) {
+    throw new NotFoundError("Materi tidak ditemukan");
+  }
+
+  return null;
+}

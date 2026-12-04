@@ -10,12 +10,13 @@ import {
 import { materialModel } from "@/server/models/material";
 import { requireSubclassManager } from "@/server/permissions";
 
-import { createMaterial } from "@/server/controllers/material";
+import { createMaterial, removeMaterial } from "@/server/controllers/material";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/material", () => ({
   materialModel: {
     create: vi.fn(),
+    remove: vi.fn(),
   },
 }));
 
@@ -353,5 +354,69 @@ describe("materi controller - createMaterial", () => {
 
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(materialModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("materi controller - removeMaterial", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil menghapus materi bila pemanggil adalah pengelola subkelas", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(materialModel.remove).mockResolvedValue(true);
+
+    const hasil = await removeMaterial("sub-1", "mat-123");
+
+    expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
+    expect(materialModel.remove).toHaveBeenCalledWith("sub-1", "mat-123");
+    expect(hasil).toBeNull();
+  });
+
+  it("menolak penghapusan dan tidak memanggil model bila pemanggil belum login", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(removeMaterial("sub-1", "mat-123")).rejects.toThrow(UnauthorizedError);
+
+    expect(materialModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("menolak penghapusan dan tidak memanggil model bila pemanggil bukan admin kelas atau PJ subkelas", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
+    );
+
+    await expect(removeMaterial("sub-1", "mat-123")).rejects.toThrow(ForbiddenError);
+
+    expect(materialModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new NotFoundError("Subkelas tidak ditemukan."),
+    );
+
+    await expect(removeMaterial("sub-palsu", "mat-123")).rejects.toThrow(NotFoundError);
+
+    expect(materialModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar ConflictError bila kelas sudah diarsipkan", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ConflictError("Kelas ini sudah diarsipkan, jadi isinya tidak bisa diubah."),
+    );
+
+    await expect(removeMaterial("sub-1", "mat-123")).rejects.toThrow(ConflictError);
+
+    expect(materialModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila materi tidak ditemukan di database", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(materialModel.remove).mockResolvedValue(false);
+
+    await expect(removeMaterial("sub-1", "mat-palsu")).rejects.toThrow(NotFoundError);
   });
 });

@@ -665,6 +665,18 @@ Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan min
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
 | Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
 
+`DELETE /api/v1/subclasses/{subclassId}/materials/{materialId}`
+
+Menghapus materi dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
