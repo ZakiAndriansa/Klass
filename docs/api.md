@@ -380,7 +380,7 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 | Hal                | Isi                                                                |
 | ------------------ | ------------------------------------------------------------------ |
 | Siapa yang boleh   | Superadmin                                                         |
-| Query              | `?page=1&limit=20&status=pending`                                  |
+| Query              | `?page=1&limit=20`                                                 |
 | Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`              |
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                    |
 | Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts` |
@@ -405,7 +405,7 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 }
 ```
 
-`status` boleh `pending`, `active`, `rejected`, atau `archived`; bila tidak dikirim, semua status ikut. `requesterName` bernilai `null` bila akun pengajunya sudah tidak ada.
+Tanpa `status`, antrian hanya berisi pengajuan yang belum diputuskan (`pending`), karena itulah yang menunggu tindakan superadmin. Status lain diminta eksplisit lewat `?status=`, misalnya `rejected` untuk menelusuri yang sudah ditolak. `requesterName` bernilai `null` bila akun pengajunya sudah tidak ada.
 
 `POST /api/v1/class-requests/{requestId}/approve`
 
