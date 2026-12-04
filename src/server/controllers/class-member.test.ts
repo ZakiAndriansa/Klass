@@ -4,16 +4,28 @@ import { ZodError } from "zod";
 import { requireAuth } from "@/server/auth";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
 import { classMemberModel } from "@/server/models/class-member";
-import { requireClassMember } from "@/server/permissions";
+import { requireClassAdmin, requireClassMember } from "@/server/permissions";
 
-import { joinClass, listClassMembers } from "./class-member";
+import {
+  banClassMember,
+  joinClass,
+  kickClassMember,
+  listClassMembers,
+  unbanClassMember,
+} from "./class-member";
 
 vi.mock("@/server/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("@/server/permissions", () => ({ requireClassMember: vi.fn() }));
+vi.mock("@/server/permissions", () => ({
+  requireClassAdmin: vi.fn(),
+  requireClassMember: vi.fn(),
+}));
 vi.mock("@/server/models/class-member", () => ({
   classMemberModel: {
     join: vi.fn(),
     listMembers: vi.fn(),
+    removeMember: vi.fn(),
+    findBan: vi.fn(),
+    unban: vi.fn(),
   },
 }));
 
@@ -37,6 +49,16 @@ function barisAnggota(ubah: Record<string, unknown> = {}) {
   };
 }
 
+function barisBlokir(ubah: Record<string, unknown> = {}) {
+  return {
+    classId: "class-1",
+    userId: "user-2",
+    reason: "Spam di materi" as string | null,
+    createdAt: waktu,
+    ...ubah,
+  };
+}
+
 function kueri(isi = "") {
   return new URLSearchParams(isi);
 }
@@ -48,6 +70,11 @@ beforeEach(() => {
     user: pengguna,
     classData: { id: "class-1", status: "active" },
     role: "member",
+  } as never);
+  vi.mocked(requireClassAdmin).mockResolvedValue({
+    user: pengguna,
+    classData: { id: "class-1", status: "active" },
+    role: "admin",
   } as never);
 });
 
@@ -160,5 +187,131 @@ describe("listClassMembers", () => {
 
     await expect(listClassMembers("class-1", kueri())).rejects.toBeInstanceOf(ForbiddenError);
     expect(classMemberModel.listMembers).not.toHaveBeenCalled();
+  });
+});
+
+describe("kickClassMember", () => {
+  it("memeriksa izin admin lalu mengeluarkan anggota", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(barisAnggota() as never);
+
+    await expect(kickClassMember("class-1", "user-2")).resolves.toBeNull();
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2");
+  });
+
+  it("melempar NotFoundError bila sasaran bukan anggota kelas", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(null);
+
+    await expect(kickClassMember("class-1", "user-2")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("meneruskan ConflictError admin terakhir dari model", async () => {
+    vi.mocked(classMemberModel.removeMember).mockRejectedValue(
+      new ConflictError("Kelas harus memiliki minimal satu admin."),
+    );
+
+    await expect(kickClassMember("class-1", "user-2")).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("menolak bukan admin tanpa memanggil model", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(kickClassMember("class-1", "user-2")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(classMemberModel.removeMember).not.toHaveBeenCalled();
+  });
+});
+
+describe("banClassMember", () => {
+  it("mengeluarkan sasaran sekaligus memblokir dengan alasannya", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(
+      barisAnggota({ userId: "user-2" }) as never,
+    );
+    vi.mocked(classMemberModel.findBan).mockResolvedValue(barisBlokir() as never);
+
+    await expect(
+      banClassMember("class-1", { userId: "user-2", reason: "Spam di materi" }),
+    ).resolves.toEqual({
+      classId: "class-1",
+      userId: "user-2",
+      reason: "Spam di materi",
+      createdAt: waktu.toISOString(),
+    });
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
+      ban: { reason: "Spam di materi" },
+    });
+  });
+
+  it("menyimpan alasan yang hanya berisi spasi sebagai null", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(
+      barisAnggota({ userId: "user-2" }) as never,
+    );
+    vi.mocked(classMemberModel.findBan).mockResolvedValue(barisBlokir({ reason: null }) as never);
+
+    const hasil = await banClassMember("class-1", { userId: "user-2", reason: "   " });
+
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
+      ban: { reason: null },
+    });
+    expect(hasil.reason).toBeNull();
+  });
+
+  it("memakai userId dari body, bukan pengguna yang sedang login", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(
+      barisAnggota({ userId: "user-2" }) as never,
+    );
+    vi.mocked(classMemberModel.findBan).mockResolvedValue(barisBlokir() as never);
+
+    await banClassMember("class-1", { userId: "user-2" });
+
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
+      ban: { reason: undefined },
+    });
+  });
+
+  it("menolak body tanpa userId sebelum memanggil model", async () => {
+    await expect(banClassMember("class-1", {})).rejects.toBeInstanceOf(ZodError);
+    expect(classMemberModel.removeMember).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila sasaran bukan anggota kelas", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(null);
+
+    await expect(banClassMember("class-1", { userId: "user-2" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    expect(classMemberModel.findBan).not.toHaveBeenCalled();
+  });
+
+  it("menolak bukan admin tanpa memanggil model", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(banClassMember("class-1", { userId: "user-2" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(classMemberModel.removeMember).not.toHaveBeenCalled();
+  });
+});
+
+describe("unbanClassMember", () => {
+  it("membuka blokir lalu mengembalikan null", async () => {
+    vi.mocked(classMemberModel.unban).mockResolvedValue(true);
+
+    await expect(unbanClassMember("class-1", "user-2")).resolves.toBeNull();
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(classMemberModel.unban).toHaveBeenCalledWith("class-1", "user-2");
+  });
+
+  it("melempar NotFoundError bila tidak ada blokir yang bisa dibuka", async () => {
+    vi.mocked(classMemberModel.unban).mockResolvedValue(false);
+
+    await expect(unbanClassMember("class-1", "user-2")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("menolak bukan admin tanpa memanggil model", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(unbanClassMember("class-1", "user-2")).rejects.toBeInstanceOf(ForbiddenError);
+    expect(classMemberModel.unban).not.toHaveBeenCalled();
   });
 });
