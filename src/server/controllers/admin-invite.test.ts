@@ -60,6 +60,7 @@ function barisUndangan(ubah: Record<string, unknown> = {}) {
   return {
     id: "invite-1",
     classId: "class-1",
+    className: "Informatika A",
     email: "ahmad@example.com",
     status: "pending" as const,
     invitedBy: "user-1" as string | null,
@@ -97,6 +98,7 @@ describe("createAdminInvite", () => {
     expect(hasil).toEqual({
       id: "invite-1",
       classId: "class-1",
+      className: "Informatika A",
       email: "ahmad@example.com",
       status: "pending",
       invitedBy: "user-1",
