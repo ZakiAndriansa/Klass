@@ -2,8 +2,9 @@ import "server-only";
 
 import { requireAuth } from "@/server/auth";
 import { NotFoundError } from "@/server/http";
+import { classModel } from "@/server/models/class";
 import { classMemberModel } from "@/server/models/class-member";
-import { requireClassAdmin } from "@/server/permissions";
+import { requireSuperadmin } from "@/server/permissions";
 import {
   acceptAdminInviteSchema,
   createAdminInviteSchema,
@@ -24,13 +25,26 @@ function toAdminInviteDto(row: InviteRow): AdminInviteDto {
   };
 }
 
-/**Mengundang seseorang menjadi admin kelas */
-export async function createAdminInvite(
-  classId: string,
-  input: unknown,
-): Promise<AdminInviteDto> {
+/**
+ * Kelas harus ada dan sudah `active`.
+ *
+ * `requireSuperadmin` hanya memeriksa peran di tingkat website, bukan keadaan
+ * kelas, dan model pun hanya memastikan barisnya ada. Tanpa pemeriksaan ini
+ * undangan bisa terbuat untuk kelas yang masih diajukan atau sudah ditolak.
+ */
+async function requireActiveClass(classId: string) {
+  const kelas = await classModel.findById(classId);
+  if (!kelas || kelas.status !== "active") {
+    throw new NotFoundError("Kelas tidak ditemukan.");
+  }
+  return kelas;
+}
+
+/**Mengundang seseorang menjadi admin kelas. Wewenang superadmin (PRD F3) */
+export async function createAdminInvite(classId: string, input: unknown): Promise<AdminInviteDto> {
   const { email } = createAdminInviteSchema.parse(input);
-  const { user } = await requireClassAdmin(classId);
+  const user = await requireSuperadmin();
+  await requireActiveClass(classId);
 
   const row = await classMemberModel.createAdminInvite({ classId, email, invitedBy: user.id });
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
@@ -38,14 +52,15 @@ export async function createAdminInvite(
   return toAdminInviteDto(row);
 }
 
-/**List undangan admin di satu kelas */
+/**List undangan admin di satu kelas. Wewenang superadmin (PRD F3) */
 export async function listClassAdminInvites(
   classId: string,
   searchParams: URLSearchParams,
 ): Promise<{ items: AdminInviteDto[]; meta: ListMeta }> {
   const { page, limit } = paginationSchema.parse(Object.fromEntries(searchParams));
 
-  await requireClassAdmin(classId);
+  await requireSuperadmin();
+  await requireActiveClass(classId);
 
   const { rows, total } = await classMemberModel.listInvitesByClass(classId, { page, limit });
 
@@ -55,12 +70,10 @@ export async function listClassAdminInvites(
   };
 }
 
-/**Mencabut undangan admin yang masih menunggu */
-export async function revokeClassAdminInvite(
-  classId: string,
-  inviteId: string,
-): Promise<null> {
-  await requireClassAdmin(classId);
+/**Mencabut undangan admin yang masih menunggu. Wewenang superadmin (PRD F3) */
+export async function revokeClassAdminInvite(classId: string, inviteId: string): Promise<null> {
+  await requireSuperadmin();
+  await requireActiveClass(classId);
 
   const berhasil = await classMemberModel.revokeAdminInvite(classId, inviteId);
   if (!berhasil) throw new NotFoundError("Undangan admin tidak ditemukan.");

@@ -7,9 +7,7 @@ import { z } from "zod";
  * bukan di model, supaya kiriman yang salah ditolak sebelum database disentuh.
  */
 export const createAdminInviteSchema = z.object({
-  email: z
-    .email({ error: "Email tidak valid." })
-    .max(255, "Email maksimal 255 karakter."),
+  email: z.email({ error: "Email tidak valid." }).max(255, "Email maksimal 255 karakter."),
 });
 export type CreateAdminInviteInput = z.infer<typeof createAdminInviteSchema>;
 
@@ -21,10 +19,7 @@ export type CreateAdminInviteInput = z.infer<typeof createAdminInviteSchema>;
  * Model mencocokkan `inviteId`, `classId`, dan email dari sesi sekaligus.
  */
 export const acceptAdminInviteSchema = z.object({
-  classId: z
-    .string({ error: "classId wajib diisi." })
-    .trim()
-    .min(1, "classId wajib diisi."),
+  classId: z.string({ error: "classId wajib diisi." }).trim().min(1, "classId wajib diisi."),
 });
 export type AcceptAdminInviteInput = z.infer<typeof acceptAdminInviteSchema>;
 
