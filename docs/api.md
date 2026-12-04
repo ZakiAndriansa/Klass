@@ -651,6 +651,20 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 
 `CONFLICT` terjadi bila kelasnya sudah diarsipkan, pengguna diblokir dari kelas itu, atau kelas sudah penuh. Kelas yang masih `pending` atau `rejected` juga dijawab `NOT_FOUND`.
 
+### Materi (F8)
+
+`POST /api/v1/subclasses/{subclassId}/materials`
+
+Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan minimal salah satu dari `fileUrl` atau `linkUrl` harus diisi.
+
+| Hal                | Isi                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                   |
+| Body               | `{ "title": "Judul materi", "fileUrl"?: "alamat lokasi file", "linkUrl"?: "https://...", "fileName"?: "Nama file", "fileSize"?: 1024 }` |
+| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                                                          |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
+| Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
