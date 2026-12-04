@@ -774,6 +774,107 @@ Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query op
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
 | Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
 
+### Poster (F11)
+
+Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
+
+`GET /api/v1/posters`
+
+Daftar poster di halaman utama (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                              |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Siapa saja untuk poster aktif; daftar lengkap (`?status=all`) hanya superadmin   |
+| Body               | Tidak ada                                                                        |
+| Respons berhasil   | 200 dengan `{ "data": PosterDto[], "meta": ListMeta }`                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`                                  |
+| Tipe               | `PosterDto`, `PosterQuery` (`src/types/api/poster.ts`), `ListMeta` (`common.ts`) |
+
+```json
+{
+  "data": [
+    {
+      "id": "8f1c...",
+      "title": "Selamat Datang",
+      "imageUrl": "https://example.test/poster",
+      "isActive": true,
+      "sortOrder": 2,
+      "createdAt": "2026-11-20T03:00:00.000Z",
+      "updatedAt": "2026-11-20T03:00:00.000Z"
+    }
+  ],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+1. Tanpa `status`, yang dikembalikan hanya poster aktif (`isActive: true`). Halaman utama memakainya tanpa login, jadi jalur ini sengaja tidak memeriksa sesi.
+2. `?status=all` menyertakan poster tidak aktif dan hanya boleh diminta superadmin: belum login dijawab `UNAUTHORIZED`, bukan superadmin dijawab `FORBIDDEN`.
+3. Urutannya `sortOrder` menaik lalu `id`, jadi halaman stabil.
+
+`POST /api/v1/posters`
+
+Menambah poster baru.
+
+| Hal                | Isi                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                                                     |
+| Body               | `{ "title": "Selamat Datang", "imageUrl": "https://example.test/poster", "isActive"?: true, "sortOrder"?: 0 }` |
+| Respons berhasil   | 201, `data` berbentuk `PosterDto`                                                                              |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`                                                                |
+| Tipe               | `CreatePosterInput` (masukan), `PosterDto` (keluaran) di `src/types/api/poster.ts`                             |
+
+Aturan body:
+
+1. `title` wajib, 1–150 karakter setelah spasi di tepi dibuang.
+2. `imageUrl` wajib, tautan http atau https, maksimal 2048 karakter.
+3. `isActive` dan `sortOrder` opsional. Bila tidak dikirim, nilai awal database yang dipakai (`isActive: true`, `sortOrder: 0`), bukan tebakan controller.
+
+`PATCH /api/v1/posters/{posterId}`
+
+Mengubah judul, gambar, atau keadaan aktif poster.
+
+| Hal                | Isi                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Superadmin                                                                                       |
+| Body               | `{ "title"?: "Selamat Datang", "imageUrl"?: "https://example.test/poster", "isActive"?: false }` |
+| Respons berhasil   | 200, `data` berbentuk `PosterDto`                                                                |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                     |
+| Tipe               | `UpdatePosterInput` (masukan), `PosterDto` (keluaran) di `src/types/api/poster.ts`               |
+
+1. Semua field opsional. Field yang tidak dikirim tidak diubah, dan body `{}` tidak mengubah apa pun tetapi tetap dijawab 200 dengan baris lama.
+2. Bila dikirim, `title` 1–150 karakter dan `imageUrl` tautan http atau https maksimal 2048 karakter.
+3. `sortOrder` tidak ada di sini. Urutan hanya diubah lewat `POST /api/v1/posters/reorder`.
+
+`DELETE /api/v1/posters/{posterId}`
+
+Menghapus poster.
+
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Superadmin                               |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200 dengan `{ "data": null }`            |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                |
+
+`POST /api/v1/posters/reorder`
+
+Mengubah urutan tampilan semua poster sekaligus.
+
+| Hal                | Isi                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                                |
+| Body               | `{ "items": [{ "id": "8f1c...", "sortOrder": 0 }, { "id": "9a2d...", "sortOrder": 1 }] }` |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                                             |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                              |
+| Tipe               | `ReorderPostersInput` di `src/types/api/poster.ts`                                        |
+
+1. `items` wajib berisi minimal satu baris, tiap baris `id` dan `sortOrder` bilangan bulat minimal 0.
+2. `VALIDATION_ERROR` bila satu poster muncul lebih dari sekali dalam satu kiriman; tidak ada baris yang ditulis karena pemeriksaan ini dilakukan sebelum transaksi dibuka.
+3. `NOT_FOUND` bila ada `id` yang tidak ada. Seluruh perubahan ditulis dalam satu transaksi, jadi tidak ada posisi yang berubah sebagian.
+
+Catatan keputusan: pengurutan memakai URL sendiri `POST /api/v1/posters/reorder`, bukan `PATCH /api/v1/posters`, karena ia aksi dan bukan CRUD (lihat bagian "Penamaan URL"). Alasannya sama dengan tema kelas yang punya `/classes/{classId}/theme` sendiri.
+
 ### Templat untuk endpoint baru
 
 Salin bagian ini lalu isi. Endpoint baru ditulis **di atas** bagian ini.
