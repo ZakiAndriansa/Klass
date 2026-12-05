@@ -14,10 +14,16 @@ import { paginationSchema, type ListMeta } from "@/types/api/common";
 
 type InviteRow = NonNullable<Awaited<ReturnType<typeof classMemberModel.createAdminInvite>>>;
 
-function toAdminInviteDto(row: InviteRow): AdminInviteDto {
+/**
+ * Bentuk DTO undangan admin. `className` tidak selalu datang dari model: daftar
+ * undangan sudah membawanya lewat join ke tabel kelas, sedangkan create dan
+ * accept hanya mengembalikan baris undangan, jadi namanya dioper controller.
+ */
+function toAdminInviteDto(row: InviteRow, className: string): AdminInviteDto {
   return {
     id: row.id,
     classId: row.classId,
+    className,
     email: row.email,
     status: row.status,
     invitedBy: row.invitedBy ?? null,
@@ -44,12 +50,14 @@ async function requireActiveClass(classId: string) {
 export async function createAdminInvite(classId: string, input: unknown): Promise<AdminInviteDto> {
   const { email } = createAdminInviteSchema.parse(input);
   const user = await requireSuperadmin();
-  await requireActiveClass(classId);
+  const kelas = await requireActiveClass(classId);
 
+  // Model hanya mengembalikan baris undangan, jadi nama kelas diambil dari
+  // kelas yang barusan diperiksa di atas.
   const row = await classMemberModel.createAdminInvite({ classId, email, invitedBy: user.id });
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
-  return toAdminInviteDto(row);
+  return toAdminInviteDto(row, kelas.name);
 }
 
 /**List undangan admin di satu kelas. Wewenang superadmin (PRD F3) */
@@ -65,7 +73,8 @@ export async function listClassAdminInvites(
   const { rows, total } = await classMemberModel.listInvitesByClass(classId, { page, limit });
 
   return {
-    items: rows.map(toAdminInviteDto),
+    // Model sudah menyertakan nama kelas lewat join, jadi tinggal diteruskan.
+    items: rows.map((row) => toAdminInviteDto(row, row.className)),
     meta: { page, limit, total },
   };
 }
@@ -91,7 +100,7 @@ export async function listMyAdminInvites(
   const { rows, total } = await classMemberModel.listAdminInvites(user.email, { page, limit });
 
   return {
-    items: rows.map(toAdminInviteDto),
+    items: rows.map((row) => toAdminInviteDto(row, row.className)),
     meta: { page, limit, total },
   };
 }
@@ -103,11 +112,12 @@ export async function acceptMyAdminInvite(
 ): Promise<AdminInviteDto> {
   const { classId } = acceptAdminInviteSchema.parse(input);
   const user = await requireAuth();
+  const kelas = await requireActiveClass(classId);
 
   // Model mencocokkan inviteId, classId, dan email sesi sekaligus. Kiriman
   // classId kelas lain dijawab null, bukan diterima diam-diam.
   const row = await classMemberModel.acceptAdminInvite(classId, inviteId, user.email, user.id);
   if (!row) throw new NotFoundError("Undangan admin tidak ditemukan.");
 
-  return toAdminInviteDto(row);
+  return toAdminInviteDto(row, kelas.name);
 }

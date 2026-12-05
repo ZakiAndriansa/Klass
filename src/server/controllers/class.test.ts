@@ -11,6 +11,7 @@ import {
   createClass,
   getClass,
   listClassRequests,
+  listMyClassRequests,
   listMyClasses,
   rejectClassRequest,
   updateClass,
@@ -56,6 +57,7 @@ function barisKelas(ubah: Record<string, unknown> = {}) {
     inviteCode: null,
     memberLimit: null,
     style: null,
+    rejectionReason: null as string | null,
     createdAt: waktu,
     updatedAt: waktu,
     ...ubah,
@@ -222,6 +224,70 @@ describe("listClassRequests", () => {
   });
 });
 
+describe("listMyClassRequests", () => {
+  it("menyaring pengajuan milik pengguna yang login, bukan semua pengajuan", async () => {
+    vi.mocked(classModel.listRequests).mockResolvedValue({
+      rows: [
+        {
+          classData: barisKelas({ status: "rejected", rejectionReason: "Nama kurang jelas." }),
+          requesterName: "Ahmad",
+        },
+      ],
+      total: 1,
+    } as never);
+
+    const hasil = await listMyClassRequests(kueri());
+
+    // Tanpa query, status tidak disaring: pengaju perlu melihat semua
+    // pengajuannya, termasuk yang sudah ditolak.
+    expect(classModel.listRequests).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      { createdBy: "user-1", status: undefined },
+    );
+    expect(hasil.items[0]).toMatchObject({
+      id: "class-1",
+      status: "rejected",
+      rejectionReason: "Nama kurang jelas.",
+    });
+    // Alamat ini untuk pengaju, jadi tidak boleh menuntut superadmin.
+    expect(requireSuperadmin).not.toHaveBeenCalled();
+  });
+
+  it("meneruskan filter status dari query", async () => {
+    vi.mocked(classModel.listRequests).mockResolvedValue({ rows: [], total: 0 } as never);
+
+    await listMyClassRequests(kueri("status=pending"));
+
+    expect(classModel.listRequests).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      { createdBy: "user-1", status: "pending" },
+    );
+  });
+
+  it("membaca page dan limit dari query", async () => {
+    vi.mocked(classModel.listRequests).mockResolvedValue({ rows: [], total: 0 } as never);
+
+    await listMyClassRequests(kueri("page=2&limit=5"));
+
+    expect(classModel.listRequests).toHaveBeenCalledWith(
+      { page: 2, limit: 5 },
+      { createdBy: "user-1", status: undefined },
+    );
+  });
+
+  it("menolak status yang tidak dikenal sebelum memanggil model", async () => {
+    await expect(listMyClassRequests(kueri("status=selesai"))).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.listRequests).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengguna yang belum login tanpa memanggil model", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError());
+
+    await expect(listMyClassRequests(kueri())).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(classModel.listRequests).not.toHaveBeenCalled();
+  });
+});
+
 describe("approveClassRequest dan rejectClassRequest", () => {
   it("mengembalikan kelas yang sudah aktif setelah disetujui", async () => {
     vi.mocked(classModel.approveRequest).mockResolvedValue(
@@ -240,18 +306,36 @@ describe("approveClassRequest dan rejectClassRequest", () => {
     );
   });
 
-  it("mengembalikan kelas berstatus rejected setelah ditolak", async () => {
+  it("mengembalikan kelas berstatus rejected setelah ditolak, beserta alasannya", async () => {
     vi.mocked(classModel.rejectRequest).mockResolvedValue(
-      barisKelas({ status: "rejected" }) as never,
+      barisKelas({ status: "rejected", rejectionReason: "Nama kelas belum jelas." }) as never,
     );
 
-    await expect(rejectClassRequest("class-1")).resolves.toMatchObject({ status: "rejected" });
+    await expect(
+      rejectClassRequest("class-1", { reason: "Nama kelas belum jelas." }),
+    ).resolves.toMatchObject({
+      status: "rejected",
+      rejectionReason: "Nama kelas belum jelas.",
+    });
+    expect(classModel.rejectRequest).toHaveBeenCalledWith("class-1", "Nama kelas belum jelas.");
+  });
+
+  it("menolak penolakan tanpa alasan sebelum memanggil model", async () => {
+    await expect(rejectClassRequest("class-1", {})).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.rejectRequest).not.toHaveBeenCalled();
+  });
+
+  it("menolak alasan yang hanya berisi spasi", async () => {
+    await expect(rejectClassRequest("class-1", { reason: "   " })).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.rejectRequest).not.toHaveBeenCalled();
   });
 
   it("menolak yang bukan superadmin", async () => {
     vi.mocked(requireSuperadmin).mockRejectedValue(new ForbiddenError());
 
-    await expect(rejectClassRequest("class-1")).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      rejectClassRequest("class-1", { reason: "Nama kelas belum jelas." }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect(classModel.rejectRequest).not.toHaveBeenCalled();
   });
 });

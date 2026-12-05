@@ -326,6 +326,7 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
       "inviteCode": null,
       "memberLimit": null,
       "style": null,
+      "rejectionReason": null,
       "createdAt": "2026-11-20T03:00:00.000Z",
       "updatedAt": "2026-11-20T03:00:00.000Z",
       "role": "admin"
@@ -371,7 +372,7 @@ Kelas yang belum disetujui atau sudah ditolak selalu dijawab `NOT_FOUND`, sama s
 
 ### Antrian pengajuan kelas (F3)
 
-Tipe: `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts`.
+Tipe: `ClassRequestDto`, `ClassRequestQuery`, `MyClassRequestQuery` di `src/types/api/class.ts`.
 
 `GET /api/v1/class-requests`
 
@@ -396,6 +397,7 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
       "inviteCode": "IF-A-2025",
       "memberLimit": 40,
       "style": null,
+      "rejectionReason": null,
       "createdAt": "2026-11-20T03:00:00.000Z",
       "updatedAt": "2026-11-20T03:00:00.000Z",
       "requesterName": "Ahmad"
@@ -407,21 +409,43 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 
 Tanpa `status`, antrian hanya berisi pengajuan yang belum diputuskan (`pending`), karena itulah yang menunggu tindakan superadmin. Status lain diminta eksplisit lewat `?status=`, misalnya `rejected` untuk menelusuri yang sudah ditolak. `requesterName` bernilai `null` bila akun pengajunya sudah tidak ada.
 
+`GET /api/v1/class-requests/me`
+
+Pengajuan kelas milik pengguna yang sedang login, berhalaman. Inilah yang dipakai pengaju — termasuk admin kelas — untuk memantau status pengajuannya sendiri, sedangkan `GET /api/v1/class-requests` khusus superadmin.
+
+| Hal                | Isi                                                                  |
+| ------------------ | -------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                            |
+| Query              | `?page=1&limit=20&status=pending` — `status` opsional                |
+| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`                |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                                   |
+| Tipe               | `ClassRequestDto`, `MyClassRequestQuery` di `src/types/api/class.ts` |
+
+1. Tanpa `status`, semua pengajuan milik sendiri dikembalikan, termasuk yang sudah ditolak. Ini beda dari antrian superadmin yang bawaannya hanya `pending`: pengaju justru perlu melihat yang ditolak supaya bisa membaca `rejectionReason`.
+2. Pemilik disaring dari sesi (`createdBy`), tidak pernah dari query. Menyisipkan `createdBy` orang lain tidak berpengaruh.
+3. Bentuk barisnya sama dengan antrian superadmin, jadi satu tipe `ClassRequestDto` dipakai keduanya.
+
 `POST /api/v1/class-requests/{requestId}/approve`
 
 Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi admin kelas itu.
 
 `POST /api/v1/class-requests/{requestId}/reject`
 
-Menolak pengajuan. Status kelas berubah menjadi `rejected`.
+Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang.
 
-| Hal                | Isi                                                                               |
-| ------------------ | --------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Superadmin                                                                        |
-| Body               | Tidak ada                                                                         |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                  |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan) |
-| Tipe               | `ClassDto` di `src/types/api/class.ts`                                            |
+| Hal                | Isi                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                                            |
+| Body               | `{ "reason": "Nama kelas sudah dipakai" }` — wajib, 1 sampai 500 karakter                             |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                      |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan) |
+| Tipe               | `ClassDto`, `RejectClassRequestInput` di `src/types/api/class.ts`                                     |
+
+```json
+{ "reason": "Nama kelas sudah dipakai" }
+```
+
+`reason` di-trim lebih dulu, jadi alasan yang hanya berisi spasi ditolak `VALIDATION_ERROR`, bukan tersimpan sebagai teks kosong. Alasan yang tersimpan dikirim balik sebagai `rejectionReason` pada `ClassDto`, dan tetap `null` untuk kelas yang tidak pernah ditolak.
 
 `requestId` adalah ID kelas yang sedang diajukan, sesuai aturan penamaan URL di atas. Keputusan hanya bisa diambil sekali; pengajuan yang sudah `active`, `rejected`, atau `archived` dijawab `CONFLICT`.
 
@@ -448,6 +472,7 @@ Mengundang seseorang menjadi admin kelas lewat email.
   "data": {
     "id": "2b9e...",
     "classId": "8f1c...",
+    "className": "Informatika A 2025",
     "email": "orang@example.com",
     "status": "pending",
     "invitedBy": "user-1",

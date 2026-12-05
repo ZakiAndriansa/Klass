@@ -32,6 +32,8 @@ export type AcceptAdminInviteInput = z.infer<typeof acceptAdminInviteSchema>;
 export type AdminInviteDto = {
   id: string;
   classId: string;
+  /** Nama kelas, supaya penerima tahu kelas mana yang dimaksud tanpa membuka tiap id. */
+  className: string;
   email: string;
   status: "pending" | "accepted" | "revoked";
   invitedBy: string | null;
