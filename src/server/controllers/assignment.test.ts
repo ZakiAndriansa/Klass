@@ -9,12 +9,19 @@ import {
   ValidationError,
 } from "@/server/http/errors";
 import { assignmentModel } from "@/server/models/assignment";
-import { requireSubclassManager } from "@/server/permissions";
+import {
+  requireClassMember,
+  requireSubclassManager,
+  requireSubclassMember,
+} from "@/server/permissions";
 
 import {
   createAssignment,
   updateAssignment,
   deleteAssignment,
+  listAssignments,
+  getAssignment,
+  listAssignmentsByClass,
 } from "@/server/controllers/assignment";
 
 // Mocking model Fadlan
@@ -446,5 +453,179 @@ describe("tugas controller - deleteAssignment", () => {
 
     await expect(deleteAssignment("sub-1", "tugas-palsu")).rejects.toThrow(NotFoundError);
     expect(assignmentModel.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - listAssignments", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil daftar tugas subkelas dengan pagination bawaan", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.listBySubclass).mockResolvedValue({
+      rows: [
+        {
+          id: "tugas-1",
+          subclassId: "sub-1",
+          createdBy: "user-pj",
+          title: "Makalah",
+          description: null,
+          dueAt,
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listAssignments("sub-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(assignmentModel.listBySubclass).toHaveBeenCalledWith("sub-1", { page: 1, limit: 20 });
+    expect(hasil).toEqual({
+      data: [
+        {
+          id: "tugas-1",
+          subclassId: "sub-1",
+          createdBy: "user-pj",
+          title: "Makalah",
+          description: null,
+          dueAt: dueAt.toISOString(),
+          createdAt: sekarang.toISOString(),
+          updatedAt: sekarang.toISOString(),
+        },
+      ],
+      meta: { page: 1, limit: 20, total: 1 },
+    });
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listAssignments("sub-1")).rejects.toThrow(ForbiddenError);
+    expect(assignmentModel.listBySubclass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query limit melebihi 100 (validasi Zod)", async () => {
+    await expect(listAssignments("sub-1", { limit: "101" })).rejects.toThrow(ZodError);
+    expect(requireSubclassMember).not.toHaveBeenCalled();
+    expect(assignmentModel.listBySubclass).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - getAssignment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil detail tugas beserta pengingatnya bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah",
+      description: "Bab 1-3",
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.listReminders).mockResolvedValue([
+      {
+        id: "rem-1",
+        assignmentId: "tugas-1",
+        remindAt,
+        sentAt: null,
+        createdAt: sekarang,
+      },
+    ]);
+
+    const hasil = await getAssignment("sub-1", "tugas-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(assignmentModel.findById).toHaveBeenCalledWith("kelas-abc", "tugas-1");
+    expect(assignmentModel.listReminders).toHaveBeenCalledWith("tugas-1");
+    expect(hasil.id).toBe("tugas-1");
+    expect(hasil.reminders).toHaveLength(1);
+  });
+
+  it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(getAssignment("sub-1", "tugas-1")).rejects.toThrow(UnauthorizedError);
+    expect(assignmentModel.findById).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila tugas tidak ditemukan atau milik subkelas lain", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-sub-lain",
+      subclassId: "sub-2",
+      createdBy: "user-pj",
+      title: "Tugas Lain",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    await expect(getAssignment("sub-1", "tugas-sub-lain")).rejects.toThrow(NotFoundError);
+    expect(assignmentModel.listReminders).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - listAssignmentsByClass", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil seluruh daftar tugas kelas bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireClassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.listByClass).mockResolvedValue({
+      rows: [
+        {
+          id: "tugas-1",
+          subclassId: "sub-1",
+          createdBy: "user-pj",
+          title: "Makalah",
+          description: null,
+          dueAt,
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listAssignmentsByClass("kelas-abc", { page: "1", limit: "20" });
+
+    expect(requireClassMember).toHaveBeenCalledWith("kelas-abc");
+    expect(assignmentModel.listByClass).toHaveBeenCalledWith("kelas-abc", { page: 1, limit: 20 });
+    expect(hasil.meta).toEqual({ page: 1, limit: 20, total: 1 });
+    expect(hasil.data).toHaveLength(1);
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireClassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listAssignmentsByClass("kelas-abc")).rejects.toThrow(ForbiddenError);
+    expect(assignmentModel.listByClass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query page tidak valid (validasi Zod)", async () => {
+    await expect(listAssignmentsByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
+    expect(requireClassMember).not.toHaveBeenCalled();
+    expect(assignmentModel.listByClass).not.toHaveBeenCalled();
   });
 });

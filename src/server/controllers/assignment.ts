@@ -2,7 +2,12 @@ import "server-only";
 
 import { NotFoundError } from "@/server/http";
 import { assignmentModel } from "@/server/models/assignment";
-import { requireSubclassManager } from "@/server/permissions";
+import { paginationSchema, type ListMeta } from "@/types/api/common";
+import {
+  requireClassMember,
+  requireSubclassManager,
+  requireSubclassMember,
+} from "@/server/permissions";
 import {
   createAssignmentSchema,
   updateAssignmentSchema,
@@ -132,4 +137,71 @@ export async function deleteAssignment(subclassId: string, assignmentId: string)
   }
 
   return null;
+}
+
+/**
+ * Mengambil daftar tugas di dalam suatu subkelas (berhalaman).
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function listAssignments(
+  subclassId: string,
+  queryInput: unknown = {},
+): Promise<{ data: AssignmentDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(queryInput);
+
+  await requireSubclassMember(subclassId);
+
+  const hasil = await assignmentModel.listBySubclass(subclassId, { page, limit });
+
+  return {
+    data: hasil.rows.map(toAssignmentDto),
+    meta: {
+      page,
+      limit,
+      total: hasil.total,
+    },
+  };
+}
+
+/**
+ * Mengambil detail satu tugas beserta daftar pengingatnya di dalam subkelas.
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function getAssignment(
+  subclassId: string,
+  assignmentId: string,
+): Promise<AssignmentDetailDto> {
+  const { subclass } = await requireSubclassMember(subclassId);
+
+  const getline = await assignmentModel.findById(subclass.classId, assignmentId);
+  if (!getline || getline.subclassId !== subclassId) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
+
+  const reminders = await assignmentModel.listReminders(getline.id);
+  return toAssignmentDetailDto(getline, reminders);
+}
+
+/**
+ * Mengambil seluruh daftar tugas di dalam satu kelas (berhalaman).
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function listAssignmentsByClass(
+  classId: string,
+  queryInput: unknown = {},
+): Promise<{ data: AssignmentDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(queryInput);
+
+  await requireClassMember(classId);
+
+  const hasil = await assignmentModel.listByClass(classId, { page, limit });
+
+  return {
+    data: hasil.rows.map(toAssignmentDto),
+    meta: {
+      page,
+      limit,
+      total: hasil.total,
+    },
+  };
 }
