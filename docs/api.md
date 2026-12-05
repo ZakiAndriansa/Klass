@@ -850,6 +850,18 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
 | Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`      |
 
+`PATCH /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
+
+Mengubah hari atau jam jadwal di dalam subkelas tertentu. Minimal satu field harus dikirim.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
+| Body               | `{ "weekday"?: 2, "startTime"?: "10:00", "endTime"?: "11:40" }`          |
+| Respons berhasil   | 200 dengan `data: ScheduleDto`                                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`      |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.

@@ -1,16 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { ConflictError, ForbiddenError, UnauthorizedError } from "@/server/http/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  UnauthorizedError,
+  NotFoundError,
+} from "@/server/http/errors";
 import { scheduleModel } from "@/server/models/schedule";
 import { requireSubclassManager } from "@/server/permissions";
 
-import { createSchedule } from "@/server/controllers/schedule";
+import { createSchedule, updateSchedule } from "@/server/controllers/schedule";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/schedule", () => ({
   scheduleModel: {
     create: vi.fn(),
+    update: vi.fn(),
   },
 }));
 
@@ -142,5 +148,65 @@ describe("jadwal controller - createSchedule", () => {
 
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(scheduleModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("jadwal controller - updateSchedule", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengubah sebagian field jadwal bila pemanggil pengelola subkelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.update).mockResolvedValue({
+      id: "jad-1",
+      subclassId: "sub-1",
+      weekday: 2,
+      startTime: "08:00:00",
+      endTime: "10:00:00",
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await updateSchedule("sub-1", "jad-1", { endTime: "10:00" });
+
+    expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
+    expect(scheduleModel.update).toHaveBeenCalledWith("sub-1", "jad-1", { endTime: "10:00" });
+    expect(hasil.endTime).toBe("10:00:00");
+  });
+
+  it("menolak pengubahan bila body kosong (validasi Zod)", async () => {
+    await expect(updateSchedule("sub-1", "jad-1", {})).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(scheduleModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan bila startTime dan endTime dikirim terbalik (validasi Zod)", async () => {
+    await expect(
+      updateSchedule("sub-1", "jad-1", { startTime: "12:00", endTime: "10:00" }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(scheduleModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan bila pemanggil bukan pengelola subkelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
+    );
+
+    await expect(updateSchedule("sub-1", "jad-1", { weekday: 3 })).rejects.toThrow(ForbiddenError);
+    expect(scheduleModel.update).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila jadwal tidak ditemukan di database", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.update).mockResolvedValue(null);
+
+    await expect(updateSchedule("sub-1", "jad-palsu", { weekday: 3 })).rejects.toThrow(
+      NotFoundError,
+    );
   });
 });
