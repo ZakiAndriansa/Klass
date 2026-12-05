@@ -1,0 +1,113 @@
+import { z } from "zod";
+
+const isoDatetime = (pesan: string) => z.iso.datetime({ offset: true, error: pesan });
+
+const toSeconds = (tanggal: string) => Math.floor(new Date(tanggal).getTime() / 1000);
+
+function validateReminderBeforeDue(
+  dueAt: string,
+  reminderTimes: readonly string[] | undefined,
+  ctx: z.RefinementCtx,
+) {
+  if (!reminderTimes?.length) return;
+
+  const dueSeconds = toSeconds(dueAt);
+  const adaTidakValid = reminderTimes.some((remindAt) => toSeconds(remindAt) >= dueSeconds);
+  if (adaTidakValid) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["reminderTimes"],
+      message: "Waktu pengingat harus sebelum tenggat tugas.",
+    });
+  }
+}
+
+/**
+ * SKEMA ZOD (POST /api/v1/subclasses/[subclassId]/assignments)
+ */
+export const createAssignmentSchema = z
+  .object({
+    title: z
+      .string({ error: "Judul tugas wajib diisi." })
+      .trim()
+      .min(1, "Judul tugas tidak boleh kosong.")
+      .max(150, "Judul tugas maksimal 150 karakter."),
+    description: z
+      .string({ error: "Deskripsi tugas harus berupa teks." })
+      .trim()
+      .max(250, "Deskripsi tugas maksimal 250 karakter.")
+      .transform((val) => (val === "" ? null : val))
+      .nullable()
+      .optional(),
+    dueAt: isoDatetime("Tenggat tugas harus berupa tanggal ISO 8601 yang valid."),
+    reminderTimes: z
+      .array(isoDatetime("Waktu pengingat harus berupa tanggal ISO 8601 yang valid."), {
+        error: "reminderTimes harus berupa daftar tanggal.",
+      })
+      .max(2, "Pengingat maksimal 2 jadwal.")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    validateReminderBeforeDue(data.dueAt, data.reminderTimes, ctx);
+  });
+
+export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
+
+/**
+ * SKEMA ZOD (PATCH /api/v1/subclasses/[subclassId]/assignments/[assignmentId])
+ */
+export const updateAssignmentSchema = z
+  .object({
+    title: z
+      .string({ error: "Judul tugas harus berupa teks." })
+      .trim()
+      .min(1, "Judul tugas tidak boleh kosong.")
+      .max(150, "Judul tugas maksimal 150 karakter.")
+      .optional(),
+    description: z
+      .string({ error: "Deskripsi tugas harus berupa teks." })
+      .trim()
+      .max(5000, "Deskripsi tugas maksimal 5000 karakter.")
+      .transform((val) => (val === "" ? null : val))
+      .nullable()
+      .optional(),
+    dueAt: isoDatetime("Tenggat tugas harus berupa tanggal ISO 8601 yang valid.").optional(),
+    reminderTimes: z
+      .array(isoDatetime("Waktu pengingat harus berupa tanggal ISO 8601 yang valid."), {
+        error: "reminderTimes harus berupa daftar tanggal.",
+      })
+      .max(10, "Pengingat maksimal 10 jadwal.")
+      .optional(),
+  })
+  .refine((data) => Object.values(data).some((nilai) => nilai !== undefined), {
+    message: "Kirim minimal satu field untuk diubah.",
+  })
+  .superRefine((data, ctx) => {
+    if (!data.dueAt) return;
+    validateReminderBeforeDue(data.dueAt, data.reminderTimes, ctx);
+  });
+
+export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
+
+export type AssignmentReminderDto = {
+  id: string;
+  assignmentId: string;
+  remindAt: string;
+  sentAt: string | null;
+  createdAt: string;
+};
+
+export type AssignmentDto = {
+  id: string;
+  subclassId: string;
+  createdBy: string | null;
+  title: string;
+  description: string | null;
+  dueAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AssignmentDetailDto = AssignmentDto & {
+  reminders: AssignmentReminderDto[];
+};
