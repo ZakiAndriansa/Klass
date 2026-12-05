@@ -1,0 +1,123 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+
+import { requireAuth } from "@/server/auth";
+import { ConflictError, UnauthorizedError } from "@/server/http/errors";
+import { pushSubscriptionModel } from "@/server/models/push-subscription";
+
+import { subscribePush } from "@/server/controllers/push-subscription";
+
+vi.mock("@/server/models/push-subscription", () => ({
+  pushSubscriptionModel: {
+    save: vi.fn(),
+    remove: vi.fn(),
+    listByUser: vi.fn(),
+  },
+}));
+
+vi.mock("@/server/auth", () => ({
+  requireAuth: vi.fn(),
+}));
+
+type AuthUser = Awaited<ReturnType<typeof requireAuth>>;
+
+const mockUser = {
+  id: "user-1",
+  name: "Anggota Contoh",
+  email: "anggota@klass.test",
+  image: null,
+  isSuperadmin: false,
+} as unknown as AuthUser;
+
+const sampleEndpoint = "https://push.example.test/sub/abc123";
+
+describe("push subscription controller - subscribePush", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil menyimpan langganan push tanpa mengembalikan kunci rahasia", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.save).mockResolvedValue({
+      id: "sub-push-1",
+      userId: "user-1",
+      endpoint: sampleEndpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+      createdAt: sekarang,
+    });
+
+    const hasil = await subscribePush({
+      userId: "user-palsu",
+      endpoint: sampleEndpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+    });
+
+    expect(requireAuth).toHaveBeenCalled();
+    expect(pushSubscriptionModel.save).toHaveBeenCalledWith({
+      userId: "user-1",
+      endpoint: sampleEndpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+    });
+    expect(hasil).toEqual({
+      id: "sub-push-1",
+      userId: "user-1",
+      endpoint: sampleEndpoint,
+      createdAt: sekarang.toISOString(),
+    });
+    expect(hasil).not.toHaveProperty("p256dh");
+    expect(hasil).not.toHaveProperty("auth");
+  });
+
+  it("menolak pendaftaran bila pemanggil belum login", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Kamu harus login lebih dulu."));
+
+    await expect(
+      subscribePush({
+        endpoint: sampleEndpoint,
+        p256dh: "kunci-p256dh",
+        auth: "kunci-auth",
+      }),
+    ).rejects.toThrow(UnauthorizedError);
+    expect(pushSubscriptionModel.save).not.toHaveBeenCalled();
+  });
+
+  it("meneruskan ConflictError bila endpoint sudah terdaftar oleh pengguna lain", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.save).mockRejectedValue(
+      new ConflictError("Endpoint push sudah terdaftar."),
+    );
+
+    await expect(
+      subscribePush({
+        endpoint: sampleEndpoint,
+        p256dh: "kunci-p256dh",
+        auth: "kunci-auth",
+      }),
+    ).rejects.toThrow(ConflictError);
+  });
+
+  it("menolak bila endpoint bukan URL http/https atau kunci kosong (validasi Zod)", async () => {
+    await expect(
+      subscribePush({
+        endpoint: "bukan-url",
+        p256dh: "kunci-p256dh",
+        auth: "kunci-auth",
+      }),
+    ).rejects.toThrow(ZodError);
+
+    await expect(
+      subscribePush({
+        endpoint: sampleEndpoint,
+        p256dh: "   ",
+        auth: "kunci-auth",
+      }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireAuth).not.toHaveBeenCalled();
+    expect(pushSubscriptionModel.save).not.toHaveBeenCalled();
+  });
+});

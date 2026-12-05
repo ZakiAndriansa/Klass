@@ -1025,6 +1025,20 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`              |
 | Tipe               | `AssignmentDto` (`src/types/api/assignment.ts`), `ListMeta` (`common.ts`) |
 
+### Langganan notifikasi (F10)
+
+`POST /api/v1/push-subscriptions`
+
+Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.
+
+| Hal                | Isi                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                                                         |
+| Body               | `{ "endpoint": "https://push.example.test/sub/abc123", "p256dh": "...", "auth": "..." }`          |
+| Respons berhasil   | 201 dengan `data: PushSubscriptionDto`                                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `CONFLICT` (endpoint sudah terdaftar atas nama pengguna lain) |
+| Tipe               | `PushSubscriptionDto`, `SubscribePushInput` di `src/types/api/push-subscription.ts`               |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
