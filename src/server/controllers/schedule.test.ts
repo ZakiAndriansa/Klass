@@ -4,13 +4,24 @@ import { ZodError } from "zod";
 import {
   ConflictError,
   ForbiddenError,
-  UnauthorizedError,
   NotFoundError,
+  UnauthorizedError,
 } from "@/server/http/errors";
 import { scheduleModel } from "@/server/models/schedule";
-import { requireSubclassManager } from "@/server/permissions";
+import {
+  requireClassMember,
+  requireSubclassManager,
+  requireSubclassMember,
+} from "@/server/permissions";
 
-import { createSchedule, updateSchedule, deleteSchedule } from "@/server/controllers/schedule";
+import {
+  createSchedule,
+  deleteSchedule,
+  getSchedule,
+  listSchedules,
+  listSchedulesByClass,
+  updateSchedule,
+} from "@/server/controllers/schedule";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/schedule", () => ({
@@ -18,12 +29,17 @@ vi.mock("@/server/models/schedule", () => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    findById: vi.fn(),
+    listBySubclass: vi.fn(),
+    listByClass: vi.fn(),
   },
 }));
 
 // Mocking lapisan izin Zaki
 vi.mock("@/server/permissions", () => ({
+  requireClassMember: vi.fn(),
   requireSubclassManager: vi.fn(),
+  requireSubclassMember: vi.fn(),
 }));
 
 type AksesPengelola = Awaited<ReturnType<typeof requireSubclassManager>>;
@@ -242,5 +258,153 @@ describe("jadwal controller - deleteSchedule", () => {
     vi.mocked(scheduleModel.remove).mockResolvedValue(false);
 
     await expect(deleteSchedule("sub-1", "jad-palsu")).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("jadwal controller - listSchedules", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil daftar jadwal subkelas dengan pagination bawaan", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(scheduleModel.listBySubclass).mockResolvedValue({
+      rows: [
+        {
+          id: "jad-1",
+          subclassId: "sub-1",
+          weekday: 2,
+          startTime: "08:00:00",
+          endTime: "09:30:00",
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listSchedules("sub-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(scheduleModel.listBySubclass).toHaveBeenCalledWith("sub-1", { page: 1, limit: 20 });
+    expect(hasil).toEqual({
+      data: [
+        {
+          id: "jad-1",
+          subclassId: "sub-1",
+          weekday: 2,
+          startTime: "08:00:00",
+          endTime: "09:30:00",
+          createdAt: sekarang.toISOString(),
+          updatedAt: sekarang.toISOString(),
+        },
+      ],
+      meta: { page: 1, limit: 20, total: 1 },
+    });
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listSchedules("sub-1")).rejects.toThrow(ForbiddenError);
+    expect(scheduleModel.listBySubclass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query limit melebihi 100 (validasi Zod)", async () => {
+    await expect(listSchedules("sub-1", { limit: "101" })).rejects.toThrow(ZodError);
+    expect(requireSubclassMember).not.toHaveBeenCalled();
+    expect(scheduleModel.listBySubclass).not.toHaveBeenCalled();
+  });
+});
+
+describe("jadwal controller - getSchedule", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil detail jadwal bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(scheduleModel.findById).mockResolvedValue({
+      id: "jad-1",
+      subclassId: "sub-1",
+      weekday: 2,
+      startTime: "08:00:00",
+      endTime: "09:30:00",
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await getSchedule("sub-1", "jad-1");
+
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(scheduleModel.findById).toHaveBeenCalledWith("sub-1", "jad-1");
+    expect(hasil.id).toBe("jad-1");
+  });
+
+  it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(
+      new UnauthorizedError("Kamu harus login lebih dulu."),
+    );
+
+    await expect(getSchedule("sub-1", "jad-1")).rejects.toThrow(UnauthorizedError);
+    expect(scheduleModel.findById).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila jadwal tidak ditemukan di database", async () => {
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(scheduleModel.findById).mockResolvedValue(null as never);
+
+    await expect(getSchedule("sub-1", "jad-palsu")).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("jadwal controller - listSchedulesByClass", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil seluruh daftar jadwal kelas bila pemanggil anggota kelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireClassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(scheduleModel.listByClass).mockResolvedValue({
+      rows: [
+        {
+          id: "jad-1",
+          subclassId: "sub-1",
+          weekday: 2,
+          startTime: "08:00:00",
+          endTime: "09:30:00",
+          createdAt: sekarang,
+          updatedAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listSchedulesByClass("kelas-abc", { page: "1", limit: "20" });
+
+    expect(requireClassMember).toHaveBeenCalledWith("kelas-abc");
+    expect(scheduleModel.listByClass).toHaveBeenCalledWith("kelas-abc", { page: 1, limit: 20 });
+    expect(hasil.meta).toEqual({ page: 1, limit: 20, total: 1 });
+    expect(hasil.data).toHaveLength(1);
+  });
+
+  it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {
+    vi.mocked(requireClassMember).mockRejectedValue(
+      new ForbiddenError("Kamu belum menjadi anggota kelas ini."),
+    );
+
+    await expect(listSchedulesByClass("kelas-abc")).rejects.toThrow(ForbiddenError);
+    expect(scheduleModel.listByClass).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query page tidak valid (validasi Zod)", async () => {
+    await expect(listSchedulesByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
+    expect(requireClassMember).not.toHaveBeenCalled();
+    expect(scheduleModel.listByClass).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,18 @@
 import { readJson, handle, ok } from "@/server/http";
-import { updateSchedule, deleteSchedule } from "@/server/controllers/schedule";
+import { updateSchedule, deleteSchedule, getSchedule } from "@/server/controllers/schedule";
+
+/**
+ * GET /api/v1/subclasses/[subclassId]/schedules/[scheduleId]
+ * Mengambil detail satu jadwal di dalam subkelas.
+ */
+export const GET = handle(
+  async (_req, ctx: { params: Promise<{ subclassId: string; scheduleId: string }> }) => {
+    const { subclassId, scheduleId } = await ctx.params;
+
+    const data = await getSchedule(subclassId, scheduleId);
+    return ok(data);
+  },
+);
 
 /**
  * PATCH /api/v1/subclasses/[subclassId]/schedules/[scheduleId]

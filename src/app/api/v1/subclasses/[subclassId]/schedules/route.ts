@@ -1,5 +1,21 @@
 import { readJson, handle, ok } from "@/server/http";
-import { createSchedule } from "@/server/controllers/schedule";
+import { createSchedule, listSchedules } from "@/server/controllers/schedule";
+
+/**
+ * GET /api/v1/subclasses/[subclassId]/schedules
+ * Mengambil daftar jadwal di dalam subkelas (berhalaman).
+ */
+export const GET = handle(async (req, ctx: { params: Promise<{ subclassId: string }> }) => {
+  const { subclassId } = await ctx.params;
+  const { searchParams } = new URL(req.url);
+
+  const { data, meta } = await listSchedules(subclassId, {
+    page: searchParams.get("page") ?? undefined,
+    limit: searchParams.get("limit") ?? undefined,
+  });
+
+  return ok(data, 200, meta);
+});
 
 /**
  * POST /api/v1/subclasses/[subclassId]/schedules

@@ -2,7 +2,12 @@ import "server-only";
 
 import { NotFoundError } from "@/server/http";
 import { scheduleModel } from "@/server/models/schedule";
-import { requireSubclassManager } from "@/server/permissions";
+import { paginationSchema, type ListMeta } from "@/types/api/common";
+import {
+  requireClassMember,
+  requireSubclassManager,
+  requireSubclassMember,
+} from "@/server/permissions";
 import { createScheduleSchema, updateScheduleSchema, type ScheduleDto } from "@/types/api/schedule";
 
 /**
@@ -79,4 +84,91 @@ export async function deleteSchedule(subclassId: string, scheduleId: string): Pr
   }
 
   return null;
+}
+
+/**
+ * Mengambil daftar jadwal di dalam suatu subkelas (berhalaman).
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function listSchedules(
+  subclassId: string,
+  queryInput: unknown = {},
+): Promise<{ data: ScheduleDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(queryInput);
+
+  await requireSubclassMember(subclassId);
+
+  const getline = await scheduleModel.listBySubclass(subclassId, { page, limit });
+
+  return {
+    data: getline.rows.map((getline) => ({
+      id: getline.id,
+      subclassId: getline.subclassId,
+      weekday: getline.weekday,
+      startTime: getline.startTime,
+      endTime: getline.endTime,
+      createdAt: getline.createdAt.toISOString(),
+      updatedAt: getline.updatedAt.toISOString(),
+    })),
+    meta: {
+      page,
+      limit,
+      total: getline.total,
+    },
+  };
+}
+
+/**
+ * Mengambil detail satu jadwal di dalam subkelas.
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function getSchedule(subclassId: string, scheduleId: string): Promise<ScheduleDto> {
+  await requireSubclassMember(subclassId);
+
+  const getline = await scheduleModel.findById(subclassId, scheduleId);
+  if (!getline) {
+    throw new NotFoundError("Jadwal tidak ditemukan.");
+  }
+
+  return {
+    id: getline.id,
+    subclassId: getline.subclassId,
+    weekday: getline.weekday,
+    startTime: getline.startTime,
+    endTime: getline.endTime,
+    createdAt: getline.createdAt.toISOString(),
+    updatedAt: getline.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Mengambil seluruh jadwal di dalam satu kelas (berhalaman).
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin.
+ */
+export async function listSchedulesByClass(
+  classId: string,
+  queryInput: unknown = {},
+): Promise<{ data: ScheduleDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(queryInput);
+
+  await requireClassMember(classId);
+
+  const getline = await scheduleModel.listByClass(classId, { page, limit });
+
+  return {
+    data: getline.rows.map((getline) => ({
+      id: getline.id,
+      subclassId: getline.subclassId,
+      weekday: getline.weekday,
+      startTime: getline.startTime,
+      endTime: getline.endTime,
+      createdAt: getline.createdAt.toISOString(),
+      updatedAt: getline.updatedAt.toISOString(),
+    })),
+    meta: {
+      page,
+      limit,
+      total: getline.total,
+    },
+  };
 }
