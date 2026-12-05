@@ -92,8 +92,8 @@ describe("jadwal controller - createSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
-      startTime: "08:00:00",
-      endTime: "09:30:00",
+      startTime: "08:00",
+      endTime: "09:30",
       createdAt: sekarang.toISOString(),
       updatedAt: sekarang.toISOString(),
     });
@@ -150,6 +150,14 @@ describe("jadwal controller - createSchedule", () => {
       createSchedule("sub-1", { weekday: 2, startTime: "25:00", endTime: "26:00" }),
     ).rejects.toThrow(ZodError);
 
+    await expect(
+      createSchedule("sub-1", { weekday: 2, startTime: "8:00", endTime: "09:30" }),
+    ).rejects.toThrow(ZodError);
+
+    await expect(
+      createSchedule("sub-1", { weekday: 2, startTime: "08:00:00", endTime: "09:30:00" }),
+    ).rejects.toThrow(ZodError);
+
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(scheduleModel.create).not.toHaveBeenCalled();
   });
@@ -190,7 +198,8 @@ describe("jadwal controller - updateSchedule", () => {
 
     expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
     expect(scheduleModel.update).toHaveBeenCalledWith("sub-1", "jad-1", { endTime: "10:00" });
-    expect(hasil.endTime).toBe("10:00:00");
+    expect(hasil.startTime).toBe("08:00");
+    expect(hasil.endTime).toBe("10:00");
   });
 
   it("menolak pengubahan bila body kosong (validasi Zod)", async () => {
@@ -225,6 +234,17 @@ describe("jadwal controller - updateSchedule", () => {
     await expect(updateSchedule("sub-1", "jad-palsu", { weekday: 3 })).rejects.toThrow(
       NotFoundError,
     );
+  });
+
+  it("menolak pengubahan jika format jam tidak HH:MM (validasi Zod)", async () => {
+    await expect(updateSchedule("sub-1", "jad-1", { startTime: "8:00" })).rejects.toThrow(ZodError);
+
+    await expect(updateSchedule("sub-1", "jad-1", { endTime: "10:00:00" })).rejects.toThrow(
+      ZodError,
+    );
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(scheduleModel.update).not.toHaveBeenCalled();
   });
 });
 
@@ -275,8 +295,8 @@ describe("jadwal controller - listSchedules", () => {
           id: "jad-1",
           subclassId: "sub-1",
           weekday: 2,
-          startTime: "08:00:00",
-          endTime: "09:30:00",
+          startTime: "08:00",
+          endTime: "09:30",
           createdAt: sekarang,
           updatedAt: sekarang,
         },
@@ -294,8 +314,8 @@ describe("jadwal controller - listSchedules", () => {
           id: "jad-1",
           subclassId: "sub-1",
           weekday: 2,
-          startTime: "08:00:00",
-          endTime: "09:30:00",
+          startTime: "08:00",
+          endTime: "09:30",
           createdAt: sekarang.toISOString(),
           updatedAt: sekarang.toISOString(),
         },
@@ -343,6 +363,8 @@ describe("jadwal controller - getSchedule", () => {
     expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
     expect(scheduleModel.findById).toHaveBeenCalledWith("sub-1", "jad-1");
     expect(hasil.id).toBe("jad-1");
+    expect(hasil.startTime).toBe("08:00");
+    expect(hasil.endTime).toBe("09:30");
   });
 
   it("menolak bila pemanggil belum login (UnauthorizedError)", async () => {
@@ -391,6 +413,8 @@ describe("jadwal controller - listSchedulesByClass", () => {
     expect(scheduleModel.listByClass).toHaveBeenCalledWith("kelas-abc", { page: 1, limit: 20 });
     expect(hasil.meta).toEqual({ page: 1, limit: 20, total: 1 });
     expect(hasil.data).toHaveLength(1);
+    expect(hasil.data[0].startTime).toBe("08:00");
+    expect(hasil.data[0].endTime).toBe("09:30");
   });
 
   it("menolak bila pemanggil bukan anggota kelas (ForbiddenError)", async () => {

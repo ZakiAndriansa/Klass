@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-const timeRegex = /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
+const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function toSeconds(waktu: string) {
-  const [jam, menit, detik = 0] = waktu.split(":").map(Number);
-  return jam * 3600 + menit * 60 + detik;
+  const [jam, menit] = waktu.split(":").map(Number);
+  return jam * 3600 + menit * 60;
 }
 
 /**
@@ -21,11 +21,11 @@ export const createScheduleSchema = z
     startTime: z
       .string({ error: "Jam mulai wajib diisi." })
       .trim()
-      .regex(timeRegex, "Jam mulai harus berupa waktu HH:MM atau HH:MM:SS."),
+      .regex(timeRegex, "Jam mulai harus berformat HH:MM, contoh 08:00."),
     endTime: z
       .string({ error: "Jam selesai wajib diisi." })
       .trim()
-      .regex(timeRegex, "Jam selesai harus berupa waktu HH:MM atau HH:MM:SS."),
+      .regex(timeRegex, "Jam selesai harus berformat HH:MM, contoh 09:40."),
   })
   .refine((data) => toSeconds(data.endTime) > toSeconds(data.startTime), {
     message: "Jam selesai harus setelah jam mulai pada hari yang sama.",
@@ -48,12 +48,12 @@ export const updateScheduleSchema = z
     startTime: z
       .string({ error: "Jam mulai harus berupa teks." })
       .trim()
-      .regex(timeRegex, "Jam mulai harus berupa waktu HH:MM atau HH:MM:SS.")
+      .regex(timeRegex, "Jam mulai harus berformat HH:MM, contoh 08:00.")
       .optional(),
     endTime: z
       .string({ error: "Jam selesai harus berupa teks." })
       .trim()
-      .regex(timeRegex, "Jam selesai harus berupa waktu HH:MM atau HH:MM:SS.")
+      .regex(timeRegex, "Jam selesai harus berformat HH:MM, contoh 09:40.")
       .optional(),
   })
   .refine((data) => Object.values(data).some((nilai) => nilai !== undefined), {

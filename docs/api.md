@@ -863,9 +863,11 @@ Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, que
 
 ### Jadwal (F9)
 
+`startTime` dan `endTime` selalu memakai format `HH:MM` (24 jam, dua digit, misalnya `"08:00"`), baik pada kiriman body maupun pada respons `ScheduleDto`. Format satu digit seperti `"8:00"` atau dengan detik seperti `"08:00:00"` ditolak dengan `VALIDATION_ERROR`.
+
 `POST /api/v1/subclasses/{subclassId}/schedules`
 
-Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), dan `endTime` harus setelah `startTime` pada hari yang sama.
+Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), `startTime` dan `endTime` berformat `HH:MM`, dan `endTime` harus setelah `startTime` pada hari yang sama.
 
 | Hal                | Isi                                                                      |
 | ------------------ | ------------------------------------------------------------------------ |
@@ -874,6 +876,20 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
 | Respons berhasil   | 201 dengan `data: ScheduleDto`                                           |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
 | Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`      |
+
+```json
+{
+  "data": {
+    "id": "8f1c...",
+    "subclassId": "3a7e...",
+    "weekday": 1,
+    "startTime": "08:00",
+    "endTime": "09:40",
+    "createdAt": "2026-11-20T03:00:00.000Z",
+    "updatedAt": "2026-11-20T03:00:00.000Z"
+  }
+}
+```
 
 `PATCH /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
 

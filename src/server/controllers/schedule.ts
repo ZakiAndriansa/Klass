@@ -10,6 +10,20 @@ import {
 } from "@/server/permissions";
 import { createScheduleSchema, updateScheduleSchema, type ScheduleDto } from "@/types/api/schedule";
 
+type ScheduleRow = NonNullable<Awaited<ReturnType<typeof scheduleModel.findById>>>;
+
+function toScheduleDto(row: ScheduleRow): ScheduleDto {
+  return {
+    id: row.id,
+    subclassId: row.subclassId,
+    weekday: row.weekday,
+    startTime: row.startTime.slice(0, 5),
+    endTime: row.endTime.slice(0, 5),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 /**
  * Menambahkan jadwal mingguan baru di dalam subkelas tertentu.
  * Siapa yang boleh: Admin kelas atau PJ subkelas tersebut.
@@ -26,15 +40,7 @@ export async function createSchedule(subclassId: string, bodyInput: unknown): Pr
     endTime: input.endTime,
   });
 
-  return {
-    id: getline.id,
-    subclassId: getline.subclassId,
-    weekday: getline.weekday,
-    startTime: getline.startTime,
-    endTime: getline.endTime,
-    createdAt: getline.createdAt.toISOString(),
-    updatedAt: getline.updatedAt.toISOString(),
-  };
+  return toScheduleDto(getline);
 }
 
 /**
@@ -60,15 +66,7 @@ export async function updateSchedule(
     throw new NotFoundError("Jadwal tidak ditemukan.");
   }
 
-  return {
-    id: getline.id,
-    subclassId: getline.subclassId,
-    weekday: getline.weekday,
-    startTime: getline.startTime,
-    endTime: getline.endTime,
-    createdAt: getline.createdAt.toISOString(),
-    updatedAt: getline.updatedAt.toISOString(),
-  };
+  return toScheduleDto(getline);
 }
 
 /**
@@ -101,15 +99,7 @@ export async function listSchedules(
   const getline = await scheduleModel.listBySubclass(subclassId, { page, limit });
 
   return {
-    data: getline.rows.map((getline) => ({
-      id: getline.id,
-      subclassId: getline.subclassId,
-      weekday: getline.weekday,
-      startTime: getline.startTime,
-      endTime: getline.endTime,
-      createdAt: getline.createdAt.toISOString(),
-      updatedAt: getline.updatedAt.toISOString(),
-    })),
+    data: getline.rows.map(toScheduleDto),
     meta: {
       page,
       limit,
@@ -130,15 +120,7 @@ export async function getSchedule(subclassId: string, scheduleId: string): Promi
     throw new NotFoundError("Jadwal tidak ditemukan.");
   }
 
-  return {
-    id: getline.id,
-    subclassId: getline.subclassId,
-    weekday: getline.weekday,
-    startTime: getline.startTime,
-    endTime: getline.endTime,
-    createdAt: getline.createdAt.toISOString(),
-    updatedAt: getline.updatedAt.toISOString(),
-  };
+  return toScheduleDto(getline);
 }
 
 /**
@@ -156,15 +138,7 @@ export async function listSchedulesByClass(
   const getline = await scheduleModel.listByClass(classId, { page, limit });
 
   return {
-    data: getline.rows.map((getline) => ({
-      id: getline.id,
-      subclassId: getline.subclassId,
-      weekday: getline.weekday,
-      startTime: getline.startTime,
-      endTime: getline.endTime,
-      createdAt: getline.createdAt.toISOString(),
-      updatedAt: getline.updatedAt.toISOString(),
-    })),
+    data: getline.rows.map(toScheduleDto),
     meta: {
       page,
       limit,
