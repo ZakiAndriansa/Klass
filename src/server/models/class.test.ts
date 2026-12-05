@@ -27,6 +27,7 @@ function barisDariMySQL(id: string) {
     dataKelas.name,
     dataKelas.createdBy,
     "pending",
+    null,
     1,
     null,
     null,
@@ -71,6 +72,7 @@ describe("classModel", () => {
       id: expect.stringMatching(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/),
       ...dataKelas,
       status: "pending",
+      rejectionReason: null,
       isListed: true,
       inviteCode: null,
       memberLimit: null,
@@ -182,6 +184,53 @@ describe("classModel", () => {
     expect(query).toHaveBeenCalledTimes(3);
   });
 
+  it("menyimpan alasan penolakan bersama status rejected", async () => {
+    const alasan = "Nama kelas tidak sesuai mata kuliah.";
+
+    // data kelas setelah ditolak (status sama alasan udah keisi)
+    const ditolak = barisDariMySQL(idKelas);
+    ditolak[3] = "rejected";
+    ditolak[4] = alasan;
+
+    query
+      .mockResolvedValueOnce(writeResult) // begin
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []]) // ambil kelas yang masih pending
+      .mockResolvedValueOnce(writeResult) // update
+      .mockResolvedValueOnce([[ditolak], []]) // ambil kelas yang udah ditolak
+      .mockResolvedValueOnce(writeResult); // commit
+
+    const hasil = await classModel.rejectRequest(idKelas, alasan);
+
+    expect(hasil).toMatchObject({ status: "rejected", rejectionReason: alasan });
+    // cek isi update nya: status, alasan, terus id kelas
+    expect(query.mock.calls[2][1]).toEqual(["rejected", alasan, idKelas]);
+  });
+
+  it("mengosongkan alasan penolakan bila tidak diisi", async () => {
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await classModel.rejectRequest(idKelas);
+
+    // kalau alasannya gak dikirim, yang disimpen null
+    expect(query.mock.calls[2][1]).toEqual(["rejected", null, idKelas]);
+  });
+
+  it("menolak alasan penolakan lebih dari 500 karakter sebelum menjalankan SQL", async () => {
+    const alasanKepanjangan = "a".repeat(501);
+
+    await expect(classModel.rejectRequest(idKelas, alasanKepanjangan)).rejects.toMatchObject({
+      status: 400,
+      message: "Alasan penolakan maksimal 500 karakter.",
+    });
+    // harusnya langsung error, jadi database gak dipanggil sama sekali
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("menolak persetujuan ulang tanpa menulis perubahan peran", async () => {
     const aktif = barisDariMySQL(idKelas);
     aktif[3] = "active";
@@ -225,9 +274,9 @@ describe("classModel", () => {
 
   it("menerima pengajuan privat dengan kode undangan dan batas anggota", async () => {
     const privat = barisDariMySQL(idKelas);
-    privat[4] = 0;
-    privat[5] = "KODE";
-    privat[6] = 20;
+    privat[5] = 0;
+    privat[6] = "KODE";
+    privat[7] = 20;
     query
       .mockResolvedValueOnce(writeResult)
       .mockResolvedValueOnce(writeResult)

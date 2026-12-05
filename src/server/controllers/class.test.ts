@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
 import { requireAuth } from "@/server/auth";
-import { ForbiddenError, UnauthorizedError } from "@/server/http";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
 import { classModel } from "@/server/models/class";
 import { requireClassAdmin, requireClassMember, requireSuperadmin } from "@/server/permissions";
 
@@ -13,6 +13,7 @@ import {
   listClassRequests,
   listMyClasses,
   rejectClassRequest,
+  updateClass,
   updateClassTheme,
 } from "./class";
 
@@ -196,9 +197,10 @@ describe("listClassRequests", () => {
     const hasil = await listClassRequests(kueri());
 
     expect(requireSuperadmin).toHaveBeenCalled();
+    // Tanpa query, antrian hanya berisi pengajuan yang belum diputuskan.
     expect(classModel.listRequests).toHaveBeenCalledWith(
       { page: 1, limit: 20 },
-      { status: undefined },
+      { status: "pending" },
     );
     expect(hasil.items[0]).toMatchObject({ id: "class-1", requesterName: "Ahmad" });
   });
@@ -284,6 +286,72 @@ describe("updateClassTheme", () => {
     await expect(
       updateClassTheme("class-1", { color: "#f5c542", textColor: "#1c1917" }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateClass", () => {
+  it("meneruskan hanya field yang dikirim ke model", async () => {
+    vi.mocked(requireClassAdmin).mockResolvedValue({ role: "admin" } as never);
+    vi.mocked(classModel.updateSettings).mockResolvedValue(
+      barisKelas({ name: "Informatika B" }) as never,
+    );
+
+    await updateClass("class-1", { name: "Informatika B" });
+
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
+    expect(classModel.updateSettings).toHaveBeenCalledWith("class-1", { name: "Informatika B" });
+  });
+
+  it("meneruskan memberLimit dan isListed bila dikirim", async () => {
+    vi.mocked(requireClassAdmin).mockResolvedValue({ role: "admin" } as never);
+    vi.mocked(classModel.updateSettings).mockResolvedValue(
+      barisKelas({ memberLimit: 30, isListed: false, inviteCode: "KLS-2026" }) as never,
+    );
+
+    await updateClass("class-1", { isListed: false, inviteCode: "KLS-2026", memberLimit: 30 });
+
+    expect(classModel.updateSettings).toHaveBeenCalledWith("class-1", {
+      isListed: false,
+      inviteCode: "KLS-2026",
+      memberLimit: 30,
+    });
+  });
+
+  it("menolak body kosong sebelum memanggil model", async () => {
+    await expect(updateClass("class-1", {})).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("menolak nama terlalu pendek sebelum memanggil model", async () => {
+    await expect(updateClass("class-1", { name: "ab" })).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("menolak inviteCode yang terlalu pendek", async () => {
+    await expect(updateClass("class-1", { inviteCode: "abc" })).rejects.toBeInstanceOf(ZodError);
+    expect(classModel.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("menolak memberLimit nol", async () => {
+    await expect(updateClass("class-1", { memberLimit: 0 })).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("melempar NotFoundError bila model mengembalikan null", async () => {
+    vi.mocked(requireClassAdmin).mockResolvedValue({ role: "admin" } as never);
+    vi.mocked(classModel.updateSettings).mockResolvedValue(null as never);
+
+    await expect(updateClass("class-1", { name: "Informatika B" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("meneruskan penolakan izin tanpa memanggil model", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(updateClass("class-1", { name: "Informatika B" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(classModel.updateSettings).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 import {
   boolean,
+  check,
   index,
   int,
   json,
@@ -33,6 +34,9 @@ export const classes = mysqlTable(
       .notNull()
       .default("pending"),
 
+    // alasan kenapa kelas ditolak sama superadmin (boleh kosong)
+    rejectionReason: text("rejection_reason"),
+
     isListed: boolean("is_listed").notNull().default(true),
 
     inviteCode: varchar("invite_code", { length: 32 }).unique(),
@@ -45,7 +49,15 @@ export const classes = mysqlTable(
 
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
-  (table) => [index("classes_created_by_idx").on(table.createdBy)],
+  (table) => [
+    index("classes_created_by_idx").on(table.createdBy),
+
+    // biar alasan penolakan maksimal 500 karakter
+    check(
+      "classes_rejection_reason_length_check",
+      sql`CHAR_LENGTH(${table.rejectionReason}) <= 500`,
+    ),
+  ],
 );
 
 export const classesRelations = relations(classes, ({ one, many }) => ({
