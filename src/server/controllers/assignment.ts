@@ -1,9 +1,11 @@
 import "server-only";
 
+import { NotFoundError } from "@/server/http";
 import { assignmentModel } from "@/server/models/assignment";
 import { requireSubclassManager } from "@/server/permissions";
 import {
   createAssignmentSchema,
+  updateAssignmentSchema,
   type AssignmentDetailDto,
   type AssignmentDto,
   type AssignmentReminderDto,
@@ -68,6 +70,45 @@ export async function createAssignment(
     },
     waktuPengingat,
   );
+
+  const reminders = await assignmentModel.listReminders(getline.id);
+  return toAssignmentDetailDto(getline, reminders);
+}
+
+/**
+ * Mengubah isi tugas dan/atau jadwal pengingat di dalam subkelas tertentu.
+ * Siapa yang boleh: Admin kelas atau PJ subkelas tersebut.
+ */
+export async function updateAssignment(
+  subclassId: string,
+  assignmentId: string,
+  bodyInput: unknown,
+): Promise<AssignmentDetailDto> {
+  const input = updateAssignmentSchema.parse(bodyInput);
+
+  const { subclass } = await requireSubclassManager(subclassId);
+
+  // Model menyaring tugas berdasarkan classId; pastikan tugas memang milik subkelas ini.
+  const existing = await assignmentModel.findById(subclass.classId, assignmentId);
+  if (!existing || existing.subclassId !== subclassId) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
+
+  const waktuPengingat = input.reminderTimes?.map((waktu) => new Date(waktu));
+  const getline = await assignmentModel.update(
+    subclass.classId,
+    assignmentId,
+    {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.dueAt !== undefined ? { dueAt: new Date(input.dueAt) } : {}),
+    },
+    waktuPengingat,
+  );
+
+  if (!getline) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
 
   const reminders = await assignmentModel.listReminders(getline.id);
   return toAssignmentDetailDto(getline, reminders);

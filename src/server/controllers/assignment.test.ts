@@ -6,11 +6,12 @@ import {
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  ValidationError,
 } from "@/server/http/errors";
 import { assignmentModel } from "@/server/models/assignment";
 import { requireSubclassManager } from "@/server/permissions";
 
-import { createAssignment } from "@/server/controllers/assignment";
+import { createAssignment, updateAssignment } from "@/server/controllers/assignment";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/assignment", () => ({
@@ -241,5 +242,159 @@ describe("tugas controller - createAssignment", () => {
 
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(assignmentModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - updateAssignment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengubah sebagian field tugas beserta pengingatnya", async () => {
+    const sekarang = new Date();
+    const dueBaru = new Date("2026-11-28T12:00:00.000Z");
+    const remindBaru = new Date("2026-11-27T12:00:00.000Z");
+
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.update).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah Final",
+      description: null,
+      dueAt: dueBaru,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.listReminders).mockResolvedValue([
+      {
+        id: "rem-2",
+        assignmentId: "tugas-1",
+        remindAt: remindBaru,
+        sentAt: null,
+        createdAt: sekarang,
+      },
+    ]);
+
+    const hasil = await updateAssignment("sub-1", "tugas-1", {
+      title: "Makalah Final",
+      dueAt: dueBaru.toISOString(),
+      reminderTimes: [remindBaru.toISOString()],
+    });
+
+    expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
+    expect(assignmentModel.findById).toHaveBeenCalledWith("kelas-abc", "tugas-1");
+    expect(assignmentModel.update).toHaveBeenCalledWith(
+      "kelas-abc",
+      "tugas-1",
+      { title: "Makalah Final", dueAt: dueBaru },
+      [remindBaru],
+    );
+    expect(hasil.title).toBe("Makalah Final");
+    expect(hasil.reminders).toHaveLength(1);
+  });
+
+  it("meneruskan ConflictError saat tenggat diubah tanpa menyertakan jadwal pengingat baru", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.update).mockRejectedValue(
+      new ConflictError("Sertakan jadwal pengingat baru saat mengubah tenggat tugas."),
+    );
+
+    await expect(
+      updateAssignment("sub-1", "tugas-1", { dueAt: "2026-11-28T12:00:00.000Z" }),
+    ).rejects.toThrow(ConflictError);
+  });
+
+  it("meneruskan ValidationError saat reminderTimes baru tidak sebelum tenggat lama", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.update).mockRejectedValue(
+      new ValidationError("Waktu pengingat harus sebelum tenggat tugas."),
+    );
+
+    await expect(
+      updateAssignment("sub-1", "tugas-1", { reminderTimes: ["2026-11-26T12:00:00.000Z"] }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it("menolak pengubahan bila body kosong (validasi Zod)", async () => {
+    await expect(updateAssignment("sub-1", "tugas-1", {})).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(assignmentModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan bila dueAt dan reminderTimes dikirim tidak valid (validasi Zod)", async () => {
+    await expect(
+      updateAssignment("sub-1", "tugas-1", {
+        dueAt: dueAt.toISOString(),
+        reminderTimes: [dueAt.toISOString()],
+      }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(assignmentModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan bila pemanggil bukan pengelola subkelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
+    );
+
+    await expect(updateAssignment("sub-1", "tugas-1", { title: "Baru" })).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(assignmentModel.findById).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila tugas tidak ditemukan atau milik subkelas lain", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-sub-lain",
+      subclassId: "sub-2",
+      createdBy: "user-pj",
+      title: "Tugas Subkelas Lain",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    await expect(updateAssignment("sub-1", "tugas-sub-lain", { title: "Baru" })).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(assignmentModel.update).not.toHaveBeenCalled();
   });
 });

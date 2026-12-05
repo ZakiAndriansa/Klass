@@ -965,6 +965,18 @@ Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                                       |
 | Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `CreateAssignmentInput` di `src/types/api/assignment.ts`                                                       |
 
+`PATCH /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
+
+Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
+
+| Hal                | Isi                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                       |
+| Body               | `{ "title"?: "Makalah Final", "description"?: null, "dueAt"?: "2026-11-28T12:00:00.000Z", "reminderTimes"?: ["2026-11-27T12:00:00.000Z"] }` |
+| Respons berhasil   | 200 dengan `data: AssignmentDetailDto`                                                                                                      |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                    |
+| Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `UpdateAssignmentInput` di `src/types/api/assignment.ts`                                    |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.

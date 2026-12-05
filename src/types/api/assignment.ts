@@ -53,6 +53,42 @@ export const createAssignmentSchema = z
 
 export type CreateAssignmentInput = z.infer<typeof createAssignmentSchema>;
 
+/**
+ * SKEMA ZOD (PATCH /api/v1/subclasses/[subclassId]/assignments/[assignmentId])
+ */
+export const updateAssignmentSchema = z
+  .object({
+    title: z
+      .string({ error: "Judul tugas harus berupa teks." })
+      .trim()
+      .min(1, "Judul tugas tidak boleh kosong.")
+      .max(150, "Judul tugas maksimal 150 karakter.")
+      .optional(),
+    description: z
+      .string({ error: "Deskripsi tugas harus berupa teks." })
+      .trim()
+      .max(5000, "Deskripsi tugas maksimal 5000 karakter.")
+      .transform((val) => (val === "" ? null : val))
+      .nullable()
+      .optional(),
+    dueAt: isoDatetime("Tenggat tugas harus berupa tanggal ISO 8601 yang valid.").optional(),
+    reminderTimes: z
+      .array(isoDatetime("Waktu pengingat harus berupa tanggal ISO 8601 yang valid."), {
+        error: "reminderTimes harus berupa daftar tanggal.",
+      })
+      .max(10, "Pengingat maksimal 10 jadwal.")
+      .optional(),
+  })
+  .refine((data) => Object.values(data).some((nilai) => nilai !== undefined), {
+    message: "Kirim minimal satu field untuk diubah.",
+  })
+  .superRefine((data, ctx) => {
+    if (!data.dueAt) return;
+    validateReminderBeforeDue(data.dueAt, data.reminderTimes, ctx);
+  });
+
+export type UpdateAssignmentInput = z.infer<typeof updateAssignmentSchema>;
+
 export type AssignmentReminderDto = {
   id: string;
   assignmentId: string;
