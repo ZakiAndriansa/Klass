@@ -113,7 +113,7 @@ describe("materi controller - createMaterial", () => {
       subclassId: "sub-1",
       uploadedBy: "user-pj",
       title: "Slide Pertemuan 2",
-      fileUrl: "/uploads/slide-2.pdf",
+      fileUrl: "https://example.test/bab-2",
       linkUrl: null,
       fileName: "slide-2.pdf",
       fileSize: 204800,
@@ -123,7 +123,7 @@ describe("materi controller - createMaterial", () => {
 
     const hasil = await createMaterial("sub-1", {
       title: "Slide Pertemuan 2",
-      fileUrl: "/uploads/slide-2.pdf",
+      fileUrl: "https://example.test/bab-2",
       fileName: "slide-2.pdf",
       fileSize: 204800,
     });
@@ -132,12 +132,12 @@ describe("materi controller - createMaterial", () => {
       subclassId: "sub-1",
       uploadedBy: "user-pj",
       title: "Slide Pertemuan 2",
-      fileUrl: "/uploads/slide-2.pdf",
+      fileUrl: "https://example.test/bab-2",
       linkUrl: null,
       fileName: "slide-2.pdf",
       fileSize: 204800,
     });
-    expect(hasil.fileUrl).toBe("/uploads/slide-2.pdf");
+    expect(hasil.fileUrl).toBe("https://example.test/bab-2");
     expect(hasil.fileName).toBe("slide-2.pdf");
     expect(hasil.fileSize).toBe(204800);
   });
@@ -635,5 +635,24 @@ describe("materi controller - listMaterialsByClass", () => {
     await expect(listMaterialsByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
     expect(requireClassMember).not.toHaveBeenCalled();
     expect(materialModel.listByClass).not.toHaveBeenCalled();
+  });
+
+  it("menolak pembuatan jika fileUrl bukan URL http atau https yang valid (validasi Zod)", async () => {
+    await expect(
+      createMaterial("sub-1", {
+        title: "Bab 1",
+        fileUrl: "bukan-url",
+      }),
+    ).rejects.toThrow(ZodError);
+
+    await expect(
+      createMaterial("sub-1", {
+        title: "Bab 1",
+        fileUrl: "ftp://example.test/bab-1.pdf",
+      }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(materialModel.create).not.toHaveBeenCalled();
   });
 });

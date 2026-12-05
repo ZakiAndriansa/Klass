@@ -774,6 +774,68 @@ Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query op
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
 | Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
 
+### Materi (F8)
+
+`POST /api/v1/subclasses/{subclassId}/materials`
+
+Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan minimal salah satu dari `fileUrl` atau `linkUrl` harus diisi.
+
+| Hal                | Isi                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                   |
+| Body               | `{ "title": "Judul materi", "fileUrl"?: "alamat lokasi file", "linkUrl"?: "https://...", "fileName"?: "Nama file", "fileSize"?: 1024 }` |
+| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                                                          |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
+| Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
+
+`DELETE /api/v1/subclasses/{subclassId}/materials/{materialId}`
+
+Menghapus materi dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/subclasses/{subclassId}/materials`
+
+Mengambil daftar materi di dalam satu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": MaterialDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
+
+`GET /api/v1/subclasses/{subclassId}/materials/{materialId}`
+
+Mengambil detail satu materi di dalam suatu subkelas.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `data: MaterialDto`                                           |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                 |
+| Tipe               | `MaterialDto` (`src/types/api/material.ts`)                              |
+
+`GET /api/v1/classes/{classId}/materials`
+
+Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": MaterialDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
@@ -874,156 +936,6 @@ Mengubah urutan tampilan semua poster sekaligus.
 3. `NOT_FOUND` bila ada `id` yang tidak ada. Seluruh perubahan ditulis dalam satu transaksi, jadi tidak ada posisi yang berubah sebagian.
 
 Catatan keputusan: pengurutan memakai URL sendiri `POST /api/v1/posters/reorder`, bukan `PATCH /api/v1/posters`, karena ia aksi dan bukan CRUD (lihat bagian "Penamaan URL"). Alasannya sama dengan tema kelas yang punya `/classes/{classId}/theme` sendiri.
-
-### Subkelas (F7)
-
-`POST /api/v1/classes/{classId}/subclasses`
-
-Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
-
-| Hal                | Isi                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                                          |
-| Body               | `{ "name": "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "pjUserIds"?: ["user-id-1"] }` |
-| Respons berhasil   | 201 dengan `data: SubclassDto`                                                                                       |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
-| Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
-
-`PATCH /api/v1/subclasses/{subclassId}`
-
-Mengubah isi suatu subkelas di dalam kelas.
-
-| Hal                | Isi                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                              |
-| Body               | `{ "name"?: "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)" }` |
-| Respons berhasil   | 200 dengan `data: SubclassDto`                                                           |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                 |
-| Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                      |
-
-`DELETE /api/v1/subclasses/{subclassId}`
-
-Menghapus subkelas dari dalam kelas.
-
-| Hal                | Isi                                                  |
-| ------------------ | ---------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                          |
-| Body               | Tidak ada                                            |
-| Respons berhasil   | 200 dengan `{ "data": null }`                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                            |
-
-`POST /api/v1/subclasses/{subclassId}/pj`
-
-Menunjuk seorang anggota kelas menjadi penanggung jawab (PJ) subkelas. Satu subkelas maksimal memiliki 2 PJ. Pengguna yang ditunjuk harus sudah terdaftar sebagai anggota kelas tersebut dan belum menjadi PJ di subkelas ini.
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Admin kelas                                                              |
-| Body               | `{ "userId": "ID Pengguna" }`                                            |
-| Respons berhasil   | 201 dengan `data: SubclassPjDto`                                         |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | `SubclassPjDto`, `AssignPjInput` di `src/types/api/subclass.ts`          |
-
-Catatan galat: `CONFLICT` terjadi bila jumlah PJ subkelas sudah mencapai batas maksimal (2 orang), pengguna yang ditunjuk bukan anggota kelas, pengguna sudah menjadi PJ di subkelas ini, atau kelas sudah diarsipkan.
-
-`DELETE /api/v1/subclasses/{subclassId}/pj/{userId}`
-
-Mencabut role PJ dari user di subkelas tertentu.
-
-| Hal                | Isi                                                  |
-| ------------------ | ---------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                          |
-| Body               | Tidak ada                                            |
-| Respons berhasil   | 200 dengan `{ "data": null }`                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                            |
-
-`GET /api/v1/classes/{classId}/subclasses`
-
-Mengambil daftar subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
-| Body               | Tidak ada                                                                |
-| Respons berhasil   | 200 dengan `{ "data": SubclassDto[], "meta": ListMeta }`                 |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
-| Tipe               | `SubclassDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`)    |
-
-`GET /api/v1/subclasses/{subclassId}/pj`
-
-Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                         |
-| ------------------ | --------------------------------------------------------------------------- |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)    |
-| Body               | Tidak ada                                                                   |
-| Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
-| Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
-
-### Materi (F8)
-
-`POST /api/v1/subclasses/{subclassId}/materials`
-
-Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan minimal salah satu dari `fileUrl` atau `linkUrl` harus diisi.
-
-| Hal                | Isi                                                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                   |
-| Body               | `{ "title": "Judul materi", "fileUrl"?: "alamat lokasi file", "linkUrl"?: "https://...", "fileName"?: "Nama file", "fileSize"?: 1024 }` |
-| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                                                          |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
-| Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
-
-`DELETE /api/v1/subclasses/{subclassId}/materials/{materialId}`
-
-Menghapus materi dari dalam subkelas tertentu.
-
-| Hal                | Isi                                                  |
-| ------------------ | ---------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
-| Body               | Tidak ada                                            |
-| Respons berhasil   | 200 dengan `{ "data": null }`                        |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                            |
-
-`GET /api/v1/subclasses/{subclassId}/materials`
-
-Mengambil daftar materi di dalam satu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
-| Body               | Tidak ada                                                                |
-| Respons berhasil   | 200 dengan `{ "data": MaterialDto[], "meta": ListMeta }`                 |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
-| Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
-
-`GET /api/v1/subclasses/{subclassId}/materials/{materialId}`
-
-Mengambil detail satu materi di dalam suatu subkelas.
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
-| Body               | Tidak ada                                                                |
-| Respons berhasil   | 200 dengan `data: MaterialDto`                                           |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                 |
-| Tipe               | `MaterialDto` (`src/types/api/material.ts`)                              |
-
-`GET /api/v1/classes/{classId}/materials`
-
-Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
-
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
-| Body               | Tidak ada                                                                |
-| Respons berhasil   | 200 dengan `{ "data": MaterialDto[], "meta": ListMeta }`                 |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
-| Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
 
 ### Templat untuk endpoint baru
 

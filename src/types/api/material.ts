@@ -15,6 +15,13 @@ export const createMaterialSchema = z
       .trim()
       .max(2048, "URL file maksimal 2048 karakter.")
       .transform((val) => (val === "" ? null : val))
+      .refine(
+        (val) =>
+          val === null ||
+          val === undefined ||
+          z.url({ protocol: /^https?$/ }).safeParse(val).success,
+        "Tautan harus berupa URL http atau https yang valid",
+      )
       .nullable()
       .optional(),
     linkUrl: z

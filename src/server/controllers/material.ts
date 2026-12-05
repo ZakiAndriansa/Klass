@@ -1,9 +1,8 @@
 import "server-only";
 
-import type { ListMeta } from "@/types/api/common";
+import { paginationSchema, type ListMeta } from "@/types/api/common";
 import { NotFoundError } from "@/server/http";
 import { materialModel } from "@/server/models/material";
-import { paginationQuerySchema } from "@/types/api/subclass";
 import {
   requireClassMember,
   requireSubclassManager,
@@ -71,7 +70,7 @@ export async function listMaterials(
   subclassId: string,
   queryInput: unknown = {},
 ): Promise<{ data: MaterialDto[]; meta: ListMeta }> {
-  const { page, limit } = paginationQuerySchema.parse(queryInput);
+  const { page, limit } = paginationSchema.parse(queryInput);
 
   await requireSubclassMember(subclassId);
 
@@ -132,7 +131,7 @@ export async function listMaterialsByClass(
   classId: string,
   queryInput: unknown = {},
 ): Promise<{ data: MaterialDto[]; meta: ListMeta }> {
-  const { page, limit } = paginationQuerySchema.parse(queryInput);
+  const { page, limit } = paginationSchema.parse(queryInput);
 
   await requireClassMember(classId);
 
