@@ -951,6 +951,20 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
 | Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`), `ListMeta` (`common.ts`)    |
 
+### Tugas dan pengingat (F10)
+
+`POST /api/v1/subclasses/{subclassId}/assignments`
+
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. `createdBy` diambil dari sesi, tidak pernah dari body.
+
+| Hal                | Isi                                                                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                                          |
+| Body               | `{ "title": "Makalah Normalisasi", "description"?: "Minimal 5 halaman", "dueAt": "2026-11-25T12:00:00.000Z", "reminderTimes"?: ["2026-11-24T12:00:00.000Z"] }` |
+| Respons berhasil   | 201 dengan `data: AssignmentDetailDto`                                                                                                                         |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                                       |
+| Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `CreateAssignmentInput` di `src/types/api/assignment.ts`                                                       |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.

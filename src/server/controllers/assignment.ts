@@ -1,0 +1,74 @@
+import "server-only";
+
+import { assignmentModel } from "@/server/models/assignment";
+import { requireSubclassManager } from "@/server/permissions";
+import {
+  createAssignmentSchema,
+  type AssignmentDetailDto,
+  type AssignmentDto,
+  type AssignmentReminderDto,
+} from "@/types/api/assignment";
+
+type AssignmentRow = NonNullable<Awaited<ReturnType<typeof assignmentModel.findById>>>;
+type AssignmentReminderRow = Awaited<ReturnType<typeof assignmentModel.listReminders>>[number];
+
+function toAssignmentDto(row: AssignmentRow): AssignmentDto {
+  return {
+    id: row.id,
+    subclassId: row.subclassId,
+    createdBy: row.createdBy,
+    title: row.title,
+    description: row.description,
+    dueAt: row.dueAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toAssignmentReminderDto(row: AssignmentReminderRow): AssignmentReminderDto {
+  return {
+    id: row.id,
+    assignmentId: row.assignmentId,
+    remindAt: row.remindAt.toISOString(),
+    sentAt: row.sentAt ? row.sentAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toAssignmentDetailDto(
+  row: AssignmentRow,
+  reminders: AssignmentReminderRow[],
+): AssignmentDetailDto {
+  return {
+    ...toAssignmentDto(row),
+    reminders: reminders.map(toAssignmentReminderDto),
+  };
+}
+
+/**
+ * Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu.
+ * Siapa yang boleh: Admin kelas atau PJ subkelas tersebut.
+ */
+export async function createAssignment(
+  subclassId: string,
+  bodyInput: unknown,
+): Promise<AssignmentDetailDto> {
+  const input = createAssignmentSchema.parse(bodyInput);
+
+  const { user } = await requireSubclassManager(subclassId);
+
+  const waktuPengingat = input.reminderTimes?.map((waktu) => new Date(waktu)) ?? [];
+  const getline = await assignmentModel.create(
+    {
+      subclassId,
+      createdBy: user.id,
+      title: input.title,
+      description: input.description ?? null,
+      dueAt: new Date(input.dueAt),
+    },
+    waktuPengingat,
+  );
+
+  const reminders = await assignmentModel.listReminders(getline.id);
+  return toAssignmentDetailDto(getline, reminders);
+}
