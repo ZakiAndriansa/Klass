@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
 import { requireAuth } from "@/server/auth";
-import { ConflictError, UnauthorizedError } from "@/server/http/errors";
+import { ConflictError, UnauthorizedError, NotFoundError } from "@/server/http/errors";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
 
-import { subscribePush } from "@/server/controllers/push-subscription";
+import { subscribePush, unsubscribePush } from "@/server/controllers/push-subscription";
 
 vi.mock("@/server/models/push-subscription", () => ({
   pushSubscriptionModel: {
@@ -119,5 +119,43 @@ describe("push subscription controller - subscribePush", () => {
 
     expect(requireAuth).not.toHaveBeenCalled();
     expect(pushSubscriptionModel.save).not.toHaveBeenCalled();
+  });
+});
+
+describe("push subscription controller - unsubscribePush", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil menghapus langganan push milik pengguna yang sedang login", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.remove).mockResolvedValue(true);
+
+    const hasil = await unsubscribePush({ endpoint: sampleEndpoint });
+
+    expect(requireAuth).toHaveBeenCalled();
+    expect(pushSubscriptionModel.remove).toHaveBeenCalledWith("user-1", sampleEndpoint);
+    expect(hasil).toBeNull();
+  });
+
+  it("menolak penghapusan bila pemanggil belum login", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Kamu harus login lebih dulu."));
+
+    await expect(unsubscribePush({ endpoint: sampleEndpoint })).rejects.toThrow(UnauthorizedError);
+    expect(pushSubscriptionModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila langganan tidak ditemukan untuk pengguna ini", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.remove).mockResolvedValue(false);
+
+    await expect(unsubscribePush({ endpoint: sampleEndpoint })).rejects.toThrow(NotFoundError);
+  });
+
+  it("menolak bila endpoint bukan URL yang valid (validasi Zod)", async () => {
+    await expect(unsubscribePush({ endpoint: "bukan-url" })).rejects.toThrow(ZodError);
+
+    expect(requireAuth).not.toHaveBeenCalled();
+    expect(pushSubscriptionModel.remove).not.toHaveBeenCalled();
   });
 });

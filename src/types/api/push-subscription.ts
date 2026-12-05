@@ -26,6 +26,15 @@ export const subscribePushSchema = z.object({
 
 export type SubscribePushInput = z.infer<typeof subscribePushSchema>;
 
+/**
+ * SKEMA ZOD (DELETE /api/v1/push-subscriptions)
+ */
+export const unsubscribePushSchema = z.object({
+  endpoint: endpointSchema,
+});
+
+export type UnsubscribePushInput = z.infer<typeof unsubscribePushSchema>;
+
 export type PushSubscriptionDto = {
   id: string;
   userId: string;

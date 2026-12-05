@@ -1039,6 +1039,18 @@ Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat peng
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `CONFLICT` (endpoint sudah terdaftar atas nama pengguna lain) |
 | Tipe               | `PushSubscriptionDto`, `SubscribePushInput` di `src/types/api/push-subscription.ts`               |
 
+`DELETE /api/v1/push-subscriptions`
+
+Menghentikan langganan notifikasi web push untuk perangkat milik pengguna yang sedang login berdasarkan `endpoint` yang dikirim di body.
+
+| Hal                | Isi                                                            |
+| ------------------ | -------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                      |
+| Body               | `{ "endpoint": "https://push.example.test/sub/abc123" }`       |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`                |
+| Tipe               | `UnsubscribePushInput` di `src/types/api/push-subscription.ts` |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.

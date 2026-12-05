@@ -1,8 +1,13 @@
 import "server-only";
 
+import { NotFoundError } from "@/server/http";
 import { requireAuth } from "@/server/auth";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
-import { subscribePushSchema, type PushSubscriptionDto } from "@/types/api/push-subscription";
+import {
+  subscribePushSchema,
+  unsubscribePushSchema,
+  type PushSubscriptionDto,
+} from "@/types/api/push-subscription";
 
 type PushSubscriptionRow = Awaited<ReturnType<typeof pushSubscriptionModel.save>>;
 
@@ -33,4 +38,21 @@ export async function subscribePush(bodyInput: unknown): Promise<PushSubscriptio
   });
 
   return toPushSubscriptionDto(getline);
+}
+
+/**
+ * Menghapus langganan notifikasi web push perangkat milik pengguna yang sedang login.
+ * Siapa yang boleh: Pengguna yang sudah login.
+ */
+export async function unsubscribePush(bodyInput: unknown): Promise<null> {
+  const input = unsubscribePushSchema.parse(bodyInput);
+
+  const user = await requireAuth();
+
+  const deleted = await pushSubscriptionModel.remove(user.id, input.endpoint);
+  if (!deleted) {
+    throw new NotFoundError("Langganan notifikasi tidak ditemukan.");
+  }
+
+  return null;
 }
