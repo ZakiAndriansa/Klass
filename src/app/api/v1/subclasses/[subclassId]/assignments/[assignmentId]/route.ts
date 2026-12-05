@@ -1,5 +1,5 @@
 import { readJson, handle, ok } from "@/server/http";
-import { updateAssignment } from "@/server/controllers/assignment";
+import { updateAssignment, deleteAssignment } from "@/server/controllers/assignment";
 
 /**
  * PATCH /api/v1/subclasses/[subclassId]/assignments/[assignmentId]
@@ -11,6 +11,19 @@ export const PATCH = handle(
     const body = await readJson(req);
 
     const data = await updateAssignment(subclassId, assignmentId, body);
+    return ok(data);
+  },
+);
+
+/**
+ * DELETE /api/v1/subclasses/[subclassId]/assignments/[assignmentId]
+ * Menghapus tugas dari dalam subkelas.
+ */
+export const DELETE = handle(
+  async (_req, ctx: { params: Promise<{ subclassId: string; assignmentId: string }> }) => {
+    const { subclassId, assignmentId } = await ctx.params;
+
+    const data = await deleteAssignment(subclassId, assignmentId);
     return ok(data);
   },
 );

@@ -11,7 +11,11 @@ import {
 import { assignmentModel } from "@/server/models/assignment";
 import { requireSubclassManager } from "@/server/permissions";
 
-import { createAssignment, updateAssignment } from "@/server/controllers/assignment";
+import {
+  createAssignment,
+  updateAssignment,
+  deleteAssignment,
+} from "@/server/controllers/assignment";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/assignment", () => ({
@@ -396,5 +400,51 @@ describe("tugas controller - updateAssignment", () => {
       NotFoundError,
     );
     expect(assignmentModel.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - deleteAssignment", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil menghapus tugas bila pemanggil pengelola subkelas", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue({
+      id: "tugas-1",
+      subclassId: "sub-1",
+      createdBy: "user-pj",
+      title: "Makalah",
+      description: null,
+      dueAt,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+    vi.mocked(assignmentModel.remove).mockResolvedValue(true);
+
+    const hasil = await deleteAssignment("sub-1", "tugas-1");
+
+    expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
+    expect(assignmentModel.findById).toHaveBeenCalledWith("kelas-abc", "tugas-1");
+    expect(assignmentModel.remove).toHaveBeenCalledWith("kelas-abc", "tugas-1");
+    expect(hasil).toBeNull();
+  });
+
+  it("menolak penghapusan bila pemanggil bukan pengelola subkelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
+    );
+
+    await expect(deleteAssignment("sub-1", "tugas-1")).rejects.toThrow(ForbiddenError);
+    expect(assignmentModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila tugas tidak ditemukan atau milik subkelas lain", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(assignmentModel.findById).mockResolvedValue(null as never);
+
+    await expect(deleteAssignment("sub-1", "tugas-palsu")).rejects.toThrow(NotFoundError);
+    expect(assignmentModel.remove).not.toHaveBeenCalled();
   });
 });

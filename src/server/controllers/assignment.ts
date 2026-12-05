@@ -113,3 +113,23 @@ export async function updateAssignment(
   const reminders = await assignmentModel.listReminders(getline.id);
   return toAssignmentDetailDto(getline, reminders);
 }
+
+/**
+ * Menghapus tugas beserta seluruh pengingatnya di dalam subkelas tertentu.
+ * Siapa yang boleh: Admin kelas atau PJ subkelas tersebut.
+ */
+export async function deleteAssignment(subclassId: string, assignmentId: string): Promise<null> {
+  const { subclass } = await requireSubclassManager(subclassId);
+
+  const existing = await assignmentModel.findById(subclass.classId, assignmentId);
+  if (!existing || existing.subclassId !== subclassId) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
+
+  const deleted = await assignmentModel.remove(subclass.classId, assignmentId);
+  if (!deleted) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
+
+  return null;
+}

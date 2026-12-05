@@ -977,6 +977,18 @@ Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkela
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                    |
 | Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `UpdateAssignmentInput` di `src/types/api/assignment.ts`                                    |
 
+`DELETE /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
+
+Menghapus tugas beserta seluruh pengingatnya dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
