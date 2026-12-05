@@ -861,6 +861,96 @@ Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, que
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
 | Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
 
+### Jadwal (F9)
+
+`startTime` dan `endTime` selalu memakai format `HH:MM` (24 jam, dua digit, misalnya `"08:00"`), baik pada kiriman body maupun pada respons `ScheduleDto`. Format satu digit seperti `"8:00"` atau dengan detik seperti `"08:00:00"` ditolak dengan `VALIDATION_ERROR`.
+
+`POST /api/v1/subclasses/{subclassId}/schedules`
+
+Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), `startTime` dan `endTime` berformat `HH:MM`, dan `endTime` harus setelah `startTime` pada hari yang sama.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
+| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40" }`             |
+| Respons berhasil   | 201 dengan `data: ScheduleDto`                                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`      |
+
+```json
+{
+  "data": {
+    "id": "8f1c...",
+    "subclassId": "3a7e...",
+    "weekday": 1,
+    "startTime": "08:00",
+    "endTime": "09:40",
+    "createdAt": "2026-11-20T03:00:00.000Z",
+    "updatedAt": "2026-11-20T03:00:00.000Z"
+  }
+}
+```
+
+`PATCH /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
+
+Mengubah hari atau jam jadwal di dalam subkelas tertentu. Minimal satu field harus dikirim.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
+| Body               | `{ "weekday"?: 2, "startTime"?: "10:00", "endTime"?: "11:40" }`          |
+| Respons berhasil   | 200 dengan `data: ScheduleDto`                                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`      |
+
+`DELETE /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
+
+Menghapus jadwal dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/subclasses/{subclassId}/schedules`
+
+Mengambil daftar jadwal di dalam satu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100), berurutan menurut hari dan jam mulai.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": ScheduleDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`), `ListMeta` (`common.ts`)    |
+
+`GET /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
+
+Mengambil detail satu jadwal di dalam suatu subkelas.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `data: ScheduleDto`                                           |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                 |
+| Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`)                              |
+
+`GET /api/v1/classes/{classId}/schedules`
+
+Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100), berurutan menurut hari dan jam mulai.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": ScheduleDto[], "meta": ListMeta }`                 |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`), `ListMeta` (`common.ts`)    |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
