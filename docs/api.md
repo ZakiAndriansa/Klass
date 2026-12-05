@@ -836,6 +836,20 @@ Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, que
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
 | Tipe               | `MaterialDto` (`src/types/api/material.ts`), `ListMeta` (`common.ts`)    |
 
+### Jadwal (F9)
+
+`POST /api/v1/subclasses/{subclassId}/schedules`
+
+Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), dan `endTime` harus setelah `startTime` pada hari yang sama.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
+| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40" }`             |
+| Respons berhasil   | 201 dengan `data: ScheduleDto`                                           |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`      |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
