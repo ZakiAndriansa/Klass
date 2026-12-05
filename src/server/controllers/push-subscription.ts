@@ -1,5 +1,6 @@
 import "server-only";
 
+import { paginationSchema, type ListMeta } from "@/types/api/common";
 import { NotFoundError } from "@/server/http";
 import { requireAuth } from "@/server/auth";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
@@ -55,4 +56,27 @@ export async function unsubscribePush(bodyInput: unknown): Promise<null> {
   }
 
   return null;
+}
+
+/**
+ * Mengambil daftar perangkat langganan notifikasi milik pengguna yang sedang login (berhalaman).
+ * Siapa yang boleh: Pengguna yang sudah login.
+ */
+export async function listPushSubscriptions(
+  queryInput: unknown = {},
+): Promise<{ data: PushSubscriptionDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(queryInput);
+
+  const user = await requireAuth();
+
+  const hasil = await pushSubscriptionModel.listByUser(user.id, { page, limit });
+
+  return {
+    data: hasil.rows.map(toPushSubscriptionDto),
+    meta: {
+      page,
+      limit,
+      total: hasil.total,
+    },
+  };
 }

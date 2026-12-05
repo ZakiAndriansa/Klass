@@ -1051,6 +1051,18 @@ Menghentikan langganan notifikasi web push untuk perangkat milik pengguna yang s
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`                |
 | Tipe               | `UnsubscribePushInput` di `src/types/api/push-subscription.ts` |
 
+`GET /api/v1/push-subscriptions`
+
+Mengambil daftar perangkat langganan notifikasi web push milik pengguna yang sedang login (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                                              |
+| Body               | Tidak ada                                                                              |
+| Respons berhasil   | 200 dengan `{ "data": PushSubscriptionDto[], "meta": ListMeta }`                       |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`                                                     |
+| Tipe               | `PushSubscriptionDto` (`src/types/api/push-subscription.ts`), `ListMeta` (`common.ts`) |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.

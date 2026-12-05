@@ -5,7 +5,11 @@ import { requireAuth } from "@/server/auth";
 import { ConflictError, UnauthorizedError, NotFoundError } from "@/server/http/errors";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
 
-import { subscribePush, unsubscribePush } from "@/server/controllers/push-subscription";
+import {
+  subscribePush,
+  unsubscribePush,
+  listPushSubscriptions,
+} from "@/server/controllers/push-subscription";
 
 vi.mock("@/server/models/push-subscription", () => ({
   pushSubscriptionModel: {
@@ -157,5 +161,64 @@ describe("push subscription controller - unsubscribePush", () => {
 
     expect(requireAuth).not.toHaveBeenCalled();
     expect(pushSubscriptionModel.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("push subscription controller - listPushSubscriptions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil mengambil daftar langganan milik pengguna tanpa kunci rahasia", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.listByUser).mockResolvedValue({
+      rows: [
+        {
+          id: "sub-push-1",
+          userId: "user-1",
+          endpoint: sampleEndpoint,
+          p256dh: "kunci-p256dh",
+          auth: "kunci-auth",
+          createdAt: sekarang,
+        },
+      ],
+      total: 1,
+    });
+
+    const hasil = await listPushSubscriptions({ page: "1", limit: "20" });
+
+    expect(requireAuth).toHaveBeenCalled();
+    expect(pushSubscriptionModel.listByUser).toHaveBeenCalledWith("user-1", {
+      page: 1,
+      limit: 20,
+    });
+    expect(hasil).toEqual({
+      data: [
+        {
+          id: "sub-push-1",
+          userId: "user-1",
+          endpoint: sampleEndpoint,
+          createdAt: sekarang.toISOString(),
+        },
+      ],
+      meta: { page: 1, limit: 20, total: 1 },
+    });
+    expect(hasil.data[0]).not.toHaveProperty("p256dh");
+    expect(hasil.data[0]).not.toHaveProperty("auth");
+  });
+
+  it("menolak bila pemanggil belum login", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Kamu harus login lebih dulu."));
+
+    await expect(listPushSubscriptions()).rejects.toThrow(UnauthorizedError);
+    expect(pushSubscriptionModel.listByUser).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila query limit melebihi 100 (validasi Zod)", async () => {
+    await expect(listPushSubscriptions({ limit: "101" })).rejects.toThrow(ZodError);
+
+    expect(requireAuth).not.toHaveBeenCalled();
+    expect(pushSubscriptionModel.listByUser).not.toHaveBeenCalled();
   });
 });
