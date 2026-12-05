@@ -10,13 +10,14 @@ import {
 import { scheduleModel } from "@/server/models/schedule";
 import { requireSubclassManager } from "@/server/permissions";
 
-import { createSchedule, updateSchedule } from "@/server/controllers/schedule";
+import { createSchedule, updateSchedule, deleteSchedule } from "@/server/controllers/schedule";
 
 // Mocking model Fadlan
 vi.mock("@/server/models/schedule", () => ({
   scheduleModel: {
     create: vi.fn(),
     update: vi.fn(),
+    remove: vi.fn(),
   },
 }));
 
@@ -208,5 +209,38 @@ describe("jadwal controller - updateSchedule", () => {
     await expect(updateSchedule("sub-1", "jad-palsu", { weekday: 3 })).rejects.toThrow(
       NotFoundError,
     );
+  });
+});
+
+describe("jadwal controller - deleteSchedule", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil menghapus jadwal bila pemanggil pengelola subkelas", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.remove).mockResolvedValue(true);
+
+    const hasil = await deleteSchedule("sub-1", "jad-1");
+
+    expect(requireSubclassManager).toHaveBeenCalledWith("sub-1");
+    expect(scheduleModel.remove).toHaveBeenCalledWith("sub-1", "jad-1");
+    expect(hasil).toBeNull();
+  });
+
+  it("menolak penghapusan bila pemanggil bukan pengelola subkelas (ForbiddenError)", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini."),
+    );
+
+    await expect(deleteSchedule("sub-1", "jad-1")).rejects.toThrow(ForbiddenError);
+    expect(scheduleModel.remove).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila jadwal tidak ditemukan di database", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.remove).mockResolvedValue(false);
+
+    await expect(deleteSchedule("sub-1", "jad-palsu")).rejects.toThrow(NotFoundError);
   });
 });

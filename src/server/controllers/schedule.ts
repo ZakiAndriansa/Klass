@@ -65,3 +65,18 @@ export async function updateSchedule(
     updatedAt: getline.updatedAt.toISOString(),
   };
 }
+
+/**
+ * Menghapus jadwal di dalam subkelas tertentu.
+ * Siapa yang boleh: Admin kelas atau PJ subkelas tersebut.
+ */
+export async function deleteSchedule(subclassId: string, scheduleId: string): Promise<null> {
+  await requireSubclassManager(subclassId);
+
+  const deleted = await scheduleModel.remove(subclassId, scheduleId);
+  if (!deleted) {
+    throw new NotFoundError("Jadwal tidak ditemukan.");
+  }
+
+  return null;
+}

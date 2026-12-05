@@ -862,6 +862,18 @@ Mengubah hari atau jam jadwal di dalam subkelas tertentu. Minimal satu field har
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
 | Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`      |
 
+`DELETE /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
+
+Menghapus jadwal dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
