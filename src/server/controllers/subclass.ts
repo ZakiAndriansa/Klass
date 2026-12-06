@@ -2,7 +2,12 @@ import "server-only";
 
 import { NotFoundError } from "@/server/http/errors";
 import { subclassModel } from "@/server/models/subclass";
-import { requireClassAdmin, requireClassMember, requireSubclassMember } from "@/server/permissions";
+import {
+  requireClassAdmin,
+  requireClassMember,
+  requireSubclassAdmin,
+  requireSubclassMember,
+} from "@/server/permissions";
 import {
   assignPjSchema,
   createSubclassSchema,
@@ -11,7 +16,6 @@ import {
   type SubclassDto,
   type SubclassPjDto,
 } from "@/types/api/subclass";
-import { requireAuth } from "@/server/auth";
 import { paginationSchema, type ListMeta } from "@/types/api/common";
 
 type SubclassRow = NonNullable<Awaited<ReturnType<typeof subclassModel.findById>>>;
@@ -60,14 +64,7 @@ export async function createSubclass(classId: string, bodyInput: unknown): Promi
 export async function updateSubclass(subclassId: string, bodyInput: unknown): Promise<SubclassDto> {
   const input = updateSubclassSchema.parse(bodyInput);
 
-  await requireAuth();
-
-  const oldSubclass = await subclassModel.findById(subclassId);
-  if (!oldSubclass) {
-    throw new NotFoundError("Subkelas tidak ditemukan.");
-  }
-
-  await requireClassAdmin(oldSubclass.classId);
+  const { subclass: oldSubclass } = await requireSubclassAdmin(subclassId);
 
   const getline = await subclassModel.update(oldSubclass.classId, subclassId, {
     ...(input.name !== undefined ? { name: input.name } : {}),
@@ -86,14 +83,7 @@ export async function updateSubclass(subclassId: string, bodyInput: unknown): Pr
  * Siapa yang boleh: Hanya Admin kelas tersebut.
  */
 export async function deleteSubclass(subclassId: string): Promise<null> {
-  await requireAuth();
-
-  const oldSubclass = await subclassModel.findById(subclassId);
-  if (!oldSubclass) {
-    throw new NotFoundError("Subkelas tidak ditemukan.");
-  }
-
-  await requireClassAdmin(oldSubclass.classId);
+  const { subclass: oldSubclass } = await requireSubclassAdmin(subclassId);
 
   const getline = await subclassModel.remove(oldSubclass.classId, subclassId);
   if (!getline) {
@@ -110,14 +100,7 @@ export async function deleteSubclass(subclassId: string): Promise<null> {
 export async function assignPj(subclassId: string, bodyInput: unknown): Promise<SubclassPjDto> {
   const input = assignPjSchema.parse(bodyInput);
 
-  await requireAuth();
-
-  const oldSubclass = await subclassModel.findById(subclassId);
-  if (!oldSubclass) {
-    throw new NotFoundError("Subkelas tidak ditemukan.");
-  }
-
-  await requireClassAdmin(oldSubclass.classId);
+  const { subclass: oldSubclass } = await requireSubclassAdmin(subclassId);
 
   const getline = await subclassModel.assignPj(oldSubclass.classId, subclassId, input.userId);
   if (!getline) {
@@ -136,14 +119,7 @@ export async function assignPj(subclassId: string, bodyInput: unknown): Promise<
  * Siapa yang boleh: Hanya Admin kelas tersebut.
  */
 export async function unassignPj(subclassId: string, userId: string): Promise<null> {
-  await requireAuth();
-
-  const oldSubclass = await subclassModel.findById(subclassId);
-  if (!oldSubclass) {
-    throw new NotFoundError("Subkelas tidak ditemukan.");
-  }
-
-  await requireClassAdmin(oldSubclass.classId);
+  const { subclass: oldSubclass } = await requireSubclassAdmin(subclassId);
 
   const getline = await subclassModel.unassignPj(oldSubclass.classId, subclassId, userId);
   if (!getline) {

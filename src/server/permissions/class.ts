@@ -128,6 +128,22 @@ export async function requireSubclassManager(subclassId: string, opsi: Permissio
   return { ...akses, subclass: subkelas };
 }
 
+/**
+ * Boleh MENGATUR satu subkelas (mengubah, menghapus, menunjuk dan mencabut PJ):
+ * hanya admin kelas pemilik subkelas itu. PJ dan superadmin tidak termasuk.
+ *
+ * Dipakai untuk URL yang hanya membawa `subclassId`. Orang luar kelas yang tidak
+ * terdaftar mendapat "Subkelas tidak ditemukan", sama seperti subkelas yang memang tidak ada.
+ */
+export async function requireSubclassAdmin(subclassId: string, opsi: PermissionOptions = {}) {
+  const { akses, subkelas } = await loadSubclassAccess(subclassId);
+
+  if (akses.role !== "admin") throw new ForbiddenError(MESSAGE_NOT_ADMIN);
+  ensureEditable(akses.classData, opsi);
+
+  return { ...akses, role: "admin" as const, subclass: subkelas };
+}
+
 /** Boleh MELIHAT isi satu subkelas: anggota kelasnya, atau superadmin. */
 export async function requireSubclassMember(subclassId: string) {
   const { akses, subkelas } = await loadSubclassAccess(subclassId);

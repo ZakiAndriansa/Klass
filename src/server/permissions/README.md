@@ -32,7 +32,8 @@ Bila lolos, fungsi mengembalikan `{ user, classData, role }`. Bila tidak, fungsi
 | -------------------------------------- | ---------------------------------------- | ------------------------------------ |
 | `requireAuth()` (dari `@/server/auth`) | Siapa saja yang sudah login              | Profil, mengajukan kelas, gabung     |
 | `requireClassMember(classId)`          | Anggota kelas itu, atau superadmin       | Melihat isi kelas                    |
-| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, subkelas, PJ, kick, ban  |
+| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, buat subkelas, kick, ban |
+| `requireSubclassAdmin(subclassId)`     | Admin kelas pemilik subkelas itu         | Ubah dan hapus subkelas, atur PJ     |
 | `requireSubclassMember(subclassId)`    | Anggota kelasnya, atau superadmin        | Melihat materi, jadwal, tugas        |
 | `requireSubclassManager(subclassId)`   | Admin kelasnya, atau PJ subkelas **itu** | Mengubah materi, jadwal, tugas       |
 | `requireSuperadmin()`                  | Superadmin                               | Pengajuan kelas, poster, hapus kelas |
@@ -51,9 +52,9 @@ Jawaban saat ditolak:
 Hal yang sering keliru:
 
 1. **Peran berlaku per kelas.** Yang diperiksa selalu `classId` atau `subclassId` dari URL, bukan "peran pengguna".
-2. **Superadmin bukan admin kelas.** Superadmin boleh melihat isi kelas untuk moderasi, tetapi `requireClassAdmin` dan `requireSubclassManager` menolaknya.
+2. **Superadmin bukan admin kelas.** Superadmin boleh melihat isi kelas untuk moderasi, tetapi `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya.
 3. **PJ subkelas lain ditolak.** PJ Basis Data tidak boleh mengubah materi Jaringan, walaupun satu kelas.
-4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin` dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`.
+4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`.
 5. **Yang di-ban** sudah bukan anggota, jadi diperlakukan sama dengan orang luar.
 
 ## Untuk halaman

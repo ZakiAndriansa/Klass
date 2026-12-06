@@ -10,6 +10,7 @@ import {
   readClassAccess,
   requireClassAdmin,
   requireClassMember,
+  requireSubclassAdmin,
   requireSubclassManager,
   requireSubclassMember,
 } from "./class";
@@ -235,6 +236,59 @@ describe("requireSubclassManager (mengelola materi, jadwal, tugas)", () => {
   it("PJ tidak bisa mengubah subkelas di kelas yang diarsipkan (409)", async () => {
     sebagai("pj", { status: "archived" });
     expect(await status(() => requireSubclassManager("sub-a"))).toBe(409);
+  });
+});
+
+describe("requireSubclassAdmin (mengatur subkelas dan PJ-nya)", () => {
+  it.each<[Peran | "tanpaLogin", number]>([
+    ["tanpaLogin", 401],
+    ["superadmin", 403],
+    ["admin", 200],
+    ["pj", 403],
+    ["pjLain", 403],
+    ["anggota", 403],
+    ["orangLuar", 403],
+  ])("%s -> %i", async (peran, harapan) => {
+    sebagai(peran);
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(harapan);
+  });
+
+  it("mengembalikan subkelas, kelas, dan peran admin bila lolos", async () => {
+    sebagai("admin");
+    await expect(requireSubclassAdmin("sub-a")).resolves.toMatchObject({
+      user: { id: "u-admin" },
+      classData: { id: "kelas-a" },
+      subclass: { id: "sub-a" },
+      role: "admin",
+    });
+  });
+
+  it("subkelas yang tidak ada dijawab 404", async () => {
+    sebagai("admin");
+    expect(await status(() => requireSubclassAdmin("tidak-ada"))).toBe(404);
+  });
+
+  it("orang luar kelas tidak terdaftar mendapat pesan yang sama dengan subkelas tidak ada", async () => {
+    sebagai("orangLuar", { isListed: false });
+    await expect(requireSubclassAdmin("sub-a")).rejects.toMatchObject({
+      status: 404,
+      message: "Subkelas tidak ditemukan.",
+    });
+  });
+
+  it("superadmin tetap 403 di kelas yang tidak terdaftar", async () => {
+    sebagai("superadmin", { isListed: false });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(403);
+  });
+
+  it("menolak mengubah subkelas di kelas yang diarsipkan dengan 409", async () => {
+    sebagai("admin", { status: "archived" });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(409);
+  });
+
+  it("anggota biasa tetap 403 di kelas yang diarsipkan, bukan 409", async () => {
+    sebagai("anggota", { status: "archived" });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(403);
   });
 });
 
