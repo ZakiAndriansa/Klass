@@ -228,13 +228,46 @@ Belum diputuskan: PRD menulis undangan admin "aktif saat orang itu login pertama
 kode yang menerima undangan saat login, jadi halaman setelah login yang memanggil dua URL di atas,
 entah otomatis atau lewat tombol. Pilihannya di tangan Aqil; kontraknya sama untuk keduanya.
 
+## 4 sampai 5 Desember 2026: lanjutan kontrak kelas, poster, dan jadwal
+
+Diputuskan Zaki. Rinciannya di `docs/api.md`.
+
+| Keputusan                                                                                                                          | Alasan                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /class-requests` bawaannya hanya yang `pending`; status lain lewat `?status=`                                                 | URL itu antrean kerja superadmin, jadi yang perlu ditangani tampil lebih dulu                                                                                             |
+| Pengaju melihat pengajuannya sendiri lewat `GET /class-requests/me`, bawaannya semua status                                        | Antrean superadmin dan riwayat pengaju punya bawaan yang berbeda; satu URL tidak bisa punya dua bawaan, dan controller tidak perlu bercabang menurut peran                |
+| Menolak pengajuan wajib `reason` (1 sampai 500 karakter); `rejectionReason` ada di semua response kelas, `null` bila tidak ditolak | Pengaju perlu tahu kenapa ditolak supaya bisa mengajukan ulang dengan benar                                                                                               |
+| Response undangan admin memuat `className`                                                                                         | Penerima undangan perlu tahu kelasnya tanpa memanggil URL lain                                                                                                            |
+| `PATCH /classes/{classId}` boleh mengubah `name`, `memberLimit`, `isListed`, dan `inviteCode`                                      | Wajar untuk admin, dan model sudah menjaga aturannya (kelas privat wajib punya kode). Catatan 4 Desember yang hanya menyebut `name` dan `memberLimit` digantikan oleh ini |
+| Poster dibaca lewat satu URL `GET /posters`; superadmin menambah `?status=all` untuk melihat yang nonaktif                         | Pengunjung dan superadmin membaca data yang sama, hanya saringannya berbeda                                                                                               |
+| Urutan poster diubah lewat `POST /posters/reorder` dengan body `{ "items": [{ "id", "sortOrder" }] }`, khusus superadmin           | Mengubah urutan adalah aksi, bukan CRUD (aturan URL nomor 3); semua urutan berubah dalam satu langkah, atau tidak sama sekali                                             |
+| Jam jadwal selalu `HH:MM` 24 jam, saat dikirim maupun di response; `weekday` angka 1 (Senin) sampai 7 (Minggu)                     | Yang dikirim dan yang diterima frontend bentuknya sama                                                                                                                    |
+
+## 6 Desember 2026: kode undangan, gabung, blokir, berkas, dan notifikasi
+
+Diputuskan Zaki.
+
+| Keputusan                                                                                                                                                                                                                  | Alasan                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /classes/{classId}/theme` selalu mengganti seluruh tema; isian yang tidak dikirim ikut terhapus. Ini pengecualian aturan `PATCH` parsial                                                                            | Membuat tema benar-benar parsial berarti pemeriksaan kontras harus menggabungkan warna lama dan baru, yang mudah salah. Formulir tema memang selalu menampilkan kelima isian, jadi frontend cukup mengirim semuanya |
+| `inviteCode` tetap ada di response kelas untuk semua anggota. Frontend boleh menyembunyikannya dari anggota yang bukan admin                                                                                               | Untuk sekarang cukup di tampilan; kode bukan rahasia besar karena admin bisa menggantinya kapan saja                                                                                                                |
+| Gabung kelas privat cukup dengan kode lewat `POST /classes/join`, tanpa `classId`. `POST /classes/{classId}/join` tetap untuk tombol gabung di kelas terdaftar                                                             | Tanpa ini, orang hanya bisa masuk kelas privat bila sudah tahu `classId`, padahal yang dibagikan admin adalah kodenya                                                                                               |
+| Admin kelas bisa melihat daftar blokir lewat `GET /classes/{classId}/bans`                                                                                                                                                 | Tanpa daftar, admin tidak bisa membuka blokir orang yang sudah lupa siapa                                                                                                                                           |
+| Aksi admin pada subkelas (ubah, hapus, tunjuk dan cabut PJ) memakai `requireSubclassAdmin(subclassId)`                                                                                                                     | Satu pemeriksaan di folder izin menggantikan tiga langkah yang ditulis berulang, dan orang luar kelas privat selalu mendapat pesan "Subkelas tidak ditemukan"                                                       |
+| Materi berupa foto diunggah langsung dan isinya disimpan di tabel `materials` (kolom `file_data` dan `file_type`), maksimal 5 MB, hanya JPG, PNG, WEBP, dan GIF. Video dan berkas lain disimpan sebagai tautan (`linkUrl`) | Belum ada layanan penyimpanan berkas, dan tabel materi sudah punya kolom nama dan ukuran berkas. Membatasi ke foto menjaga ukuran database tetap kecil                                                              |
+| Foto materi dibuka lewat `GET .../materials/{materialId}/photo`, khusus anggota kelas dan superadmin                                                                                                                       | Foto materi adalah isi kelas, jadi aturannya sama dengan membaca materi                                                                                                                                             |
+| `POST /push-subscriptions` menjawab 201 untuk langganan baru dan 200 bila endpoint sudah terdaftar                                                                                                                         | Sesuai arti status: 201 hanya bila benar-benar ada yang dibuat                                                                                                                                                      |
+| Endpoint push hanya diterima dari layanan push browser (Chrome, Firefox, Safari, Edge)                                                                                                                                     | Server nanti mengirim permintaan ke alamat itu; tanpa batas, orang bisa menyuruh server memanggil alamat sembarang                                                                                                  |
+| Waktu pengingat tugas yang sudah lewat ditolak                                                                                                                                                                             | Pengingat seperti itu tidak akan pernah terkirim                                                                                                                                                                    |
+
 ## Ditunda
 
-| Hal                                           | Menunggu                          |
-| --------------------------------------------- | --------------------------------- |
-| URL naik turun admin kelas (`updateRole`)     | Kebutuhan nyata di luar PRD       |
-| Login Google aktif (kodenya sudah tersambung) | Kredensial Google Cloud           |
-| Data contoh keanggotaan untuk akun contoh     | Disusun Fadlan dan Zaki           |
-| PWA dan notifikasi                            | Fitur tugas (F10)                 |
-| Worker pengingat, Dockerfile produksi, HTTPS  | Mendekati rilis                   |
-| `.github/CODEOWNERS`                          | Nama pengguna GitHub tiap anggota |
+| Hal                                           | Menunggu                                                              |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| URL naik turun admin kelas (`updateRole`)     | Kebutuhan nyata di luar PRD                                           |
+| Login Google aktif (kodenya sudah tersambung) | Kredensial Google Cloud                                               |
+| Data contoh keanggotaan untuk akun contoh     | Disusun Fadlan dan Zaki                                               |
+| PWA dan notifikasi                            | Fitur tugas (F10)                                                     |
+| Worker pengingat, Dockerfile produksi, HTTPS  | Mendekati rilis                                                       |
+| `.github/CODEOWNERS`                          | Nama pengguna GitHub tiap anggota                                     |
+| Layanan penyimpanan berkas sungguhan          | Menggantikan kolom foto di `materials` bila database mulai membengkak |
