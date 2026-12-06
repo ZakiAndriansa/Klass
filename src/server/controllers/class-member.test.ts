@@ -4,11 +4,14 @@ import { ZodError } from "zod";
 import { requireAuth } from "@/server/auth";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
 import { classMemberModel } from "@/server/models/class-member";
+import { classModel } from "@/server/models/class";
 import { requireClassAdmin, requireClassMember } from "@/server/permissions";
 
 import {
   banClassMember,
   joinClass,
+  joinClassByCode,
+  listClassBans,
   kickClassMember,
   listClassMembers,
   unbanClassMember,
@@ -25,9 +28,11 @@ vi.mock("@/server/models/class-member", () => ({
     listMembers: vi.fn(),
     removeMember: vi.fn(),
     findBan: vi.fn(),
+    listBans: vi.fn(),
     unban: vi.fn(),
   },
 }));
+vi.mock("@/server/models/class", () => ({ classModel: { findByInviteCode: vi.fn() } }));
 
 const waktu = new Date("2026-11-22T03:00:00Z");
 
@@ -131,6 +136,97 @@ describe("joinClass", () => {
 
     await expect(joinClass("class-1", {})).rejects.toBeInstanceOf(UnauthorizedError);
     expect(classMemberModel.join).not.toHaveBeenCalled();
+  });
+});
+
+describe("joinClassByCode", () => {
+  it("mencari kelas dari kode, lalu bergabung memakai id dari sesi", async () => {
+    vi.mocked(classModel.findByInviteCode).mockResolvedValue({ id: "class-1" } as never);
+    vi.mocked(classMemberModel.join).mockResolvedValue(barisAnggota() as never);
+
+    await expect(joinClassByCode({ inviteCode: " IF-A-2025 ", userId: "palsu" })).resolves.toEqual({
+      classId: "class-1",
+      userId: "user-1",
+      role: "member",
+      createdAt: waktu.toISOString(),
+    });
+    expect(classModel.findByInviteCode).toHaveBeenCalledWith("IF-A-2025");
+    expect(classMemberModel.join).toHaveBeenCalledWith("class-1", "user-1", "IF-A-2025");
+  });
+
+  it("menjawab 404 bila kodenya tidak cocok dengan kelas aktif mana pun", async () => {
+    vi.mocked(classModel.findByInviteCode).mockResolvedValue(null);
+
+    await expect(joinClassByCode({ inviteCode: "SALAH-123" })).rejects.toThrow(NotFoundError);
+    expect(classMemberModel.join).not.toHaveBeenCalled();
+  });
+
+  it("menjawab 404 bila kodenya diganti admin sebelum sempat bergabung", async () => {
+    vi.mocked(classModel.findByInviteCode).mockResolvedValue({ id: "class-1" } as never);
+    vi.mocked(classMemberModel.join).mockResolvedValue(null);
+
+    await expect(joinClassByCode({ inviteCode: "IF-A-2025" })).rejects.toThrow(NotFoundError);
+  });
+
+  it("meneruskan ConflictError dari model, misalnya pengguna yang diblokir", async () => {
+    vi.mocked(classModel.findByInviteCode).mockResolvedValue({ id: "class-1" } as never);
+    vi.mocked(classMemberModel.join).mockRejectedValue(
+      new ConflictError("Pengguna diblokir dari kelas ini."),
+    );
+
+    await expect(joinClassByCode({ inviteCode: "IF-A-2025" })).rejects.toThrow(ConflictError);
+  });
+
+  it.each([{}, { inviteCode: "" }, { inviteCode: "abc" }, { inviteCode: "x".repeat(33) }])(
+    "menolak kode yang kosong atau panjangnya salah: %o",
+    async (body) => {
+      await expect(joinClassByCode(body)).rejects.toThrow(ZodError);
+      expect(requireAuth).not.toHaveBeenCalled();
+      expect(classModel.findByInviteCode).not.toHaveBeenCalled();
+    },
+  );
+
+  it("menolak yang belum login sebelum mencari kelas", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError());
+
+    await expect(joinClassByCode({ inviteCode: "IF-A-2025" })).rejects.toThrow(UnauthorizedError);
+    expect(classModel.findByInviteCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("listClassBans", () => {
+  it("mengembalikan daftar blokir beserta nama dan meta halaman", async () => {
+    vi.mocked(classMemberModel.listBans).mockResolvedValue({
+      rows: [{ ban: barisBlokir(), name: "Budi" }],
+      total: 1,
+    } as never);
+
+    await expect(listClassBans("class-1", kueri("page=1&limit=10"))).resolves.toEqual({
+      items: [
+        {
+          classId: "class-1",
+          userId: "user-2",
+          reason: "Spam di materi",
+          createdAt: waktu.toISOString(),
+          name: "Budi",
+        },
+      ],
+      meta: { page: 1, limit: 10, total: 1 },
+    });
+    expect(requireClassAdmin).toHaveBeenCalledWith("class-1", { allowArchived: true });
+    expect(classMemberModel.listBans).toHaveBeenCalledWith("class-1", { page: 1, limit: 10 });
+  });
+
+  it("menolak bukan admin sebelum membaca model", async () => {
+    vi.mocked(requireClassAdmin).mockRejectedValue(new ForbiddenError());
+
+    await expect(listClassBans("class-1", kueri())).rejects.toThrow(ForbiddenError);
+    expect(classMemberModel.listBans).not.toHaveBeenCalled();
+  });
+
+  it("menolak query halaman yang tidak valid", async () => {
+    await expect(listClassBans("class-1", kueri("limit=101"))).rejects.toThrow(ZodError);
+    expect(classMemberModel.listBans).not.toHaveBeenCalled();
   });
 });
 

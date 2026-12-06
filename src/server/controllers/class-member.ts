@@ -3,11 +3,14 @@ import "server-only";
 import { requireAuth } from "@/server/auth";
 import { NotFoundError } from "@/server/http";
 import { classMemberModel } from "@/server/models/class-member";
+import { classModel } from "@/server/models/class";
 import { requireClassAdmin, requireClassMember } from "@/server/permissions";
 import {
   banClassMemberSchema,
+  joinClassByCodeSchema,
   joinClassSchema,
   type ClassBanDto,
+  type ClassBanListItemDto,
   type ClassMemberDto,
   type MembershipDto,
 } from "@/types/api/class-member";
@@ -16,6 +19,7 @@ import { paginationSchema, type ListMeta } from "@/types/api/common";
 type MemberRow = NonNullable<Awaited<ReturnType<typeof classMemberModel.join>>>;
 type MemberListRow = Awaited<ReturnType<typeof classMemberModel.listMembers>>["rows"][number];
 type BanRow = NonNullable<Awaited<ReturnType<typeof classMemberModel.findBan>>>;
+type BanListRow = Awaited<ReturnType<typeof classMemberModel.listBans>>["rows"][number];
 
 function toMembershipDto(row: MemberRow): MembershipDto {
   return {
@@ -55,6 +59,25 @@ export async function joinClass(classId: string, input: unknown): Promise<Member
   return toMembershipDto(row);
 }
 
+/**
+ * Gabung ke kelas hanya dengan kode undangan, tanpa `classId`.
+ * Siapa yang boleh: siapa pun yang sudah login.
+ */
+export async function joinClassByCode(input: unknown): Promise<MembershipDto> {
+  const { inviteCode } = joinClassByCodeSchema.parse(input);
+  const user = await requireAuth();
+
+  // Hanya kelas aktif yang dicari. Pesannya sama untuk kode salah dan kelas tidak aktif.
+  const kelas = await classModel.findByInviteCode(inviteCode);
+  if (!kelas) throw new NotFoundError("Kode undangan tidak ditemukan.");
+
+  const row = await classMemberModel.join(kelas.id, user.id, inviteCode);
+  // Kode bisa saja diganti admin di antara pencarian dan penyimpanan.
+  if (!row) throw new NotFoundError("Kode undangan tidak ditemukan.");
+
+  return toMembershipDto(row);
+}
+
 /**Daftar anggota sebuah kelas */
 export async function listClassMembers(
   classId: string,
@@ -83,6 +106,25 @@ export async function kickClassMember(classId: string, userId: string): Promise<
 }
 
 /**Mengeluarkan sekaligus memblokir anggota. Wewenang admin kelas (PRD F5) */
+/**
+ * Daftar orang yang diblokir dari kelas, berhalaman.
+ * Siapa yang boleh: admin kelas. Kelas yang diarsipkan tetap boleh dibaca.
+ */
+export async function listClassBans(
+  classId: string,
+  searchParams: URLSearchParams,
+): Promise<{ items: ClassBanListItemDto[]; meta: ListMeta }> {
+  const { page, limit } = paginationSchema.parse(Object.fromEntries(searchParams));
+  await requireClassAdmin(classId, { allowArchived: true });
+
+  const { rows, total } = await classMemberModel.listBans(classId, { page, limit });
+
+  return {
+    items: rows.map(({ ban, name }: BanListRow) => ({ ...toClassBanDto(ban), name })),
+    meta: { page, limit, total },
+  };
+}
+
 export async function banClassMember(classId: string, input: unknown): Promise<ClassBanDto> {
   const { userId, reason } = banClassMemberSchema.parse(input);
   await requireClassAdmin(classId);
