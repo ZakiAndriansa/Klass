@@ -1025,6 +1025,44 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`              |
 | Tipe               | `AssignmentDto` (`src/types/api/assignment.ts`), `ListMeta` (`common.ts`) |
 
+### Langganan notifikasi (F10)
+
+`POST /api/v1/push-subscriptions`
+
+Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.
+
+| Hal                | Isi                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                                                         |
+| Body               | `{ "endpoint": "https://push.example.test/sub/abc123", "p256dh": "...", "auth": "..." }`          |
+| Respons berhasil   | 201 dengan `data: PushSubscriptionDto`                                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `CONFLICT` (endpoint sudah terdaftar atas nama pengguna lain) |
+| Tipe               | `PushSubscriptionDto`, `SubscribePushInput` di `src/types/api/push-subscription.ts`               |
+
+`DELETE /api/v1/push-subscriptions`
+
+Menghentikan langganan notifikasi web push untuk perangkat milik pengguna yang sedang login berdasarkan `endpoint` yang dikirim di body.
+
+| Hal                | Isi                                                            |
+| ------------------ | -------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                      |
+| Body               | `{ "endpoint": "https://push.example.test/sub/abc123" }`       |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`                |
+| Tipe               | `UnsubscribePushInput` di `src/types/api/push-subscription.ts` |
+
+`GET /api/v1/push-subscriptions`
+
+Mengambil daftar perangkat langganan notifikasi web push milik pengguna yang sedang login (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100).
+
+| Hal                | Isi                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                                              |
+| Body               | Tidak ada                                                                              |
+| Respons berhasil   | 200 dengan `{ "data": PushSubscriptionDto[], "meta": ListMeta }`                       |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`                                                     |
+| Tipe               | `PushSubscriptionDto` (`src/types/api/push-subscription.ts`), `ListMeta` (`common.ts`) |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
