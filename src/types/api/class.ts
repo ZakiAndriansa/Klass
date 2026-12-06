@@ -11,7 +11,7 @@ export const createClassSchema = z.object({
     .string({ error: "Nama kelas wajib diisi." })
     .trim()
     .min(3, "Nama kelas minimal 3 karakter.")
-    .max(50, "Nama kelas maksimal 50 karakter"),
+    .max(50, "Nama kelas maksimal 50 karakter."),
   isListed: z.boolean({ error: "isListed harus berupa boolean." }).optional(),
   inviteCode: z
     .string({ error: "Kode undangan harus berupa teks." })

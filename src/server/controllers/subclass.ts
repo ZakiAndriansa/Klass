@@ -7,13 +7,26 @@ import {
   assignPjSchema,
   createSubclassSchema,
   updateSubclassSchema,
-  paginationQuerySchema,
   type SubclassPjItemDto,
   type SubclassDto,
   type SubclassPjDto,
 } from "@/types/api/subclass";
 import { requireAuth } from "@/server/auth";
-import type { ListMeta } from "@/types/api/common";
+import { paginationSchema, type ListMeta } from "@/types/api/common";
+
+type SubclassRow = NonNullable<Awaited<ReturnType<typeof subclassModel.findById>>>;
+
+/** Mengubah baris subkelas dari model menjadi bentuk response. */
+function toSubclassDto(baris: SubclassRow): SubclassDto {
+  return {
+    id: baris.id,
+    classId: baris.classId,
+    name: baris.name,
+    description: baris.description,
+    createdAt: baris.createdAt.toISOString(),
+    updatedAt: baris.updatedAt.toISOString(),
+  };
+}
 
 /**
  * Membuat subkelas baru di dalam suatu kelas.
@@ -37,14 +50,7 @@ export async function createSubclass(classId: string, bodyInput: unknown): Promi
     throw new NotFoundError("Kelas tidak ditemukan.");
   }
 
-  return {
-    id: getline.id,
-    classId: getline.classId,
-    name: getline.name,
-    description: getline.description,
-    createdAt: getline.createdAt.toISOString(),
-    updatedAt: getline.updatedAt.toISOString(),
-  };
+  return toSubclassDto(getline);
 }
 
 /**
@@ -72,14 +78,7 @@ export async function updateSubclass(subclassId: string, bodyInput: unknown): Pr
     throw new NotFoundError("Subkelas tidak ditemukan.");
   }
 
-  return {
-    id: getline.id,
-    classId: getline.classId,
-    name: getline.name,
-    description: getline.description,
-    createdAt: getline.createdAt.toISOString(),
-    updatedAt: getline.updatedAt.toISOString(),
-  };
+  return toSubclassDto(getline);
 }
 
 /**
@@ -105,7 +104,7 @@ export async function deleteSubclass(subclassId: string): Promise<null> {
 }
 
 /**
- * Menunjuk seorang untuk menjadi PJ subkelas.
+ * Menunjuk seseorang menjadi PJ subkelas.
  * Siapa yang boleh: Hanya Admin kelas tersebut.
  */
 export async function assignPj(subclassId: string, bodyInput: unknown): Promise<SubclassPjDto> {
@@ -133,7 +132,7 @@ export async function assignPj(subclassId: string, bodyInput: unknown): Promise<
 }
 
 /**
- * Mencabut seorang untuk dari PJ subkelas.
+ * Mencabut seseorang dari PJ subkelas.
  * Siapa yang boleh: Hanya Admin kelas tersebut.
  */
 export async function unassignPj(subclassId: string, userId: string): Promise<null> {
@@ -162,21 +161,14 @@ export async function listSubclasses(
   classId: string,
   queryInput: unknown = {},
 ): Promise<{ data: SubclassDto[]; meta: ListMeta }> {
-  const { page, limit } = paginationQuerySchema.parse(queryInput);
+  const { page, limit } = paginationSchema.parse(queryInput);
 
   await requireClassMember(classId);
 
   const hasil = await subclassModel.listByClass(classId, { page, limit });
 
   return {
-    data: hasil.rows.map((baris) => ({
-      id: baris.id,
-      classId: baris.classId,
-      name: baris.name,
-      description: baris.description,
-      createdAt: baris.createdAt.toISOString(),
-      updatedAt: baris.updatedAt.toISOString(),
-    })),
+    data: hasil.rows.map(toSubclassDto),
     meta: {
       page,
       limit,
@@ -193,7 +185,7 @@ export async function listPj(
   subclassId: string,
   queryInput: unknown = {},
 ): Promise<{ data: SubclassPjItemDto[]; meta: ListMeta }> {
-  const { page, limit } = paginationQuerySchema.parse(queryInput);
+  const { page, limit } = paginationSchema.parse(queryInput);
 
   await requireSubclassMember(subclassId);
 

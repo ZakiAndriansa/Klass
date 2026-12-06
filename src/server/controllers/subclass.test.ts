@@ -418,6 +418,12 @@ describe("subkelas controller - updateSubclass", () => {
     expect(subclassModel.update).not.toHaveBeenCalled();
   });
 
+  it("menolak pengubahan jika body kosong (validasi Zod)", async () => {
+    await expect(updateSubclass("sub-1", {})).rejects.toThrow(ZodError);
+
+    expect(subclassModel.update).not.toHaveBeenCalled();
+  });
+
   it("menolak pengubahan jika nama dikirim sebagai string kosong (validasi Zod)", async () => {
     await expect(updateSubclass("sub-1", { name: "" })).rejects.toThrow(ZodError);
 

@@ -11,7 +11,7 @@ Alamat dasar: `/api/v1`
 3. Aksi yang bukan CRUD memakai sub-sumber-daya dengan POST: `POST /classes/{classId}/join`, `POST /class-requests/{id}/approve`.
 4. Daftar selalu berhalaman: `?page=1&limit=20`, batas atas `limit` 100.
 5. Bila sebuah aksi butuh ID kedua yang tidak muat di URL dua tingkat, ID itu dikirim di body, bukan di query: `POST /admin-invites/{inviteId}/accept` dengan `{ "classId": "..." }`. Query hanya dipakai untuk membaca daftar.
-6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Pengecualian lama: `PATCH /profile`, yang masih mewajibkan `name`.
+6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Ada dua pengecualian: `PATCH /profile`, yang masih mewajibkan `name`, dan `PATCH /classes/{classId}/theme`, yang selalu mengganti seluruh tema.
 
 ## Penamaan field
 
@@ -707,7 +707,8 @@ Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu 
 
 1. `color` dan `textColor` wajib kode heksadesimal 6 digit, misalnya `#f5c542`.
 2. `logoUrl`, `backgroundUrl`, dan `bannerUrl` opsional: tautan http atau https, maksimal 2048 karakter, boleh `null` untuk menghapus.
-3. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
+3. **Tema selalu dikirim lengkap.** Body menggantikan seluruh tema yang tersimpan, jadi isian yang tidak dikirim ikut terhapus. Contohnya, bila hanya `color` dan `textColor` yang dikirim, logo, background, dan banner lama hilang. Kirim kembali kelima isian setiap kali menyimpan formulir tema.
+4. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
 
 Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `inviteCode`, dan `memberLimit`; ia tidak pernah menyentuh style.
 
@@ -725,9 +726,22 @@ Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
 | Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
 
+Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
+
+```json
+{
+  "id": "3f9a...",
+  "classId": "8f1c...",
+  "name": "Basis Data",
+  "description": "Kuliah Selasa pagi",
+  "createdAt": "2026-11-20T03:00:00.000Z",
+  "updatedAt": "2026-11-20T03:00:00.000Z"
+}
+```
+
 `PATCH /api/v1/subclasses/{subclassId}`
 
-Mengubah isi suatu subkelas di dalam kelas.
+Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`.
 
 | Hal                | Isi                                                                                      |
 | ------------------ | ---------------------------------------------------------------------------------------- |
@@ -798,6 +812,18 @@ Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query op
 | Respons berhasil   | 200 dengan `{ "data": SubclassPjItemDto[], "meta": ListMeta }`              |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
 | Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
+
+Contoh satu isi `data` (`SubclassPjItemDto`):
+
+```json
+{
+  "subclassId": "3f9a...",
+  "userId": "user-1",
+  "name": "Budi",
+  "image": null,
+  "createdAt": "2026-11-20T03:00:00.000Z"
+}
+```
 
 ### Materi (F8)
 

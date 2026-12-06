@@ -131,7 +131,7 @@ export async function rejectClassRequest(classId: string, input: unknown): Promi
   return toClassDto(row);
 }
 
-/**Menerima pengajuan (Yang mengajukan menjadi PJ (Admin)) */
+/** Menyetujui pengajuan kelas. Yang mengajukan menjadi admin kelas. */
 export async function approveClassRequest(classId: string): Promise<ClassDto> {
   await requireSuperadmin();
 
