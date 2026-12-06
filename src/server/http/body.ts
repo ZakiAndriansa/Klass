@@ -21,3 +21,20 @@ export async function readJson(req: Request): Promise<unknown> {
     throw new ValidationError("Body harus berupa JSON yang valid.");
   }
 }
+
+/**
+ * Membaca body `multipart/form-data`, dipakai untuk unggah foto.
+ * Body yang bukan formulir dijawab 400 `VALIDATION_ERROR`, sama seperti `readJson`.
+ */
+export async function readForm(req: Request): Promise<FormData> {
+  try {
+    return await req.formData();
+  } catch {
+    throw new ValidationError("Body harus berupa multipart/form-data.");
+  }
+}
+
+/** `true` bila permintaan dikirim sebagai formulir berkas (`multipart/form-data`). */
+export function isMultipart(req: Request): boolean {
+  return (req.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data");
+}

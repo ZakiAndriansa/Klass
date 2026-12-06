@@ -6,6 +6,7 @@ import {
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
+  ValidationError,
 } from "@/server/http/errors";
 import { materialModel } from "@/server/models/material";
 import {
@@ -14,18 +15,25 @@ import {
   requireSubclassMember,
 } from "@/server/permissions";
 
+import { MAX_PHOTO_SIZE } from "@/types/api/material";
+
 import {
   createMaterial,
+  createPhotoMaterial,
+  getMaterialPhoto,
   removeMaterial,
   getMaterial,
   listMaterials,
   listMaterialsByClass,
 } from "@/server/controllers/material";
 
+vi.mock("@/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "https://klass.test" } }));
+
 // Mocking model Fadlan
 vi.mock("@/server/models/material", () => ({
   materialModel: {
     create: vi.fn(),
+    findPhoto: vi.fn(),
     remove: vi.fn(),
     findById: vi.fn(),
     listBySubclass: vi.fn(),
@@ -72,6 +80,7 @@ describe("materi controller - createMaterial", () => {
       linkUrl: "https://example.test/bab-1",
       fileName: null,
       fileSize: null,
+      fileType: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -86,10 +95,7 @@ describe("materi controller - createMaterial", () => {
       subclassId: "sub-1",
       uploadedBy: "user-pj",
       title: "Bab 1 Normalisasi",
-      fileUrl: null,
       linkUrl: "https://example.test/bab-1",
-      fileName: null,
-      fileSize: null,
     });
     expect(hasil).toEqual({
       id: "mat-123",
@@ -100,46 +106,10 @@ describe("materi controller - createMaterial", () => {
       linkUrl: "https://example.test/bab-1",
       fileName: null,
       fileSize: null,
+      fileType: null,
       createdAt: sekarang.toISOString(),
       updatedAt: sekarang.toISOString(),
     });
-  });
-
-  it("berhasil membuat materi berupa file beserta nama dan ukurannya", async () => {
-    const sekarang = new Date();
-    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
-    vi.mocked(materialModel.create).mockResolvedValue({
-      id: "mat-124",
-      subclassId: "sub-1",
-      uploadedBy: "user-pj",
-      title: "Slide Pertemuan 2",
-      fileUrl: "https://example.test/bab-2",
-      linkUrl: null,
-      fileName: "slide-2.pdf",
-      fileSize: 204800,
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-
-    const hasil = await createMaterial("sub-1", {
-      title: "Slide Pertemuan 2",
-      fileUrl: "https://example.test/bab-2",
-      fileName: "slide-2.pdf",
-      fileSize: 204800,
-    });
-
-    expect(materialModel.create).toHaveBeenCalledWith({
-      subclassId: "sub-1",
-      uploadedBy: "user-pj",
-      title: "Slide Pertemuan 2",
-      fileUrl: "https://example.test/bab-2",
-      linkUrl: null,
-      fileName: "slide-2.pdf",
-      fileSize: 204800,
-    });
-    expect(hasil.fileUrl).toBe("https://example.test/bab-2");
-    expect(hasil.fileName).toBe("slide-2.pdf");
-    expect(hasil.fileSize).toBe(204800);
   });
 
   it("memakai id pengguna dari sesi untuk uploadedBy dan mengabaikan uploadedBy di body", async () => {
@@ -154,6 +124,7 @@ describe("materi controller - createMaterial", () => {
       linkUrl: "https://example.test/catatan",
       fileName: null,
       fileSize: null,
+      fileType: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -168,44 +139,7 @@ describe("materi controller - createMaterial", () => {
       subclassId: "sub-1",
       uploadedBy: "user-pj",
       title: "Catatan Kuliah",
-      fileUrl: null,
       linkUrl: "https://example.test/catatan",
-      fileName: null,
-      fileSize: null,
-    });
-  });
-
-  it("mengubah fileUrl dan fileName kosong atau hanya spasi menjadi null", async () => {
-    const sekarang = new Date();
-    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
-    vi.mocked(materialModel.create).mockResolvedValue({
-      id: "mat-126",
-      subclassId: "sub-1",
-      uploadedBy: "user-pj",
-      title: "Referensi Tambahan",
-      fileUrl: null,
-      linkUrl: "https://example.test/referensi",
-      fileName: null,
-      fileSize: null,
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-
-    await createMaterial("sub-1", {
-      title: "Referensi Tambahan",
-      fileUrl: "   ",
-      linkUrl: "https://example.test/referensi",
-      fileName: "",
-    });
-
-    expect(materialModel.create).toHaveBeenCalledWith({
-      subclassId: "sub-1",
-      uploadedBy: "user-pj",
-      title: "Referensi Tambahan",
-      fileUrl: null,
-      linkUrl: "https://example.test/referensi",
-      fileName: null,
-      fileSize: null,
     });
   });
 
@@ -295,7 +229,7 @@ describe("materi controller - createMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  it("menolak pembuatan jika fileUrl dan linkUrl sama-sama kosong (validasi Zod)", async () => {
+  it("menolak pembuatan jika linkUrl tidak dikirim (validasi Zod)", async () => {
     await expect(createMaterial("sub-1", { title: "Bab 1" })).rejects.toThrow(ZodError);
 
     expect(requireSubclassManager).not.toHaveBeenCalled();
@@ -307,48 +241,6 @@ describe("materi controller - createMaterial", () => {
       createMaterial("sub-1", {
         title: "Bab 1",
         linkUrl: "ftp://example.test/bab-1",
-      }),
-    ).rejects.toThrow(ZodError);
-
-    expect(requireSubclassManager).not.toHaveBeenCalled();
-    expect(materialModel.create).not.toHaveBeenCalled();
-  });
-
-  it("menolak pembuatan jika fileUrl melebihi 2048 karakter (validasi Zod)", async () => {
-    const urlPanjang = "a".repeat(2049);
-
-    await expect(
-      createMaterial("sub-1", {
-        title: "Bab 1",
-        fileUrl: urlPanjang,
-      }),
-    ).rejects.toThrow(ZodError);
-
-    expect(requireSubclassManager).not.toHaveBeenCalled();
-    expect(materialModel.create).not.toHaveBeenCalled();
-  });
-
-  it("menolak pembuatan jika fileName melebihi 255 karakter (validasi Zod)", async () => {
-    const namaFilePanjang = "a".repeat(256);
-
-    await expect(
-      createMaterial("sub-1", {
-        title: "Bab 1",
-        fileUrl: "/uploads/bab-1.pdf",
-        fileName: namaFilePanjang,
-      }),
-    ).rejects.toThrow(ZodError);
-
-    expect(requireSubclassManager).not.toHaveBeenCalled();
-    expect(materialModel.create).not.toHaveBeenCalled();
-  });
-
-  it("menolak pembuatan jika fileSize bernilai negatif (validasi Zod)", async () => {
-    await expect(
-      createMaterial("sub-1", {
-        title: "Bab 1",
-        fileUrl: "/uploads/bab-1.pdf",
-        fileSize: -10,
       }),
     ).rejects.toThrow(ZodError);
 
@@ -440,6 +332,7 @@ describe("materi controller - listMaterials", () => {
           linkUrl: "https://example.test/bab-1",
           fileName: null,
           fileSize: null,
+          fileType: null,
           createdAt: sekarang,
           updatedAt: sekarang,
         },
@@ -465,6 +358,7 @@ describe("materi controller - listMaterials", () => {
           linkUrl: "https://example.test/bab-1",
           fileName: null,
           fileSize: null,
+          fileType: null,
           createdAt: sekarang.toISOString(),
           updatedAt: sekarang.toISOString(),
         },
@@ -528,6 +422,7 @@ describe("materi controller - getMaterial", () => {
       linkUrl: "https://example.test/bab-1",
       fileName: null,
       fileSize: null,
+      fileType: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -545,6 +440,7 @@ describe("materi controller - getMaterial", () => {
       linkUrl: "https://example.test/bab-1",
       fileName: null,
       fileSize: null,
+      fileType: null,
       createdAt: sekarang.toISOString(),
       updatedAt: sekarang.toISOString(),
     });
@@ -595,6 +491,7 @@ describe("materi controller - listMaterialsByClass", () => {
           linkUrl: "https://example.test/bab-1",
           fileName: null,
           fileSize: null,
+          fileType: null,
           createdAt: sekarang,
           updatedAt: sekarang,
         },
@@ -636,23 +533,131 @@ describe("materi controller - listMaterialsByClass", () => {
     expect(requireClassMember).not.toHaveBeenCalled();
     expect(materialModel.listByClass).not.toHaveBeenCalled();
   });
+});
 
-  it("menolak pembuatan jika fileUrl bukan URL http atau https yang valid (validasi Zod)", async () => {
+describe("materi controller - createPhotoMaterial", () => {
+  const waktu = new Date("2026-12-06T03:00:00Z");
+
+  function formulir(isi: { title?: string; file?: File | string }) {
+    const form = new FormData();
+    if (isi.title !== undefined) form.append("title", isi.title);
+    if (isi.file !== undefined) form.append("file", isi.file);
+    return form;
+  }
+
+  function foto(ukuran = 10, jenis = "image/png", nama = "papan-tulis.png") {
+    return new File([new Uint8Array(ukuran)], nama, { type: jenis });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(materialModel.create).mockImplementation(async (masukan) => ({
+      id: "materi-foto",
+      subclassId: masukan.subclassId,
+      uploadedBy: masukan.uploadedBy ?? null,
+      title: masukan.title,
+      fileUrl: null,
+      linkUrl: null,
+      fileName: masukan.fileName ?? null,
+      fileSize: masukan.fileSize ?? null,
+      fileType: masukan.fileType ?? null,
+      createdAt: waktu,
+      updatedAt: waktu,
+    }));
+  });
+
+  it("menyimpan foto ke tabel materi dan mengembalikan URL fotonya", async () => {
+    const hasil = await createPhotoMaterial(
+      "sub-1",
+      formulir({ title: " Catatan papan ", file: foto(10) }),
+    );
+
+    expect(hasil).toEqual({
+      id: "materi-foto",
+      subclassId: "sub-1",
+      uploadedBy: "user-pj",
+      title: "Catatan papan",
+      fileUrl: "https://klass.test/api/v1/subclasses/sub-1/materials/materi-foto/photo",
+      fileType: "image/png",
+      linkUrl: null,
+      fileName: "papan-tulis.png",
+      fileSize: 10,
+      createdAt: waktu.toISOString(),
+      updatedAt: waktu.toISOString(),
+    });
+    const simpan = vi.mocked(materialModel.create).mock.calls[0][0];
+    expect(Buffer.isBuffer(simpan.fileData)).toBe(true);
+    expect(simpan.fileData?.length).toBe(10);
+    expect(simpan.fileUrl).toBeUndefined();
+  });
+
+  it("menerima foto tepat 5 MB", async () => {
     await expect(
-      createMaterial("sub-1", {
-        title: "Bab 1",
-        fileUrl: "bukan-url",
-      }),
-    ).rejects.toThrow(ZodError);
+      createPhotoMaterial("sub-1", formulir({ title: "Foto", file: foto(MAX_PHOTO_SIZE) })),
+    ).resolves.toMatchObject({ fileSize: MAX_PHOTO_SIZE });
+  });
 
-    await expect(
-      createMaterial("sub-1", {
-        title: "Bab 1",
-        fileUrl: "ftp://example.test/bab-1.pdf",
-      }),
-    ).rejects.toThrow(ZodError);
-
+  it.each<[string, FormData]>([
+    ["tanpa field file", formulir({ title: "Foto" })],
+    ["field file berisi teks", formulir({ title: "Foto", file: "bukan foto" })],
+    ["foto kosong", formulir({ title: "Foto", file: foto(0) })],
+    ["foto lebih dari 5 MB", formulir({ title: "Foto", file: foto(MAX_PHOTO_SIZE + 1) })],
+    ["video", formulir({ title: "Video", file: foto(10, "video/mp4", "kuliah.mp4") })],
+    ["PDF", formulir({ title: "Modul", file: foto(10, "application/pdf", "modul.pdf") })],
+    ["SVG", formulir({ title: "Logo", file: foto(10, "image/svg+xml", "logo.svg") })],
+  ])("menolak %s sebelum memeriksa izin", async (_nama, form) => {
+    await expect(createPhotoMaterial("sub-1", form)).rejects.toThrow(ValidationError);
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(materialModel.create).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila judul tidak dikirim (validasi Zod)", async () => {
+    await expect(createPhotoMaterial("sub-1", formulir({ file: foto() }))).rejects.toThrow(
+      ZodError,
+    );
+    expect(materialModel.create).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila pemanggil bukan admin kelas atau PJ subkelas", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(new ForbiddenError());
+
+    await expect(
+      createPhotoMaterial("sub-1", formulir({ title: "Foto", file: foto() })),
+    ).rejects.toThrow(ForbiddenError);
+    expect(materialModel.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("materi controller - getMaterialPhoto", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("mengembalikan isi foto bila pemanggil anggota kelas", async () => {
+    const isi = {
+      fileData: Buffer.from("png"),
+      fileType: "image/png",
+      fileName: "papan.png",
+      fileSize: 3,
+    };
+    vi.mocked(materialModel.findPhoto).mockResolvedValue(isi);
+
+    await expect(getMaterialPhoto("sub-1", "materi-foto")).resolves.toBe(isi);
+    expect(requireSubclassMember).toHaveBeenCalledWith("sub-1");
+    expect(materialModel.findPhoto).toHaveBeenCalledWith("sub-1", "materi-foto");
+  });
+
+  it("menjawab 404 bila materi tidak ada atau bukan foto", async () => {
+    vi.mocked(materialModel.findPhoto).mockResolvedValue(null);
+
+    await expect(getMaterialPhoto("sub-1", "materi-tautan")).rejects.toThrow(NotFoundError);
+  });
+
+  it("menolak orang luar kelas sebelum membaca foto", async () => {
+    vi.mocked(requireSubclassMember).mockRejectedValue(new ForbiddenError());
+
+    await expect(getMaterialPhoto("sub-1", "materi-foto")).rejects.toThrow(ForbiddenError);
+    expect(materialModel.findPhoto).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readJson } from "./body";
+import { isMultipart, readForm, readJson } from "./body";
 import { ValidationError } from "./errors";
 
 function permintaan(body?: string) {
@@ -20,5 +20,27 @@ describe("readJson", () => {
 
   it("melempar ValidationError (400) bila body kosong", async () => {
     await expect(readJson(permintaan())).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("readForm dan isMultipart", () => {
+  it("membaca formulir berisi foto", async () => {
+    const isi = new FormData();
+    isi.append("file", new File(["png"], "papan.png", { type: "image/png" }));
+    const req = new Request("http://localhost/api/v1/contoh", { method: "POST", body: isi });
+
+    expect(isMultipart(req)).toBe(true);
+    expect((await readForm(req)).get("file")).toBeInstanceOf(File);
+  });
+
+  it("body JSON bukan multipart, dan readForm menolaknya dengan ValidationError", async () => {
+    const req = new Request("http://localhost/api/v1/contoh", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"title":"x"}',
+    });
+
+    expect(isMultipart(req)).toBe(false);
+    await expect(readForm(req)).rejects.toBeInstanceOf(ValidationError);
   });
 });

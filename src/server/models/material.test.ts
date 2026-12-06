@@ -26,12 +26,51 @@ const barisMateri = [
   link,
   null,
   null,
+  null,
   sampleTime,
   sampleTime,
 ];
 
 describe("materialModel", () => {
   beforeEach(resetMysqlMock);
+
+  it("tidak membaca isi foto saat mengambil daftar materi", async () => {
+    queueResults(countResult(1), readResult(barisMateri));
+
+    await materialModel.listBySubclass("subkelas", { page: 1, limit: 10 });
+
+    expect(executedSql().some((sql) => sql.includes("`file_data`"))).toBe(false);
+  });
+
+  it("menyimpan isi foto beserta jenisnya", async () => {
+    queueResults(writeResult, writeResult);
+    query.mockImplementationOnce(async (_, [, id]) => readResult([id, ...barisMateri.slice(1)]));
+    queueResults(writeResult);
+
+    await materialModel.create({
+      subclassId: "subkelas",
+      uploadedBy: "pj",
+      title: "Foto papan",
+      fileName: "papan.png",
+      fileSize: 3,
+      fileType: "image/png",
+      fileData: Buffer.from("png"),
+    });
+
+    expect(executedSql()[1]).toContain("`file_data`");
+    expect(query.mock.calls[1][1]).toContainEqual(Buffer.from("png"));
+  });
+
+  it("mengembalikan isi foto, atau null untuk materi tautan", async () => {
+    queueResults(readResult([Buffer.from("png"), "image/png", "papan.png", 3]));
+    await expect(materialModel.findPhoto("subkelas", "materi")).resolves.toMatchObject({
+      fileType: "image/png",
+      fileName: "papan.png",
+    });
+
+    queueResults(readResult([null, null, null, null]));
+    await expect(materialModel.findPhoto("subkelas", "materi")).resolves.toBeNull();
+  });
 
   it("menyimpan materi berupa tautan dan membaca baris hasilnya", async () => {
     queueResults(writeResult, writeResult);

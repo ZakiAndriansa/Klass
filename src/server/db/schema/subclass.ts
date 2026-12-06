@@ -3,6 +3,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  customType,
   index,
   int,
   mysqlTable,
@@ -16,6 +17,13 @@ import {
 
 import { users } from "./auth";
 import { classes } from "./class";
+
+/** Isi foto materi (MEDIUMBLOB, maksimal 16 MB per baris). Batas unggahan aplikasi 5 MB. */
+const mediumblob = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "mediumblob";
+  },
+});
 
 export const subclasses = mysqlTable(
   "subclasses",
@@ -121,6 +129,11 @@ export const materials = mysqlTable(
     fileName: varchar("file_name", { length: 255 }),
 
     fileSize: bigint("file_size", { mode: "number" }),
+
+    // Foto yang diunggah langsung disimpan di sini. Video dan berkas lain memakai `link_url`.
+    fileData: mediumblob("file_data"),
+
+    fileType: varchar("file_type", { length: 64 }),
 
     createdAt: timestamp("created_at").notNull().defaultNow(),
 
