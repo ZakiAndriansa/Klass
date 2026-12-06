@@ -951,6 +951,80 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
 | Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`), `ListMeta` (`common.ts`)    |
 
+### Tugas dan pengingat (F10)
+
+`POST /api/v1/subclasses/{subclassId}/assignments`
+
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan reminderTimes maksimal 2 jadwal `createdBy` diambil dari sesi, tidak pernah dari body.
+
+| Hal                | Isi                                                                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                                          |
+| Body               | `{ "title": "Makalah Normalisasi", "description"?: "Minimal 5 halaman", "dueAt": "2026-11-25T12:00:00.000Z", "reminderTimes"?: ["2026-11-24T12:00:00.000Z"] }` |
+| Respons berhasil   | 201 dengan `data: AssignmentDetailDto`                                                                                                                         |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                                       |
+| Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `CreateAssignmentInput` di `src/types/api/assignment.ts`                                                       |
+
+`PATCH /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
+
+Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
+
+| Hal                | Isi                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                       |
+| Body               | `{ "title"?: "Makalah Final", "description"?: null, "dueAt"?: "2026-11-28T12:00:00.000Z", "reminderTimes"?: ["2026-11-27T12:00:00.000Z"] }` |
+| Respons berhasil   | 200 dengan `data: AssignmentDetailDto`                                                                                                      |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                    |
+| Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto`, `UpdateAssignmentInput` di `src/types/api/assignment.ts`                                    |
+
+`DELETE /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
+
+Menghapus tugas beserta seluruh pengingatnya dari dalam subkelas tertentu.
+
+| Hal                | Isi                                                  |
+| ------------------ | ---------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                |
+| Body               | Tidak ada                                            |
+| Respons berhasil   | 200 dengan `{ "data": null }`                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                            |
+
+`GET /api/v1/subclasses/{subclassId}/assignments`
+
+Mengambil daftar tugas di dalam satu subkelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100), berurutan menurut tenggat paling dekat lalu `id`.
+
+| Hal                | Isi                                                                       |
+| ------------------ | ------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)  |
+| Body               | Tidak ada                                                                 |
+| Respons berhasil   | 200 dengan `{ "data": AssignmentDto[], "meta": ListMeta }`                |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`              |
+| Tipe               | `AssignmentDto` (`src/types/api/assignment.ts`), `ListMeta` (`common.ts`) |
+
+`GET /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
+
+Mengambil detail satu tugas beserta daftar pengingatnya (`reminders`) di dalam suatu subkelas.
+
+| Hal                | Isi                                                                            |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)       |
+| Body               | Tidak ada                                                                      |
+| Respons berhasil   | 200 dengan `data: AssignmentDetailDto`                                         |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                       |
+| Tipe               | `AssignmentDetailDto`, `AssignmentReminderDto` (`src/types/api/assignment.ts`) |
+
+`GET /api/v1/classes/{classId}/assignments`
+
+Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100), berurutan menurut tenggat paling dekat lalu `id`.
+
+| Hal                | Isi                                                                       |
+| ------------------ | ------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)  |
+| Body               | Tidak ada                                                                 |
+| Respons berhasil   | 200 dengan `{ "data": AssignmentDto[], "meta": ListMeta }`                |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`              |
+| Tipe               | `AssignmentDto` (`src/types/api/assignment.ts`), `ListMeta` (`common.ts`) |
+
 ### Poster (F11)
 
 Tipe: `PosterDto`, `CreatePosterInput`, `UpdatePosterInput`, `ReorderPostersInput`, `PosterQuery` di `src/types/api/poster.ts`.
