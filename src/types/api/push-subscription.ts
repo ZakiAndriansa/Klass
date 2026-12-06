@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const endpointSchema = z
   .url({
-    protocol: /^https?$/,
+    protocol: /^https$/,
     error: "Endpoint push harus berupa URL http atau https yang valid.",
   })
   .max(512, "Endpoint push maksimal 512 karakter.");
