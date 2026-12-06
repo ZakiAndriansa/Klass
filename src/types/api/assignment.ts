@@ -67,7 +67,7 @@ export const updateAssignmentSchema = z
     description: z
       .string({ error: "Deskripsi tugas harus berupa teks." })
       .trim()
-      .max(5000, "Deskripsi tugas maksimal 5000 karakter.")
+      .max(250, "Deskripsi tugas maksimal 250 karakter.")
       .transform((val) => (val === "" ? null : val))
       .nullable()
       .optional(),
@@ -76,7 +76,7 @@ export const updateAssignmentSchema = z
       .array(isoDatetime("Waktu pengingat harus berupa tanggal ISO 8601 yang valid."), {
         error: "reminderTimes harus berupa daftar tanggal.",
       })
-      .max(10, "Pengingat maksimal 10 jadwal.")
+      .max(2, "Pengingat maksimal 2 jadwal.")
       .optional(),
   })
   .refine((data) => Object.values(data).some((nilai) => nilai !== undefined), {

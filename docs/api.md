@@ -955,7 +955,7 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `POST /api/v1/subclasses/{subclassId}/assignments`
 
-Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. `createdBy` diambil dari sesi, tidak pernah dari body.
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan reminderTimes maksimal 2 jadwal `createdBy` diambil dari sesi, tidak pernah dari body.
 
 | Hal                | Isi                                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -967,7 +967,7 @@ Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu.
 
 `PATCH /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
 
-Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
+Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
 
 | Hal                | Isi                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
