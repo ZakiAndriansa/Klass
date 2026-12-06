@@ -955,7 +955,7 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `POST /api/v1/subclasses/{subclassId}/assignments`
 
-Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan reminderTimes maksimal 2 jadwal `createdBy` diambil dari sesi, tidak pernah dari body.
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. `createdBy` diambil dari sesi, tidak pernah dari body.
 
 | Hal                | Isi                                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1031,11 +1031,13 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 
 Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.
 
+`endpoint` wajib https dan harus berasal dari layanan push browser: `fcm.googleapis.com` (Chrome), `updates.push.services.mozilla.com` (Firefox), `web.push.apple.com` (Safari), atau `*.notify.windows.com` (Edge). Endpoint yang dibuat `pushManager.subscribe()` di browser selalu memenuhi syarat ini.
+
 | Hal                | Isi                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login                                                                         |
-| Body               | `{ "endpoint": "https://push.example.test/sub/abc123", "p256dh": "...", "auth": "..." }`          |
-| Respons berhasil   | 201 dengan `data: PushSubscriptionDto`                                                            |
+| Body               | `{ "endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "p256dh": "...", "auth": "..." }`    |
+| Respons berhasil   | 201 dengan `data: PushSubscriptionDto` untuk langganan baru, 200 bila endpoint sudah terdaftar    |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `CONFLICT` (endpoint sudah terdaftar atas nama pengguna lain) |
 | Tipe               | `PushSubscriptionDto`, `SubscribePushInput` di `src/types/api/push-subscription.ts`               |
 
@@ -1046,7 +1048,7 @@ Menghentikan langganan notifikasi web push untuk perangkat milik pengguna yang s
 | Hal                | Isi                                                            |
 | ------------------ | -------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login                                      |
-| Body               | `{ "endpoint": "https://push.example.test/sub/abc123" }`       |
+| Body               | `{ "endpoint": "https://fcm.googleapis.com/fcm/send/abc123" }` |
 | Respons berhasil   | 200 dengan `{ "data": null }`                                  |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`                |
 | Tipe               | `UnsubscribePushInput` di `src/types/api/push-subscription.ts` |

@@ -1,11 +1,38 @@
 import { z } from "zod";
 
+/**
+ * Layanan push resmi milik browser. Endpoint selain ini ditolak, supaya server
+ * tidak pernah mengirim permintaan ke alamat sembarang.
+ *
+ * Chrome dan browser berbasis Chromium: fcm.googleapis.com
+ * Firefox: updates.push.services.mozilla.com
+ * Safari: web.push.apple.com
+ * Edge di Windows: *.notify.windows.com
+ */
+const PUSH_HOSTS = [
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "web.push.apple.com",
+];
+const PUSH_HOST_SUFFIXES = [".notify.windows.com", ".push.apple.com"];
+
+export function isKnownPushHost(endpoint: string): boolean {
+  let host: string;
+  try {
+    host = new URL(endpoint).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((akhiran) => host.endsWith(akhiran));
+}
+
 const endpointSchema = z
   .url({
     protocol: /^https$/,
-    error: "Endpoint push harus berupa URL http atau https yang valid.",
+    error: "Endpoint push harus berupa URL https yang valid.",
   })
-  .max(512, "Endpoint push maksimal 512 karakter.");
+  .max(512, "Endpoint push maksimal 512 karakter.")
+  .refine(isKnownPushHost, "Endpoint push harus berasal dari layanan push browser yang dikenal.");
 
 /**
  * SKEMA ZOD (POST /api/v1/push-subscriptions)

@@ -23,12 +23,13 @@ export const GET = handle(async (req) => {
 /**
  * POST /api/v1/push-subscriptions
  * Mendaftarkan atau memperbarui langganan notifikasi push perangkat pengguna.
+ * 201 untuk langganan baru, 200 bila endpoint sudah terdaftar.
  */
 export const POST = handle(async (req) => {
   const body = await readJson(req);
 
-  const data = await subscribePush(body);
-  return ok(data, 201);
+  const { data, isNew } = await subscribePush(body);
+  return ok(data, isNew ? 201 : 200);
 });
 
 /**

@@ -34,6 +34,18 @@ describe("pushSubscriptionModel", () => {
     expect(executedSql().at(-1)).toBe("commit");
   });
 
+  it("menandai langganan baru dengan isNew true", async () => {
+    queueResults(writeResult, writeResult, readResult(langganan), writeResult, writeResult);
+
+    await expect(pushSubscriptionModel.save(masukan)).resolves.toMatchObject({ isNew: true });
+  });
+
+  it("menandai endpoint yang sudah ada dengan isNew false", async () => {
+    queueResults(writeResult, noChange, readResult(langganan), writeResult, writeResult);
+
+    await expect(pushSubscriptionModel.save(masukan)).resolves.toMatchObject({ isNew: false });
+  });
+
   it("menolak endpoint yang sudah terdaftar atas nama pengguna lain", async () => {
     queueResults(writeResult, writeResult, readResult(langganan), writeResult);
 

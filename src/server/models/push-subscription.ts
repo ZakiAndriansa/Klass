@@ -29,7 +29,8 @@ export const pushSubscriptionModel = {
   async save({ userId, endpoint, p256dh, auth }: NewSubscription) {
     return db.transaction(async (transaksi) => {
       // Saat endpoint sudah ada, kunci baris tanpa mengubah pemilik atau kunci push.
-      await transaksi
+      // MySQL menjawab affectedRows 1 untuk baris baru dan 0 untuk baris yang sudah ada.
+      const [simpan] = await transaksi
         .insert(pushSubscriptions)
         .values({ userId, endpoint, p256dh, auth })
         .onDuplicateKeyUpdate({ set: { id: sql`${pushSubscriptions.id}` } });
@@ -49,7 +50,7 @@ export const pushSubscriptionModel = {
           .set({ p256dh, auth })
           .where(eq(pushSubscriptions.id, langganan.id));
       }
-      return { ...langganan, p256dh, auth };
+      return { ...langganan, p256dh, auth, isNew: simpan.affectedRows === 1 };
     });
   },
 
