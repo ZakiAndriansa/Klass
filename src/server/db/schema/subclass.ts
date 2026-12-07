@@ -6,6 +6,7 @@ import {
   customType,
   index,
   int,
+  mysqlEnum,
   mysqlTable,
   primaryKey,
   time,
@@ -179,6 +180,12 @@ export const schedules = mysqlTable(
 
     endTime: time("end_time").notNull(),
 
+    // Cara kuliah berlangsung. Jadwal lama dan jadwal yang dibuat tanpa status menjadi offline.
+    status: mysqlEnum("status", ["offline", "online", "hybrid"]).notNull().default("offline"),
+
+    // Keterangan bebas, misalnya nomor ruangan atau tautan rapat. Maksimal 250 karakter.
+    note: text("note"),
+
     createdAt: timestamp("created_at").notNull().defaultNow(),
 
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
@@ -188,6 +195,8 @@ export const schedules = mysqlTable(
     index("schedules_subclass_weekday_idx").on(table.subclassId, table.weekday, table.startTime),
 
     check("schedules_weekday_check", sql`${table.weekday} BETWEEN 1 AND 7`),
+
+    check("schedules_note_length_check", sql`CHAR_LENGTH(${table.note}) <= 250`),
   ],
 );
 

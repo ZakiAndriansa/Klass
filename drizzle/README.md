@@ -11,5 +11,6 @@ Satu pengecualian yang disetujui Zaki: `0005_indeks_daftar.sql` disusun ulang se
 | Migrasi | Isi |
 | --- | --- |
 | `0005_indeks_daftar` | Indeks gabungan untuk semua daftar berhalaman, menghapus 7 indeks lama yang tercakup, dan collation `utf8mb4_bin` untuk endpoint push |
+| `0006_jadwal_status_catatan` | Kolom `status` (offline, online, hybrid; bawaan offline) dan `note` (TEXT, maksimal 250 karakter) di tabel `schedules` |
 
 Setelah `git pull` yang membawa migrasi baru, jalankan `npm run db:migrate`.

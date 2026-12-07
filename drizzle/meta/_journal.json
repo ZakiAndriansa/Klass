@@ -43,6 +43,13 @@
       "when": 1796619344052,
       "tag": "0005_indeks_daftar",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1796639247882,
+      "tag": "0006_jadwal_status_catatan",
+      "breakpoints": true
     }
   ]
 }
