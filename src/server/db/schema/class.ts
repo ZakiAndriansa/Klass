@@ -50,7 +50,14 @@ export const classes = mysqlTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
   (table) => [
-    index("classes_created_by_idx").on(table.createdBy),
+    // Indeks berurutan sama dengan saringan lalu urutan query-nya, jadi MySQL tidak perlu
+    // mengurutkan ulang (filesort) atau membaca seluruh tabel:
+    // riwayat pengajuan sendiri (`createdBy`, terbaru dulu),
+    index("classes_created_by_created_idx").on(table.createdBy, table.createdAt),
+    // daftar kelas terdaftar (`status`, `isListed`, urut nama),
+    index("classes_status_listed_name_idx").on(table.status, table.isListed, table.name),
+    // antrean pengajuan superadmin (`status`, terbaru dulu).
+    index("classes_status_created_idx").on(table.status, table.createdAt),
 
     // biar alasan penolakan maksimal 500 karakter
     check(
@@ -94,6 +101,9 @@ export const classMembers = mysqlTable(
     }),
 
     index("class_members_user_id_idx").on(table.userId),
+
+    // Daftar anggota satu kelas, urut waktu bergabung.
+    index("class_members_class_created_idx").on(table.classId, table.createdAt),
   ],
 );
 
@@ -130,6 +140,9 @@ export const classBans = mysqlTable(
     }),
 
     index("class_bans_user_id_idx").on(table.userId),
+
+    // Daftar blokir satu kelas, urut waktu diblokir.
+    index("class_bans_class_created_idx").on(table.classId, table.createdAt),
   ],
 );
 
@@ -170,6 +183,9 @@ export const classAdminInvites = mysqlTable(
     uniqueIndex("class_admin_invites_email_class_uidx").on(table.email, table.classId),
 
     index("class_admin_invites_invited_by_idx").on(table.invitedBy),
+
+    // Daftar undangan satu kelas, urut waktu diundang.
+    index("class_admin_invites_class_created_idx").on(table.classId, table.createdAt),
   ],
 );
 

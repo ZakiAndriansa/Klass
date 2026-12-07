@@ -3,6 +3,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   check,
+  customType,
   index,
   int,
   mysqlTable,
@@ -16,6 +17,13 @@ import {
 
 import { users } from "./auth";
 import { classes } from "./class";
+
+/** Isi foto materi (MEDIUMBLOB, maksimal 16 MB per baris). Batas unggahan aplikasi 5 MB. */
+const mediumblob = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "mediumblob";
+  },
+});
 
 export const subclasses = mysqlTable(
   "subclasses",
@@ -39,7 +47,8 @@ export const subclasses = mysqlTable(
 
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
-  (table) => [index("subclasses_class_id_idx").on(table.classId)],
+  // Daftar subkelas satu kelas, urut nama.
+  (table) => [index("subclasses_class_name_idx").on(table.classId, table.name)],
 );
 
 export const subclassesRelations = relations(subclasses, ({ one, many }) => ({
@@ -122,12 +131,18 @@ export const materials = mysqlTable(
 
     fileSize: bigint("file_size", { mode: "number" }),
 
+    // Foto yang diunggah langsung disimpan di sini. Video dan berkas lain memakai `link_url`.
+    fileData: mediumblob("file_data"),
+
+    fileType: varchar("file_type", { length: 64 }),
+
     createdAt: timestamp("created_at").notNull().defaultNow(),
 
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
   (table) => [
-    index("materials_subclass_id_idx").on(table.subclassId),
+    // Daftar materi satu subkelas, terbaru dulu.
+    index("materials_subclass_created_idx").on(table.subclassId, table.createdAt),
 
     index("materials_uploaded_by_idx").on(table.uploadedBy),
   ],
@@ -169,7 +184,8 @@ export const schedules = mysqlTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
   (table) => [
-    index("schedules_subclass_id_idx").on(table.subclassId),
+    // Jadwal satu subkelas, urut hari lalu jam mulai.
+    index("schedules_subclass_weekday_idx").on(table.subclassId, table.weekday, table.startTime),
 
     check("schedules_weekday_check", sql`${table.weekday} BETWEEN 1 AND 7`),
   ],
@@ -210,7 +226,8 @@ export const assignments = mysqlTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
   (table) => [
-    index("assignments_subclass_id_idx").on(table.subclassId),
+    // Tugas satu subkelas, urut tenggat.
+    index("assignments_subclass_due_idx").on(table.subclassId, table.dueAt),
 
     index("assignments_created_by_idx").on(table.createdBy),
 
@@ -257,9 +274,9 @@ export const assignmentReminders = mysqlTable(
       table.remindAt,
     ),
 
-    index("assignment_reminders_remind_at_idx").on(table.remindAt),
-
-    index("assignment_reminders_sent_at_idx").on(table.sentAt),
+    // Pengingat yang belum terkirim dan sudah waktunya, urut waktu: satu indeks untuk
+    // saringan `sent_at IS NULL` dan `remind_at <= ?` sekaligus urutannya.
+    index("assignment_reminders_due_idx").on(table.sentAt, table.remindAt),
   ],
 );
 

@@ -10,6 +10,7 @@ export {
   readClassAccess,
   requireClassAdmin,
   requireClassMember,
+  requireSubclassAdmin,
   requireSubclassManager,
   requireSubclassMember,
   type ClassAccess,

@@ -15,6 +15,16 @@
 
 Semua waktu disimpan dan dibaca sebagai UTC. `index.ts` memaksa setiap koneksi memakai zona waktu UTC (`SET time_zone = '+00:00'`), jadi hasilnya sama di Laragon (zona WIB) maupun Docker (zona UTC). Pengubahan ke WIB dilakukan saat menampilkan, bukan di database.
 
+## Indeks
+
+1. Setiap daftar berhalaman punya indeks gabungan: kolom saringan dulu, lalu kolom urutan. Contoh: daftar materi disaring `subclass_id` dan diurutkan `created_at`, jadi indeksnya `(subclass_id, created_at)`.
+2. Pemecah seri urutan memakai `id` dengan arah yang sama, misalnya `desc(createdAt), desc(id)`. Arah campuran membuat MySQL mengurutkan ulang seluruh hasil (_filesort_).
+3. Indeks satu kolom yang sudah menjadi awalan indeks gabungan dihapus, karena memperlambat setiap INSERT dan UPDATE.
+4. Periksa query baru dengan `EXPLAIN`; kolom `key` harus berisi nama indeks dan `Extra` tidak boleh memuat `Using filesort`.
+5. `push_subscriptions.endpoint` memakai collation `utf8mb4_bin` supaya peka huruf besar, sehingga query cukup `eq(endpoint, ...)` tanpa `CAST`.
+
+Daftar lengkap indeks dan alasannya ada di `drizzle/0005_indeks_daftar.sql` dan `docs/keputusan.md` (7 Desember 2026).
+
 ## Mengubah tabel
 
 1. Ubah atau tambah berkas di `schema/`.

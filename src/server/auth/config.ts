@@ -60,6 +60,11 @@ function createAuth() {
 
     socialProviders: google ? { google } : {},
 
+    // Profil diubah lewat `PATCH /api/v1/profile`, yang memvalidasi nama dan foto.
+    // Alamat bawaan Better Auth ini ditutup supaya validasi itu tidak bisa dilewati,
+    // dan email tidak bisa diganti karena undangan admin dicocokkan dengan email.
+    disabledPaths: ["/update-user", "/change-email"],
+
     // Harus menjadi plugin terakhir: membuat cookie sesi bisa dipasang dari Server Action.
     plugins: [nextCookies()],
   });

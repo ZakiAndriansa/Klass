@@ -34,6 +34,25 @@ describe("pushSubscriptionModel", () => {
     expect(executedSql().at(-1)).toBe("commit");
   });
 
+  it("menandai langganan baru dengan isNew true bila baris yang terbaca memakai ID baru", async () => {
+    queueResults(writeResult);
+    // Baris yang dibaca kembali memakai ID yang dikirim pada insert, berarti baris baru.
+    query.mockImplementationOnce(async () => writeResult);
+    query.mockImplementationOnce(async () => {
+      const idBaru = query.mock.calls[1][1][0];
+      return readResult([idBaru, "anggota", endpoint, "kunci-baru", "auth-baru", sampleTime]);
+    });
+    queueResults(writeResult);
+
+    await expect(pushSubscriptionModel.save(masukan)).resolves.toMatchObject({ isNew: true });
+  });
+
+  it("menandai endpoint yang sudah ada dengan isNew false walau affectedRows bernilai 1", async () => {
+    queueResults(writeResult, writeResult, readResult(langganan), writeResult, writeResult);
+
+    await expect(pushSubscriptionModel.save(masukan)).resolves.toMatchObject({ isNew: false });
+  });
+
   it("menolak endpoint yang sudah terdaftar atas nama pengguna lain", async () => {
     queueResults(writeResult, writeResult, readResult(langganan), writeResult);
 
@@ -67,6 +86,6 @@ describe("pushSubscriptionModel", () => {
     queueResults(noChange);
 
     await expect(pushSubscriptionModel.remove("anggota", endpoint)).resolves.toBe(false);
-    expect(query.mock.calls[0][1]).toEqual(["anggota", endpoint, endpoint]);
+    expect(query.mock.calls[0][1]).toEqual(["anggota", endpoint]);
   });
 });

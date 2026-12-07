@@ -1,22 +1,29 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { classMembers, classes } from "@/server/db/schema/class";
+import { materials, subclasses } from "@/server/db/schema/subclass";
 import { ConflictError, ValidationError } from "@/server/http/errors";
 
-import { lockClass } from "./membership";
+import { generateInviteCode, sameInviteCode } from "./invite-code";
+import { lockClass, lockEditableClass } from "./membership";
 import { paginate, isDuplicateEntry, type Pagination, type Transaction } from "./query";
 
 type ClassRow = typeof classes.$inferSelect;
 type NewClass = typeof classes.$inferInsert;
-type CreateClassData = Pick<NewClass, "name" | "isListed" | "inviteCode" | "memberLimit"> & {
+type CreateClassData = Pick<NewClass, "name" | "isListed" | "memberLimit"> & {
   createdBy: NonNullable<NewClass["createdBy"]>;
 };
-type ClassSettings = Partial<
-  Pick<NewClass, "name" | "isListed" | "inviteCode" | "memberLimit" | "style">
->;
+type ClassSettings = Partial<Pick<NewClass, "name" | "isListed" | "memberLimit" | "style">> & {
+  regenerateInviteCode?: boolean;
+};
+
+/** Jumlah percobaan membuat kode baru bila kebetulan sama dengan kode kelas lain. */
+const PERCOBAAN_KODE = 5;
+/** Jumlah baris materi yang dihapus per putaran saat menghapus kelas. */
+const HAPUS_PER_PUTARAN = 20;
 type RequestFilter = { createdBy?: string; status?: ClassRow["status"] };
 
 async function readClassById(
@@ -27,15 +34,18 @@ async function readClassById(
   return kelas ?? null;
 }
 
-function ensurePrivateClassCode(isListed: boolean, inviteCode: NewClass["inviteCode"]) {
-  if (!isListed && !inviteCode) {
-    throw new ValidationError("Kelas yang tidak terdaftar harus memiliki kode undangan.");
+/**
+ * Menjalankan `simpan` dengan kode undangan acak, dan mengulang dengan kode lain bila
+ * kodenya kebetulan sudah dipakai kelas lain (kunci unik `invite_code`).
+ */
+async function withFreshInviteCode<T>(simpan: (kode: string) => Promise<T>): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await simpan(generateInviteCode());
+    } catch (galat) {
+      if (!isDuplicateEntry(galat) || i >= PERCOBAAN_KODE) throw galat;
+    }
   }
-}
-
-function throwInviteCodeConflict(galat: unknown): never {
-  if (isDuplicateEntry(galat)) throw new ConflictError("Kode undangan sudah dipakai kelas lain.");
-  throw galat;
 }
 
 async function readPendingRequest(transaksi: Transaction, id: string) {
@@ -51,20 +61,15 @@ export const classModel = {
     return readClassById(db, id);
   },
 
-  async create({
-    name,
-    createdBy,
-    isListed,
-    inviteCode,
-    memberLimit,
-  }: CreateClassData): Promise<ClassRow> {
-    ensurePrivateClassCode(isListed ?? true, inviteCode);
+  /** Kode undangan selalu dibuat di sini, termasuk untuk kelas yang terdaftar. */
+  async create({ name, createdBy, isListed, memberLimit }: CreateClassData): Promise<ClassRow> {
     return db.transaction(async (transaksi) => {
-      const [hasil] = await transaksi
-        .insert(classes)
-        .values({ name, createdBy, isListed, inviteCode, memberLimit })
-        .$returningId()
-        .catch(throwInviteCodeConflict);
+      const [hasil] = await withFreshInviteCode((inviteCode) =>
+        transaksi
+          .insert(classes)
+          .values({ name, createdBy, isListed, inviteCode, memberLimit })
+          .$returningId(),
+      );
       if (!hasil) throw new Error("ID kelas yang baru dibuat tidak tersedia.");
 
       // Baca hasil INSERT agar nilai bawaan dari MySQL ikut dikembalikan.
@@ -81,7 +86,7 @@ export const classModel = {
       .from(classes)
       .where(and(eq(classes.inviteCode, inviteCode), eq(classes.status, "active")))
       .limit(1);
-    return kelas?.inviteCode === inviteCode ? kelas : null;
+    return kelas && sameInviteCode(kelas.inviteCode, inviteCode) ? kelas : null;
   },
 
   async listPublic(halaman: Pagination, pencarian?: string) {
@@ -127,7 +132,7 @@ export const classModel = {
         .from(classes)
         .leftJoin(users, eq(classes.createdBy, users.id))
         .where(filter)
-        .orderBy(desc(classes.createdAt), asc(classes.id))
+        .orderBy(desc(classes.createdAt), desc(classes.id))
         .limit(limit)
         .offset(offset),
     );
@@ -162,51 +167,102 @@ export const classModel = {
         return null;
       }
 
-      // ubah status jadi rejected sekalian simpan alasannya
+      // ubah status jadi rejected sekalian simpan alasannya. Kode undangan dilepas
+      // supaya bisa dipakai lagi, misalnya saat pengaju mengajukan ulang.
       await transaksi
         .update(classes)
-        .set({ status: "rejected", rejectionReason: rejectionReason })
+        .set({ status: "rejected", rejectionReason: rejectionReason, inviteCode: null })
         .where(eq(classes.id, id));
 
       return readClassById(transaksi, id);
     });
   },
 
+  /**
+   * Mengubah pengaturan kelas. Kode undangan baru dibuat bila diminta
+   * (`regenerateInviteCode`), atau bila kelas lama tanpa kode dijadikan tidak terdaftar.
+   */
   async updateSettings(
     id: string,
-    { name, isListed, inviteCode, memberLimit, style }: ClassSettings,
+    { name, isListed, memberLimit, style, regenerateInviteCode }: ClassSettings,
+    { allowArchived = false }: { allowArchived?: boolean } = {},
   ) {
     return db.transaction(async (transaksi) => {
-      const kelas = await lockClass(transaksi, id);
+      const kelas = await (allowArchived ? lockClass : lockEditableClass)(transaksi, id);
       if (!kelas) return null;
 
-      const perubahan = { name, isListed, inviteCode, memberLimit, style };
-      if (Object.values(perubahan).every((nilai) => nilai === undefined)) return kelas;
-      if (isListed !== undefined || inviteCode !== undefined) {
-        const kode = inviteCode === undefined ? kelas.inviteCode : inviteCode;
-        ensurePrivateClassCode(isListed ?? kelas.isListed, kode);
+      const perubahan = { name, isListed, memberLimit, style };
+      const butuhKodeBaru =
+        regenerateInviteCode === true || (isListed === false && !kelas.inviteCode);
+      if (!butuhKodeBaru && Object.values(perubahan).every((nilai) => nilai === undefined)) {
+        return kelas;
       }
 
-      await transaksi
-        .update(classes)
-        .set(perubahan)
-        .where(eq(classes.id, id))
-        .catch(throwInviteCodeConflict);
+      const ubah = (inviteCode?: string) =>
+        transaksi
+          .update(classes)
+          .set({ ...perubahan, inviteCode })
+          .where(eq(classes.id, id));
+      await (butuhKodeBaru ? withFreshInviteCode(ubah) : ubah());
       return readClassById(transaksi, id);
     });
   },
 
+  /**
+   * Mengarsipkan kelas yang masih `active`. Hasilnya kelas yang sudah diarsipkan,
+   * atau `null` bila kelas tidak ada. Kelas yang tidak `active` dijawab `CONFLICT`.
+   */
   async archive(id: string) {
-    const [hasil] = await db
-      .update(classes)
-      .set({ status: "archived" })
-      .where(and(eq(classes.id, id), eq(classes.status, "active")));
+    return db.transaction(async (transaksi) => {
+      const kelas = await lockClass(transaksi, id);
+      if (!kelas) return null;
+      if (kelas.status !== "active") {
+        throw new ConflictError("Hanya kelas yang aktif yang bisa diarsipkan.");
+      }
+
+      await transaksi.update(classes).set({ status: "archived" }).where(eq(classes.id, id));
+      return readClassById(transaksi, id);
+    });
+  },
+
+  /**
+   * Menghapus kelas beserta seluruh isinya. Controller wajib memeriksa izin superadmin.
+   *
+   * Foto materi dihapus lebih dulu sedikit demi sedikit, di luar kunci kelas. Bila
+   * semuanya ikut terhapus berantai dalam satu transaksi, kelas lain bisa ikut
+   * menunggu lama karena data foto bisa ratusan MB.
+   */
+  async deletePermanently(id: string) {
+    const subkelasKelas = db
+      .select({ id: subclasses.id })
+      .from(subclasses)
+      .where(eq(subclasses.classId, id));
+    for (;;) {
+      const [hapus] = await db
+        .delete(materials)
+        .where(inArray(materials.subclassId, subkelasKelas))
+        .limit(HAPUS_PER_PUTARAN);
+      if (hapus.affectedRows < HAPUS_PER_PUTARAN) break;
+    }
+
+    const [hasil] = await db.delete(classes).where(eq(classes.id, id));
     return hasil.affectedRows > 0;
   },
 
-  async deletePermanently(id: string) {
-    // Controller wajib memeriksa izin superadmin sebelum penghapusan berantai.
-    const [hasil] = await db.delete(classes).where(eq(classes.id, id));
-    return hasil.affectedRows > 0;
+  /**
+   * Membatalkan pengajuan milik sendiri yang masih `pending`. Hasilnya `false` bila
+   * pengajuan tidak ada atau bukan milik `userId`, supaya keberadaannya tidak bocor.
+   */
+  async cancelRequest(id: string, userId: string) {
+    return db.transaction(async (transaksi) => {
+      const kelas = await lockClass(transaksi, id);
+      if (!kelas || kelas.createdBy !== userId) return false;
+      if (kelas.status !== "pending") {
+        throw new ConflictError("Pengajuan kelas ini sudah diputuskan.");
+      }
+
+      await transaksi.delete(classes).where(eq(classes.id, id));
+      return true;
+    });
   },
 };

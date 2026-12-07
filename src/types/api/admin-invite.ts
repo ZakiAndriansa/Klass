@@ -27,7 +27,7 @@ export type AcceptAdminInviteInput = z.infer<typeof acceptAdminInviteSchema>;
  * Undangan admin seperti yang dikirim API.
  *
  * `invitedBy` hanya berisi ID pengundang; nama pengundang tidak dibaca model.
- * `classId` adalah ID kelas yang sedang diajukan, sesuai aturan penamaan URL.
+ * `classId` adalah ID kelas tujuan undangan, sesuai aturan penamaan URL.
  */
 export type AdminInviteDto = {
   id: string;

@@ -29,9 +29,13 @@ export const pushSubscriptionModel = {
   async save({ userId, endpoint, p256dh, auth }: NewSubscription) {
     return db.transaction(async (transaksi) => {
       // Saat endpoint sudah ada, kunci baris tanpa mengubah pemilik atau kunci push.
+      // affectedRows tidak bisa dipakai untuk membedakan baru atau lama, karena mysql2
+      // memakai CLIENT_FOUND_ROWS sehingga keduanya bernilai 1. Yang dipakai adalah ID:
+      // bila baris yang terbaca memakai ID yang baru dibuat di sini, berarti langganan baru.
+      const idBaru = crypto.randomUUID();
       await transaksi
         .insert(pushSubscriptions)
-        .values({ userId, endpoint, p256dh, auth })
+        .values({ id: idBaru, userId, endpoint, p256dh, auth })
         .onDuplicateKeyUpdate({ set: { id: sql`${pushSubscriptions.id}` } });
       const [langganan] = await transaksi
         .select()
@@ -49,7 +53,7 @@ export const pushSubscriptionModel = {
           .set({ p256dh, auth })
           .where(eq(pushSubscriptions.id, langganan.id));
       }
-      return { ...langganan, p256dh, auth };
+      return { ...langganan, p256dh, auth, isNew: langganan.id === idBaru };
     });
   },
 
@@ -67,15 +71,14 @@ export const pushSubscriptionModel = {
   },
 
   async remove(userId: string, endpoint: string) {
-    const [hasil] = await db
-      .delete(pushSubscriptions)
-      .where(
-        and(
-          eq(pushSubscriptions.userId, userId),
-          eq(pushSubscriptions.endpoint, endpoint),
-          sql`cast(${pushSubscriptions.endpoint} as binary) = cast(${endpoint} as binary)`,
-        ),
-      );
+    const [hasil] = await db.delete(pushSubscriptions).where(
+      and(
+        eq(pushSubscriptions.userId, userId),
+        // Kolom `endpoint` ber-collation `utf8mb4_bin` (migrasi 0005), jadi `=` sudah
+        // membedakan huruf besar dan kecil, dan indeks uniknya tetap terpakai.
+        eq(pushSubscriptions.endpoint, endpoint),
+      ),
+    );
     return hasil.affectedRows > 0;
   },
 };

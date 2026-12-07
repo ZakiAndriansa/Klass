@@ -47,6 +47,52 @@ describe("classMemberModel", () => {
     expect(executedSql()).toEqual(["begin", expect.stringContaining("for update"), "commit"]);
   });
 
+  it("menerima kode undangan tanpa membedakan huruf besar dan kecil", async () => {
+    const privat = [...kelas];
+    privat[5] = 0;
+    privat[6] = "K7QM-4XPT";
+    queueResults(
+      writeResult,
+      readResult(privat),
+      readResult(),
+      readResult(),
+      writeResult,
+      readResult(member),
+      writeResult,
+    );
+
+    await expect(classMemberModel.join("kelas", "pengguna", "k7qm-4xpt")).resolves.toMatchObject({
+      role: "member",
+    });
+  });
+
+  it("menolak admin mengeluarkan sesama admin tanpa mengubah apa pun", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(admin), writeResult);
+
+    await expect(
+      classMemberModel.removeMember("kelas", "pengguna", { onlyMembers: true }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("tetap mengizinkan admin keluar sendiri bila masih ada admin lain", async () => {
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      readResult(admin),
+      countResult(2),
+      writeResult,
+      writeResult,
+      writeResult,
+    );
+
+    await expect(classMemberModel.removeMember("kelas", "pengguna")).resolves.toMatchObject({
+      role: "admin",
+    });
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
   it("menambahkan anggota setelah mengunci kelas dan memeriksa ban", async () => {
     queueResults(
       writeResult,
@@ -195,6 +241,29 @@ describe("classMemberModel", () => {
       classMemberModel.acceptAdminInvite("kelas", "undangan", email, "pengguna"),
     ).rejects.toThrow("sudah penuh");
     expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("mencabut undangan yang masih pending", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(["pending"]), writeResult, writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe("revoked");
+    expect(executedSql()[3]).toContain("update `class_admin_invites`");
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("menjawab decided untuk undangan yang sudah diterima tanpa mengubahnya", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(["accepted"]), writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe("decided");
+    expect(executedSql().some((sql) => sql.startsWith("update"))).toBe(false);
+  });
+
+  it("menjawab not_found bila undangan tidak ada di kelas itu", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(), writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe(
+      "not_found",
+    );
   });
 
   it("tidak memberi peran admin jika ID pengguna tidak cocok dengan akun pemilik email", async () => {
@@ -357,6 +426,8 @@ describe("classMemberModel", () => {
     });
     // harus digabung sama tabel classes biar dapet nama kelasnya
     expect(executedSql()[1]).toContain("inner join `classes`");
-    expect(query.mock.calls[1][1]).toEqual(["a@example.com", "pending", 10]);
+    // undangan ke kelas yang diarsipkan tidak ikut, karena tidak bisa diterima
+    expect(executedSql()[0]).toContain("select `id` from `classes` where `classes`.`status` = ?");
+    expect(query.mock.calls[1][1]).toEqual(["a@example.com", "pending", "active", 10]);
   });
 });

@@ -29,6 +29,20 @@
       "when": 1796384686232,
       "tag": "0003_class_rejection_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796570653873,
+      "tag": "0004_material_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796619344052,
+      "tag": "0005_indeks_daftar",
+      "breakpoints": true
     }
   ]
 }

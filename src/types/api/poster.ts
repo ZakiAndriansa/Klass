@@ -23,6 +23,7 @@ export const createPosterSchema = z.object({
     .number({ error: "Urutan harus berupa angka." })
     .int("Urutan harus bilangan bulat.")
     .min(0, "Urutan minimal 0.")
+    .max(1_000_000, "Urutan maksimal 1.000.000.")
     .optional(),
 });
 export type CreatePosterInput = z.infer<typeof createPosterSchema>;
@@ -69,11 +70,13 @@ export const reorderPostersSchema = z.object({
         sortOrder: z
           .number({ error: "Urutan harus berupa angka." })
           .int("Urutan harus bilangan bulat.")
-          .min(0, "Urutan minimal 0."),
+          .min(0, "Urutan minimal 0.")
+          .max(1_000_000, "Urutan maksimal 1.000.000."),
       }),
       { error: "items wajib berupa daftar poster." },
     )
-    .min(1, "Daftar urutan minimal berisi satu poster."),
+    .min(1, "Daftar urutan minimal berisi satu poster.")
+    .max(100, "Daftar urutan maksimal 100 poster."),
 });
 export type ReorderPostersInput = z.infer<typeof reorderPostersSchema>;
 

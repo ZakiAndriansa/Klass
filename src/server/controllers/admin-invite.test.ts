@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
 import { requireAuth } from "@/server/auth";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/http";
 import { classModel } from "@/server/models/class";
 import { classMemberModel } from "@/server/models/class-member";
 import { requireSuperadmin } from "@/server/permissions";
@@ -212,18 +212,26 @@ describe("listClassAdminInvites", () => {
 
 describe("revokeClassAdminInvite", () => {
   it("mengembalikan null setelah undangan dicabut", async () => {
-    vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue(true);
+    vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue("revoked");
 
     await expect(revokeClassAdminInvite("class-1", "invite-1")).resolves.toBeNull();
     expect(requireSuperadmin).toHaveBeenCalled();
     expect(classMemberModel.revokeAdminInvite).toHaveBeenCalledWith("class-1", "invite-1");
   });
 
-  it("melempar NotFoundError bila undangan tidak ada atau sudah diputuskan", async () => {
-    vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue(false);
+  it("melempar NotFoundError bila undangan tidak ada", async () => {
+    vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue("not_found");
 
     await expect(revokeClassAdminInvite("class-1", "invite-1")).rejects.toBeInstanceOf(
       NotFoundError,
+    );
+  });
+
+  it("melempar ConflictError bila undangan sudah diterima atau dicabut", async () => {
+    vi.mocked(classMemberModel.revokeAdminInvite).mockResolvedValue("decided");
+
+    await expect(revokeClassAdminInvite("class-1", "invite-1")).rejects.toBeInstanceOf(
+      ConflictError,
     );
   });
 
@@ -301,6 +309,23 @@ describe("acceptMyAdminInvite", () => {
     vi.mocked(classMemberModel.acceptAdminInvite).mockResolvedValue(null);
 
     await expect(acceptMyAdminInvite("invite-1", { classId: "class-lain" })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it("melempar ConflictError bila kelasnya sudah diarsipkan", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(barisKelas({ status: "archived" }) as never);
+
+    await expect(acceptMyAdminInvite("invite-1", { classId: "class-1" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(classMemberModel.acceptAdminInvite).not.toHaveBeenCalled();
+  });
+
+  it("melempar NotFoundError bila kelasnya masih pending", async () => {
+    vi.mocked(classModel.findById).mockResolvedValue(barisKelas({ status: "pending" }) as never);
+
+    await expect(acceptMyAdminInvite("invite-1", { classId: "class-1" })).rejects.toBeInstanceOf(
       NotFoundError,
     );
   });

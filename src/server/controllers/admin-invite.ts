@@ -1,7 +1,7 @@
 import "server-only";
 
 import { requireAuth } from "@/server/auth";
-import { NotFoundError } from "@/server/http";
+import { ConflictError, NotFoundError } from "@/server/http";
 import { classModel } from "@/server/models/class";
 import { classMemberModel } from "@/server/models/class-member";
 import { requireSuperadmin } from "@/server/permissions";
@@ -84,8 +84,11 @@ export async function revokeClassAdminInvite(classId: string, inviteId: string):
   await requireSuperadmin();
   await requireActiveClass(classId);
 
-  const berhasil = await classMemberModel.revokeAdminInvite(classId, inviteId);
-  if (!berhasil) throw new NotFoundError("Undangan admin tidak ditemukan.");
+  const hasil = await classMemberModel.revokeAdminInvite(classId, inviteId);
+  if (hasil === "not_found") throw new NotFoundError("Undangan admin tidak ditemukan.");
+  if (hasil === "decided") {
+    throw new ConflictError("Undangan sudah diterima atau dicabut, jadi tidak bisa dicabut lagi.");
+  }
 
   return null;
 }
@@ -112,7 +115,11 @@ export async function acceptMyAdminInvite(
 ): Promise<AdminInviteDto> {
   const { classId } = acceptAdminInviteSchema.parse(input);
   const user = await requireAuth();
-  const kelas = await requireActiveClass(classId);
+  const kelas = await classModel.findById(classId);
+  if (!kelas || kelas.status === "pending" || kelas.status === "rejected") {
+    throw new NotFoundError("Kelas tidak ditemukan.");
+  }
+  if (kelas.status === "archived") throw new ConflictError("Kelas sudah diarsipkan.");
 
   // Model mencocokkan inviteId, classId, dan email sesi sekaligus. Kiriman
   // classId kelas lain dijawab null, bukan diterima diam-diam.

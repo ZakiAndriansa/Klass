@@ -28,14 +28,15 @@ export async function createSubclass(classId: string, masukan: unknown) {
 
 Bila lolos, fungsi mengembalikan `{ user, classData, role }`. Bila tidak, fungsi melempar galat dan `handle()` mengubahnya menjadi respons. Controller tidak perlu `try` dan `catch`.
 
-| Fungsi                                 | Siapa yang lolos                         | Dipakai untuk                        |
-| -------------------------------------- | ---------------------------------------- | ------------------------------------ |
-| `requireAuth()` (dari `@/server/auth`) | Siapa saja yang sudah login              | Profil, mengajukan kelas, gabung     |
-| `requireClassMember(classId)`          | Anggota kelas itu, atau superadmin       | Melihat isi kelas                    |
-| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, subkelas, PJ, kick, ban  |
-| `requireSubclassMember(subclassId)`    | Anggota kelasnya, atau superadmin        | Melihat materi, jadwal, tugas        |
-| `requireSubclassManager(subclassId)`   | Admin kelasnya, atau PJ subkelas **itu** | Mengubah materi, jadwal, tugas       |
-| `requireSuperadmin()`                  | Superadmin                               | Pengajuan kelas, poster, hapus kelas |
+| Fungsi                                 | Siapa yang lolos                         | Dipakai untuk                                                                                                |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `requireAuth()` (dari `@/server/auth`) | Siapa saja yang sudah login              | Profil, mengajukan kelas, gabung                                                                             |
+| `requireClassMember(classId)`          | Anggota kelas itu, atau superadmin       | Melihat isi kelas                                                                                            |
+| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, buat subkelas, arsipkan kelas, kick dan ban anggota biasa (sasaran admin ditolak 403 oleh model) |
+| `requireSubclassAdmin(subclassId)`     | Admin kelas pemilik subkelas itu         | Ubah dan hapus subkelas, atur PJ                                                                             |
+| `requireSubclassMember(subclassId)`    | Anggota kelasnya, atau superadmin        | Melihat materi, jadwal, tugas                                                                                |
+| `requireSubclassManager(subclassId)`   | Admin kelasnya, atau PJ subkelas **itu** | Mengubah materi, jadwal, tugas                                                                               |
+| `requireSuperadmin()`                  | Superadmin                               | Pengajuan kelas, poster, hapus kelas                                                                         |
 
 Jawaban saat ditolak:
 
@@ -51,9 +52,9 @@ Jawaban saat ditolak:
 Hal yang sering keliru:
 
 1. **Peran berlaku per kelas.** Yang diperiksa selalu `classId` atau `subclassId` dari URL, bukan "peran pengguna".
-2. **Superadmin bukan admin kelas.** Superadmin boleh melihat isi kelas untuk moderasi, tetapi `requireClassAdmin` dan `requireSubclassManager` menolaknya.
+2. **Superadmin bukan admin kelas.** Superadmin boleh melihat isi kelas untuk moderasi, tetapi `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya.
 3. **PJ subkelas lain ditolak.** PJ Basis Data tidak boleh mengubah materi Jaringan, walaupun satu kelas.
-4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin` dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`.
+4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`. Status arsip juga diperiksa ulang oleh model di dalam transaksi, karena kelas bisa diarsipkan di antara pemeriksaan izin dan penyimpanan.
 5. **Yang di-ban** sudah bukan anggota, jadi diperlakukan sama dengan orang luar.
 
 ## Untuk halaman
@@ -101,7 +102,7 @@ Lapis 3 wajib ada di setiap controller yang membaca atau mengubah data, karena A
 ## Menambah aturan
 
 1. Tambahkan fungsinya di folder ini, beserta ujinya. Setiap fungsi `require...` diuji untuk: tanpa login, superadmin, admin kelas, PJ subkelas itu, PJ subkelas lain, anggota, dan orang luar.
-2. Fungsi izin membaca data lewat model, tidak mengimpor `db` (dijaga ESLint).
+2. Fungsi izin membaca data lewat model, tidak mengimpor `db` (dijaga ESLint). Kelas, peran, subkelas, dan PJ dibaca sekaligus lewat `accessModel` (`src/server/models/access.ts`), jadi satu pemeriksaan izin cukup satu query. Jangan menambah pemanggilan model terpisah per data.
 3. Perubahan di folder ini hanya berlaku setelah disetujui Zaki.
 
 Skill: `klass-izin`.

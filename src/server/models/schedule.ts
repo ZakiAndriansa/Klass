@@ -5,6 +5,7 @@ import { db } from "@/server/db";
 import { schedules, subclasses } from "@/server/db/schema/subclass";
 import { ValidationError } from "@/server/http/errors";
 
+import { lockSubclassForContent } from "./membership";
 import { paginate, type Pagination } from "./query";
 
 type NewSchedule = Pick<
@@ -79,6 +80,7 @@ export const scheduleModel = {
     ensureWeekday(weekday);
     ensureTimeOrder(startTime, endTime);
     return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return null;
       const [hasil] = await transaksi
         .insert(schedules)
         .values({ subclassId, weekday, startTime, endTime })
@@ -97,6 +99,7 @@ export const scheduleModel = {
     if (weekday !== undefined) ensureWeekday(weekday);
 
     return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return null;
       const filter = scheduleFilter(subclassId, id);
       if (startTime !== undefined || endTime !== undefined) {
         const [jadwal] = await transaksi.select().from(schedules).where(filter).for("update");
@@ -110,7 +113,10 @@ export const scheduleModel = {
   },
 
   async remove(subclassId: string, id: string) {
-    const [hasil] = await db.delete(schedules).where(scheduleFilter(subclassId, id));
-    return hasil.affectedRows > 0;
+    return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return false;
+      const [hasil] = await transaksi.delete(schedules).where(scheduleFilter(subclassId, id));
+      return hasil.affectedRows > 0;
+    });
   },
 };

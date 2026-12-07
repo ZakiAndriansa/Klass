@@ -7,6 +7,9 @@ import { classModel } from "./class";
 import {
   getConnection,
   countResult,
+  executedSql,
+  queueResults,
+  readResult,
   writeResult,
   query,
   release,
@@ -84,7 +87,12 @@ describe("classModel", () => {
     expect(query).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ sql: expect.stringContaining("insert into `classes`") }),
-      [kelas.id, dataKelas.name, dataKelas.createdBy],
+      [
+        kelas.id,
+        dataKelas.name,
+        dataKelas.createdBy,
+        expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/),
+      ],
     );
     expect(query).toHaveBeenNthCalledWith(
       3,
@@ -203,7 +211,7 @@ describe("classModel", () => {
 
     expect(hasil).toMatchObject({ status: "rejected", rejectionReason: alasan });
     // cek isi update nya: status, alasan, terus id kelas
-    expect(query.mock.calls[2][1]).toEqual(["rejected", alasan, idKelas]);
+    expect(query.mock.calls[2][1]).toEqual(["rejected", alasan, null, idKelas]);
   });
 
   it("mengosongkan alasan penolakan bila tidak diisi", async () => {
@@ -217,7 +225,7 @@ describe("classModel", () => {
     await classModel.rejectRequest(idKelas);
 
     // kalau alasannya gak dikirim, yang disimpen null
-    expect(query.mock.calls[2][1]).toEqual(["rejected", null, idKelas]);
+    expect(query.mock.calls[2][1]).toEqual(["rejected", null, null, idKelas]);
   });
 
   it("menolak alasan penolakan lebih dari 500 karakter sebelum menjalankan SQL", async () => {
@@ -259,23 +267,77 @@ describe("classModel", () => {
     expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "rollback" }), []);
   });
 
-  it("mencegah kelas privat disimpan tanpa kode undangan", async () => {
+  it("membuat kode baru saat kelas lama tanpa kode dijadikan tidak terdaftar", async () => {
     query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
       .mockResolvedValueOnce(writeResult)
       .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
       .mockResolvedValueOnce(writeResult);
 
-    await expect(classModel.updateSettings(idKelas, { isListed: false })).rejects.toMatchObject({
-      status: 400,
-      message: "Kelas yang tidak terdaftar harus memiliki kode undangan.",
-    });
-    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "rollback" }), []);
+    await classModel.updateSettings(idKelas, { isListed: false });
+    expect(query.mock.calls[2][1]).toEqual([
+      false,
+      expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/),
+      idKelas,
+    ]);
   });
 
-  it("menerima pengajuan privat dengan kode undangan dan batas anggota", async () => {
+  it("tidak mengganti kode yang sudah ada saat hanya mengubah nama", async () => {
+    const berkode = barisDariMySQL(idKelas);
+    berkode[6] = "K7QM-4XPT";
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[berkode], []])
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[berkode], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await classModel.updateSettings(idKelas, { name: "Informatika B" });
+    expect(query.mock.calls[2][0].sql).not.toContain("invite_code");
+  });
+
+  it("membuat kode undangan baru saat diminta", async () => {
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await classModel.updateSettings(idKelas, { regenerateInviteCode: true });
+    expect(query.mock.calls[2][0].sql).toContain("`invite_code` = ?");
+    expect(query.mock.calls[2][1]).toEqual([
+      expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/),
+      idKelas,
+    ]);
+  });
+
+  it("menolak mengubah pengaturan bila kelas sudah diarsipkan saat transaksi berjalan", async () => {
+    const arsip = barisDariMySQL(idKelas);
+    arsip[3] = "archived";
+    queueResults(writeResult, readResult(arsip), writeResult);
+
+    await expect(classModel.updateSettings(idKelas, { name: "Baru" })).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(executedSql().some((sql) => sql.startsWith("update"))).toBe(false);
+  });
+
+  it("tetap boleh mengosongkan tema kelas yang diarsipkan bila allowArchived", async () => {
+    const arsip = barisDariMySQL(idKelas);
+    arsip[3] = "archived";
+    queueResults(writeResult, readResult(arsip), writeResult, readResult(arsip), writeResult);
+
+    await expect(
+      classModel.updateSettings(idKelas, { style: null }, { allowArchived: true }),
+    ).resolves.toMatchObject({ status: "archived" });
+  });
+
+  it("membuat pengajuan privat dengan kode buatan server dan batas anggota", async () => {
     const privat = barisDariMySQL(idKelas);
     privat[5] = 0;
-    privat[6] = "KODE";
+    privat[6] = "K7QM-4XPT";
     privat[7] = 20;
     query
       .mockResolvedValueOnce(writeResult)
@@ -283,28 +345,114 @@ describe("classModel", () => {
       .mockResolvedValueOnce([[privat], []])
       .mockResolvedValueOnce(writeResult);
 
-    const opsi = { isListed: false, inviteCode: "KODE", memberLimit: 20 };
+    const opsi = { isListed: false, memberLimit: 20 };
     await expect(classModel.create({ ...dataKelas, ...opsi })).resolves.toMatchObject(opsi);
     expect(query.mock.calls[1][1]).toEqual([
       expect.any(String),
       dataKelas.name,
       dataKelas.createdBy,
       false,
-      "KODE",
+      expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/),
       20,
     ]);
   });
 
-  it("mengubah kode undangan duplikat menjadi galat konflik", async () => {
+  it("mengulang dengan kode lain bila kode acak kebetulan sudah dipakai", async () => {
     const duplikat = Object.assign(new Error("duplicate"), { code: "ER_DUP_ENTRY" });
     query
       .mockResolvedValueOnce(writeResult)
-      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
       .mockRejectedValueOnce(duplikat)
+      .mockResolvedValueOnce(writeResult)
+      .mockImplementationOnce(async (_, [id]) => [[barisDariMySQL(String(id))], []])
       .mockResolvedValueOnce(writeResult);
 
-    await expect(classModel.updateSettings(idKelas, { inviteCode: "KODE" })).rejects.toThrow(
-      "kelas lain",
-    );
+    await expect(classModel.create(dataKelas)).resolves.toMatchObject({ name: dataKelas.name });
+    expect(query.mock.calls[1][1][3]).not.toBe(query.mock.calls[2][1][3]);
+  });
+
+  it("menyerah setelah lima kali kode bentrok", async () => {
+    const duplikat = Object.assign(new Error("duplicate"), { code: "ER_DUP_ENTRY" });
+    query.mockResolvedValueOnce(writeResult);
+    for (let i = 0; i < 5; i++) query.mockRejectedValueOnce(duplikat);
+    query.mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.create(dataKelas)).rejects.toBeDefined();
+    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ sql: "rollback" }), []);
+  });
+
+  it("mengarsipkan kelas aktif di dalam kunci kelas", async () => {
+    const aktif = barisDariMySQL(idKelas);
+    aktif[3] = "active";
+    const arsip = barisDariMySQL(idKelas);
+    arsip[3] = "archived";
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[aktif], []])
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[arsip], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.archive(idKelas)).resolves.toMatchObject({ status: "archived" });
+    expect(query.mock.calls[1][0].sql).toContain("for update");
+    expect(query.mock.calls[2][1]).toEqual(["archived", idKelas]);
+  });
+
+  it("menolak mengarsipkan kelas yang tidak aktif", async () => {
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.archive(idKelas)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("menghapus foto materi bertahap sebelum menghapus kelas", async () => {
+    const penuh = [{ affectedRows: 20, insertId: 0 }, []];
+    const sisa = [{ affectedRows: 3, insertId: 0 }, []];
+    query
+      .mockResolvedValueOnce(penuh)
+      .mockResolvedValueOnce(sisa)
+      .mockResolvedValueOnce([{ affectedRows: 1, insertId: 0 }, []]);
+
+    await expect(classModel.deletePermanently(idKelas)).resolves.toBe(true);
+    expect(query.mock.calls[0][0].sql).toContain("delete from `materials`");
+    expect(query.mock.calls[0][0].sql).toContain("limit ?");
+    expect(query.mock.calls[1][0].sql).toContain("delete from `materials`");
+    expect(query.mock.calls[2][0].sql).toContain("delete from `classes`");
+    expect(query).toHaveBeenCalledTimes(3);
+  });
+
+  it("membatalkan pengajuan pending milik sendiri", async () => {
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.cancelRequest(idKelas, dataKelas.createdBy)).resolves.toBe(true);
+    expect(query.mock.calls[2][0].sql).toContain("delete from `classes`");
+  });
+
+  it("menjawab false untuk pengajuan milik orang lain tanpa menghapus", async () => {
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[barisDariMySQL(idKelas)], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.cancelRequest(idKelas, "orang-lain")).resolves.toBe(false);
+    expect(query).toHaveBeenCalledTimes(3);
+  });
+
+  it("menolak membatalkan pengajuan yang sudah diputuskan", async () => {
+    const aktif = barisDariMySQL(idKelas);
+    aktif[3] = "active";
+    query
+      .mockResolvedValueOnce(writeResult)
+      .mockResolvedValueOnce([[aktif], []])
+      .mockResolvedValueOnce(writeResult);
+
+    await expect(classModel.cancelRequest(idKelas, dataKelas.createdBy)).rejects.toMatchObject({
+      status: 409,
+    });
   });
 });

@@ -97,3 +97,4 @@ Akun baru dibuat otomatis saat seseorang pertama kali masuk dengan Google, jadi 
 2. Controller dan halaman tidak memanggil Better Auth (`getAuth()`) langsung, tetapi lewat `requireAuth()` atau `getSession()`. Pemeriksaan peran (siapa boleh apa) ada di `src/server/permissions`.
 3. `is_superadmin` hanya diubah langsung di database oleh pengelola. Pengecualiannya akun contoh `dev-superadmin`.
 4. Akun contoh hanya ditambah atau diubah di `dev-accounts.ts`, bersamaan dengan `DEV_ROLES` di `src/types/api/dev-auth.ts`.
+5. `/api/auth/update-user` dan `/api/auth/change-email` dimatikan lewat `disabledPaths` di `config.ts` (dijawab 404). Nama dan avatar diubah lewat `PATCH /api/v1/profile` yang memakai validasi Klass; email tidak boleh berganti karena undangan admin dicocokkan dengan email.

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { requireAuth } from "@/server/auth";
 import {
   ConflictError,
   ForbiddenError,
@@ -9,7 +8,12 @@ import {
   UnauthorizedError,
 } from "@/server/http/errors";
 import { subclassModel } from "@/server/models/subclass";
-import { requireClassAdmin, requireClassMember, requireSubclassMember } from "@/server/permissions";
+import {
+  requireClassAdmin,
+  requireClassMember,
+  requireSubclassAdmin,
+  requireSubclassMember,
+} from "@/server/permissions";
 
 import {
   createSubclass,
@@ -34,13 +38,10 @@ vi.mock("@/server/models/subclass", () => ({
     unassignPj: vi.fn(),
   },
 }));
-// Mocking auth Zaki
-vi.mock("@/server/auth", () => ({
-  requireAuth: vi.fn(),
-}));
 // Mocking lapisan izin Zaki
 vi.mock("@/server/permissions", () => ({
   requireClassAdmin: vi.fn(),
+  requireSubclassAdmin: vi.fn(),
   requireClassMember: vi.fn(),
   requireSubclassMember: vi.fn(),
 }));
@@ -58,6 +59,19 @@ const mockAksesAdmin = {
   role: "admin" as const,
   pjSubclassIds: [],
 } as unknown as AksesAdmin;
+
+/** Hasil `requireSubclassAdmin` bila lolos: admin kelas "kelas-abc" pemilik "sub-1". */
+const mockAksesSubkelas = {
+  ...mockAksesAdmin,
+  subclass: {
+    id: "sub-1",
+    classId: "kelas-abc",
+    name: "DPBO",
+    description: "Ini kelas DPBO",
+    createdAt: new Date("2026-11-20T03:00:00Z"),
+    updatedAt: new Date("2026-11-20T03:00:00Z"),
+  },
+} as unknown as Awaited<ReturnType<typeof requireSubclassAdmin>>;
 
 describe("subkelas controller - createSubclass", () => {
   beforeEach(() => {
@@ -262,29 +276,19 @@ describe("subkelas controller - createSubclass", () => {
 describe("subkelas controller - updateSubclass", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireAuth).mockResolvedValue(mockAksesAdmin.user as never);
+    vi.mocked(requireSubclassAdmin).mockResolvedValue(mockAksesSubkelas);
   });
 
-  it("menolak pengubahan dan tidak mencari subkelas bila pemanggil belum login", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Belum login."));
+  it("menolak pengubahan dan tidak memanggil model bila pemanggil belum login", async () => {
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(new UnauthorizedError("Belum login."));
 
     await expect(updateSubclass("sub-1", { name: "PPW" })).rejects.toThrow(UnauthorizedError);
 
-    expect(subclassModel.findById).not.toHaveBeenCalled();
     expect(subclassModel.update).not.toHaveBeenCalled();
   });
 
   it("berhasil mengubah nama dan deskripsi subkelas bila pemanggil adalah admin kelas", async () => {
     const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.update).mockResolvedValue({
       id: "sub-1",
       classId: "kelas-abc",
@@ -296,9 +300,7 @@ describe("subkelas controller - updateSubclass", () => {
 
     const hasil = await updateSubclass("sub-1", { name: "PPW", description: "Ini kelas PPW" });
 
-    expect(requireAuth).toHaveBeenCalled();
-    expect(subclassModel.findById).toHaveBeenCalledWith("sub-1");
-    expect(requireClassAdmin).toHaveBeenCalledWith("kelas-abc");
+    expect(requireSubclassAdmin).toHaveBeenCalledWith("sub-1");
     expect(subclassModel.update).toHaveBeenCalledWith("kelas-abc", "sub-1", {
       name: "PPW",
       description: "Ini kelas PPW",
@@ -309,15 +311,6 @@ describe("subkelas controller - updateSubclass", () => {
 
   it("berhasil mengubah hanya deskripsi tanpa mengirim nama", async () => {
     const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Deskripsi Lama",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.update).mockResolvedValue({
       id: "sub-1",
       classId: "kelas-abc",
@@ -337,15 +330,6 @@ describe("subkelas controller - updateSubclass", () => {
 
   it("berhasil mengubah hanya nama tanpa menyentuh deskripsi", async () => {
     const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Deskripsi Lama",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.update).mockResolvedValue({
       id: "sub-1",
       classId: "kelas-abc",
@@ -365,15 +349,6 @@ describe("subkelas controller - updateSubclass", () => {
 
   it("mengosongkan deskripsi bila dikirim string kosong", async () => {
     const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Deskripsi Lama",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.update).mockResolvedValue({
       id: "sub-1",
       classId: "kelas-abc",
@@ -391,16 +366,7 @@ describe("subkelas controller - updateSubclass", () => {
   });
 
   it("menolak pengubahan dan tidak memanggil model bila pemanggil bukan admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockRejectedValue(
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
       new ForbiddenError("Kamu tidak punya izin untuk aksi ini."),
     );
 
@@ -410,11 +376,18 @@ describe("subkelas controller - updateSubclass", () => {
   });
 
   it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
-    vi.mocked(subclassModel.findById).mockResolvedValue(null as never);
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
+      new NotFoundError("Subkelas tidak ditemukan."),
+    );
 
     await expect(updateSubclass("sub-palsu", { name: "Nama Baru" })).rejects.toThrow(NotFoundError);
 
-    expect(requireClassAdmin).not.toHaveBeenCalled();
+    expect(subclassModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan jika body kosong (validasi Zod)", async () => {
+    await expect(updateSubclass("sub-1", {})).rejects.toThrow(ZodError);
+
     expect(subclassModel.update).not.toHaveBeenCalled();
   });
 
@@ -444,60 +417,39 @@ describe("subkelas controller - updateSubclass", () => {
 describe("subkelas controller - deleteSubclass", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireAuth).mockResolvedValue(mockAksesAdmin.user as never);
+    vi.mocked(requireSubclassAdmin).mockResolvedValue(mockAksesSubkelas);
   });
 
   it("berhasil menghapus subkelas bila pemanggil adalah admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.remove).mockResolvedValue(true);
 
     const hasil = await deleteSubclass("sub-1");
 
-    expect(requireAuth).toHaveBeenCalled();
-    expect(subclassModel.findById).toHaveBeenCalledWith("sub-1");
-    expect(requireClassAdmin).toHaveBeenCalledWith("kelas-abc");
+    expect(requireSubclassAdmin).toHaveBeenCalledWith("sub-1");
     expect(subclassModel.remove).toHaveBeenCalledWith("kelas-abc", "sub-1");
     expect(hasil).toBeNull();
   });
 
-  it("menolak penghapusan dan tidak mencari subkelas bila belum login", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Belum login."));
+  it("menolak penghapusan dan tidak memanggil model bila belum login", async () => {
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(new UnauthorizedError("Belum login."));
 
     await expect(deleteSubclass("sub-1")).rejects.toThrow(UnauthorizedError);
 
-    expect(subclassModel.findById).not.toHaveBeenCalled();
     expect(subclassModel.remove).not.toHaveBeenCalled();
   });
 
   it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
-    vi.mocked(subclassModel.findById).mockResolvedValue(null as never);
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
+      new NotFoundError("Subkelas tidak ditemukan."),
+    );
 
     await expect(deleteSubclass("sub-palsu")).rejects.toThrow(NotFoundError);
 
-    expect(requireClassAdmin).not.toHaveBeenCalled();
     expect(subclassModel.remove).not.toHaveBeenCalled();
   });
 
   it("menolak penghapusan dan tidak memanggil model bila pemanggil bukan admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockRejectedValue(
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
       new ForbiddenError("Kamu tidak punya izin untuk aksi ini."),
     );
 
@@ -507,16 +459,6 @@ describe("subkelas controller - deleteSubclass", () => {
   });
 
   it("melempar NotFoundError bila gagal menghapus dari database (model mengembalikan false)", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.remove).mockResolvedValue(false);
 
     await expect(deleteSubclass("sub-1")).rejects.toThrow(NotFoundError);
@@ -526,20 +468,11 @@ describe("subkelas controller - deleteSubclass", () => {
 describe("subkelas controller - assignPj", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireAuth).mockResolvedValue(mockAksesAdmin.user as never);
+    vi.mocked(requireSubclassAdmin).mockResolvedValue(mockAksesSubkelas);
   });
 
   it("berhasil menunjuk anggota kelas sebagai PJ bila pemanggil adalah admin kelas", async () => {
     const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.assignPj).mockResolvedValue({
       subclassId: "sub-1",
       userId: "user-anggota",
@@ -548,9 +481,7 @@ describe("subkelas controller - assignPj", () => {
 
     const hasil = await assignPj("sub-1", { userId: "user-anggota" });
 
-    expect(requireAuth).toHaveBeenCalled();
-    expect(subclassModel.findById).toHaveBeenCalledWith("sub-1");
-    expect(requireClassAdmin).toHaveBeenCalledWith("kelas-abc");
+    expect(requireSubclassAdmin).toHaveBeenCalledWith("sub-1");
     expect(subclassModel.assignPj).toHaveBeenCalledWith("kelas-abc", "sub-1", "user-anggota");
     expect(hasil).toEqual({
       subclassId: "sub-1",
@@ -559,35 +490,26 @@ describe("subkelas controller - assignPj", () => {
     });
   });
 
-  it("menolak penunjukan dan tidak mencari subkelas bila belum login", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Belum login."));
+  it("menolak penunjukan dan tidak memanggil model bila belum login", async () => {
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(new UnauthorizedError("Belum login."));
 
     await expect(assignPj("sub-1", { userId: "user-anggota" })).rejects.toThrow(UnauthorizedError);
 
-    expect(subclassModel.findById).not.toHaveBeenCalled();
     expect(subclassModel.assignPj).not.toHaveBeenCalled();
   });
 
   it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
-    vi.mocked(subclassModel.findById).mockResolvedValue(null as never);
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
+      new NotFoundError("Subkelas tidak ditemukan."),
+    );
 
     await expect(assignPj("sub-palsu", { userId: "user-anggota" })).rejects.toThrow(NotFoundError);
 
-    expect(requireClassAdmin).not.toHaveBeenCalled();
     expect(subclassModel.assignPj).not.toHaveBeenCalled();
   });
 
   it("menolak penunjukan bila pemanggil bukan admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockRejectedValue(
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
       new ForbiddenError("Kamu tidak punya izin untuk aksi ini."),
     );
 
@@ -597,16 +519,6 @@ describe("subkelas controller - assignPj", () => {
   });
 
   it("meneruskan ConflictError bila pengguna bukan anggota kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.assignPj).mockRejectedValue(
       new ConflictError("PJ harus terdaftar sebagai anggota kelas yang sama."),
     );
@@ -615,16 +527,6 @@ describe("subkelas controller - assignPj", () => {
   });
 
   it("meneruskan ConflictError bila pengguna sudah menjadi PJ subkelas ini", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.assignPj).mockRejectedValue(
       new ConflictError("Pengguna sudah menjadi PJ subkelas ini."),
     );
@@ -639,16 +541,6 @@ describe("subkelas controller - assignPj", () => {
   });
 
   it("meneruskan ConflictError bila subkelas sudah memiliki 2 PJ", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.assignPj).mockRejectedValue(
       new ConflictError("Subkelas ini sudah punya 2 PJ."),
     );
@@ -660,60 +552,39 @@ describe("subkelas controller - assignPj", () => {
 describe("subkelas controller - unassignPj", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireAuth).mockResolvedValue(mockAksesAdmin.user as never);
+    vi.mocked(requireSubclassAdmin).mockResolvedValue(mockAksesSubkelas);
   });
 
   it("berhasil mencabut PJ subkelas bila pemanggil adalah admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.unassignPj).mockResolvedValue(true);
 
     const hasil = await unassignPj("sub-1", "user-pj");
 
-    expect(requireAuth).toHaveBeenCalled();
-    expect(subclassModel.findById).toHaveBeenCalledWith("sub-1");
-    expect(requireClassAdmin).toHaveBeenCalledWith("kelas-abc");
+    expect(requireSubclassAdmin).toHaveBeenCalledWith("sub-1");
     expect(subclassModel.unassignPj).toHaveBeenCalledWith("kelas-abc", "sub-1", "user-pj");
     expect(hasil).toBeNull();
   });
 
-  it("menolak pencabutan dan tidak mencari subkelas bila belum login", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError("Belum login."));
+  it("menolak pencabutan dan tidak memanggil model bila belum login", async () => {
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(new UnauthorizedError("Belum login."));
 
     await expect(unassignPj("sub-1", "user-pj")).rejects.toThrow(UnauthorizedError);
 
-    expect(subclassModel.findById).not.toHaveBeenCalled();
     expect(subclassModel.unassignPj).not.toHaveBeenCalled();
   });
 
   it("melempar NotFoundError bila subkelas tidak ditemukan", async () => {
-    vi.mocked(subclassModel.findById).mockResolvedValue(null as never);
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
+      new NotFoundError("Subkelas tidak ditemukan."),
+    );
 
     await expect(unassignPj("sub-palsu", "user-pj")).rejects.toThrow(NotFoundError);
 
-    expect(requireClassAdmin).not.toHaveBeenCalled();
     expect(subclassModel.unassignPj).not.toHaveBeenCalled();
   });
 
   it("menolak pencabutan dan tidak memanggil model bila pemanggil bukan admin kelas", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockRejectedValue(
+    vi.mocked(requireSubclassAdmin).mockRejectedValue(
       new ForbiddenError("Kamu tidak punya izin untuk aksi ini."),
     );
 
@@ -723,16 +594,6 @@ describe("subkelas controller - unassignPj", () => {
   });
 
   it("melempar NotFoundError bila pengguna bukan PJ subkelas (model mengembalikan false)", async () => {
-    const sekarang = new Date();
-    vi.mocked(subclassModel.findById).mockResolvedValue({
-      id: "sub-1",
-      classId: "kelas-abc",
-      name: "DPBO",
-      description: "Ini kelas DPBO",
-      createdAt: sekarang,
-      updatedAt: sekarang,
-    });
-    vi.mocked(requireClassAdmin).mockResolvedValue(mockAksesAdmin);
     vi.mocked(subclassModel.unassignPj).mockResolvedValue(false);
 
     await expect(unassignPj("sub-1", "bukan-pj")).rejects.toThrow(NotFoundError);

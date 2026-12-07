@@ -31,24 +31,27 @@ const barisTugas = [
   sampleTime,
 ];
 
+const kelasAktif = readResult(["active"]);
+
 describe("assignmentModel", () => {
   beforeEach(resetMysqlMock);
 
   it("menyimpan tugas dan pengingat dalam transaksi yang sama", async () => {
-    queueResults(writeResult, writeResult, writeResult);
+    queueResults(writeResult, kelasAktif, writeResult, writeResult);
     query.mockImplementationOnce(async (_, [id]) => readResult([id, ...barisTugas.slice(1)]));
     queueResults(writeResult);
 
     const tugas = await assignmentModel.create(data, [remindAt, remindAt]);
 
     expect(tugas).toMatchObject({ title: "Makalah", dueAt });
-    expect(query.mock.calls[2][1]).toContain(tugas.id);
-    expect(executedSql()[2]).toContain("on duplicate key update");
+    expect(executedSql()[1]).toContain("for share");
+    expect(query.mock.calls[3][1]).toContain(tugas?.id);
+    expect(executedSql()[3]).toContain("on duplicate key update");
     expect(executedSql().at(-1)).toBe("commit");
   });
 
   it("membatalkan tugas bila penulisan pengingat gagal", async () => {
-    queueResults(writeResult, writeResult, new Error("pengingat gagal"), writeResult);
+    queueResults(writeResult, kelasAktif, writeResult, new Error("pengingat gagal"), writeResult);
 
     await expect(assignmentModel.create(data, [remindAt])).rejects.toHaveProperty(
       "cause.message",
@@ -58,7 +61,7 @@ describe("assignmentModel", () => {
   });
 
   it("menolak pengingat yang tidak sebelum tenggat sebagai salah masukan (400)", async () => {
-    queueResults(writeResult, writeResult, writeResult);
+    queueResults(writeResult, kelasAktif, writeResult, writeResult);
 
     await expect(assignmentModel.create(data, [dueAt])).rejects.toMatchObject({
       status: 400,
@@ -68,16 +71,16 @@ describe("assignmentModel", () => {
   });
 
   it("mengembalikan null untuk tugas di kelas lain", async () => {
-    queueResults(writeResult, readResult(), writeResult);
+    queueResults(writeResult, kelasAktif, readResult(), writeResult);
 
     await expect(
       assignmentModel.update("kelas-lain", "tugas", { title: "Baru" }),
     ).resolves.toBeNull();
-    expect(query.mock.calls[1][1]).toEqual(["tugas", "kelas-lain"]);
+    expect(query.mock.calls[2][1]).toEqual(["tugas", "kelas-lain"]);
   });
 
   it("meminta jadwal pengganti bila tenggat berubah dan masih ada pengingat", async () => {
-    queueResults(writeResult, readResult(barisTugas), countResult(1), writeResult);
+    queueResults(writeResult, kelasAktif, readResult(barisTugas), countResult(1), writeResult);
 
     await expect(
       assignmentModel.update("kelas", "tugas", { dueAt: new Date("2026-11-26T12:00:00Z") }),
@@ -88,6 +91,7 @@ describe("assignmentModel", () => {
   it("mengganti pengingat yang belum terkirim dan mempertahankan riwayat kirim", async () => {
     queueResults(
       writeResult,
+      kelasAktif,
       readResult(barisTugas),
       writeResult,
       writeResult,
@@ -98,7 +102,7 @@ describe("assignmentModel", () => {
     await expect(assignmentModel.update("kelas", "tugas", {}, [remindAt])).resolves.toMatchObject({
       id: "tugas",
     });
-    expect(executedSql()[2]).toContain("`assignment_reminders`.`sent_at` is null");
+    expect(executedSql()[3]).toContain("`assignment_reminders`.`sent_at` is null");
   });
 
   it("menghindari penimpaan waktu kirim yang sudah tercatat", async () => {
@@ -145,5 +149,32 @@ describe("assignmentModel", () => {
     expect(sql).toContain("`assignment_reminders`.`assignment_id` = ?");
     expect(sql).toContain("order by");
     expect(sql).not.toContain("`assignment_reminders`.`sent_at` is null");
+  });
+
+  it("menolak menghapus tugas bila kelas sudah diarsipkan saat transaksi berjalan", async () => {
+    queueResults(writeResult, readResult(["archived"]), writeResult);
+
+    await expect(assignmentModel.remove("kelas", "tugas")).rejects.toMatchObject({ status: 409 });
+    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+  });
+
+  it("mengambil pengingat jatuh tempo tanpa offset, supaya yang sudah dikirim tidak menggeser halaman", async () => {
+    queueResults(readResult());
+
+    await expect(
+      assignmentModel.listDueReminders(new Date("2030-01-01T00:00:00Z"), 50),
+    ).resolves.toEqual([]);
+    const sql = executedSql()[0];
+    expect(sql).toContain("`assignment_reminders`.`sent_at` is null");
+    expect(sql).toContain("`classes`.`status` = ?");
+    expect(sql).not.toContain("offset");
+    expect(query.mock.calls[0][1].at(-1)).toBe(50);
+  });
+
+  it("menolak batas pengingat di luar 1 sampai 500", async () => {
+    await expect(assignmentModel.listDueReminders(new Date(), 0)).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(query).not.toHaveBeenCalled();
   });
 });

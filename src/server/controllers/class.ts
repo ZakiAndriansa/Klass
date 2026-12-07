@@ -8,11 +8,13 @@ import {
   classRequestQuerySchema,
   classStyleSchema,
   createClassSchema,
+  listedClassQuerySchema,
   myClassRequestQuerySchema,
   rejectClassRequestSchema,
   updateClassSchema,
   type ClassDto,
   type ClassRequestDto,
+  type ListedClassDto,
   type MyClassDto,
 } from "@/types/api/class";
 import { paginationSchema, type ListMeta } from "@/types/api/common";
@@ -36,15 +38,10 @@ function toClassDto(row: ClassRow): ClassDto {
 
 /**Mengajukan kelas baru */
 export async function createClass(input: unknown): Promise<ClassDto> {
-  const { name, isListed, inviteCode, memberLimit } = createClassSchema.parse(input);
+  const { name, isListed, memberLimit } = createClassSchema.parse(input);
   const user = await requireAuth();
-  const row = await classModel.create({
-    name,
-    createdBy: user.id,
-    isListed,
-    inviteCode,
-    memberLimit,
-  });
+  // Kode undangan dibuat model, tidak pernah dari body.
+  const row = await classModel.create({ name, createdBy: user.id, isListed, memberLimit });
   return toClassDto(row);
 }
 
@@ -58,6 +55,27 @@ export async function listMyClasses(
 
   return {
     items: rows.map(({ classData, role }) => ({ ...toClassDto(classData), role })),
+    meta: { page, limit, total },
+  };
+}
+
+/**
+ * Daftar kelas terdaftar (aktif dan `isListed`) untuk dicari lalu dimasuki lewat
+ * `POST /classes/{classId}/join` tanpa kode. Siapa yang boleh: semua pengguna yang login.
+ */
+export async function listListedClasses(
+  searchParams: URLSearchParams,
+): Promise<{ items: ListedClassDto[]; meta: ListMeta }> {
+  await requireAuth();
+  const { page, limit, q } = listedClassQuerySchema.parse(Object.fromEntries(searchParams));
+  const { rows, total } = await classModel.listPublic({ page, limit }, q);
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      style: (row.style as ListedClassDto["style"]) ?? null,
+    })),
     meta: { page, limit, total },
   };
 }
@@ -87,6 +105,10 @@ export async function listClassRequests(
   return {
     items: rows.map(({ classData, requesterName }) => ({
       ...toClassDto(classData),
+      // Kode undangan hanya ditampilkan selama pengajuan menunggu. Setelah kelas aktif,
+      // kodenya dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti.
+      // Tanpa ini, pengaju yang sudah keluar tetap melihat kode terbaru dan bisa masuk lagi.
+      inviteCode: classData.status === "pending" ? (classData.inviteCode ?? null) : null,
       requesterName: requesterName ?? null,
     })),
     meta: { page, limit, total },
@@ -114,6 +136,10 @@ export async function listMyClassRequests(
   return {
     items: rows.map(({ classData, requesterName }) => ({
       ...toClassDto(classData),
+      // Kode undangan hanya ditampilkan selama pengajuan menunggu. Setelah kelas aktif,
+      // kodenya dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti.
+      // Tanpa ini, pengaju yang sudah keluar tetap melihat kode terbaru dan bisa masuk lagi.
+      inviteCode: classData.status === "pending" ? (classData.inviteCode ?? null) : null,
       requesterName: requesterName ?? null,
     })),
     meta: { page, limit, total },
@@ -131,7 +157,7 @@ export async function rejectClassRequest(classId: string, input: unknown): Promi
   return toClassDto(row);
 }
 
-/**Menerima pengajuan (Yang mengajukan menjadi PJ (Admin)) */
+/** Menyetujui pengajuan kelas. Yang mengajukan menjadi admin kelas. */
 export async function approveClassRequest(classId: string): Promise<ClassDto> {
   await requireSuperadmin();
 
@@ -152,7 +178,7 @@ export async function updateClassTheme(classId: string, input: unknown): Promise
   return toClassDto(row);
 }
 
-/**Mengubah nama, isListed, inviteCode, dan memberLimit kelas */
+/**Mengubah nama, isListed, dan memberLimit kelas, atau meminta kode undangan baru */
 export async function updateClass(classId: string, input: unknown): Promise<ClassDto> {
   // Body kosong `{}` sudah ditolak skema (400), jadi yang sampai ke sini
   // selalu membawa minimal satu field.
@@ -163,4 +189,56 @@ export async function updateClass(classId: string, input: unknown): Promise<Clas
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
   return toClassDto(row);
+}
+
+/**
+ * Mengarsipkan kelas. Isinya tetap bisa dibaca anggota, tetapi tidak bisa diubah lagi.
+ * Siapa yang boleh : Admin kelas tersebut. Arsip tidak bisa dibatalkan.
+ */
+export async function archiveClass(classId: string): Promise<ClassDto> {
+  await requireClassAdmin(classId);
+
+  const row = await classModel.archive(classId);
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**
+ * Menghapus kelas beserta seluruh isinya secara permanen.
+ * Siapa yang boleh : Superadmin.
+ */
+export async function deleteClass(classId: string): Promise<null> {
+  await requireSuperadmin();
+
+  const terhapus = await classModel.deletePermanently(classId);
+  if (!terhapus) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return null;
+}
+
+/**
+ * Mengembalikan tema kelas ke bawaan, untuk tema yang disalahgunakan.
+ * Siapa yang boleh : Superadmin. Berlaku juga untuk kelas yang diarsipkan.
+ */
+export async function resetClassTheme(classId: string): Promise<ClassDto> {
+  await requireSuperadmin();
+
+  const row = await classModel.updateSettings(classId, { style: null }, { allowArchived: true });
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**
+ * Membatalkan pengajuan kelas milik sendiri yang belum diputuskan.
+ * Siapa yang boleh : Pengaju kelas itu.
+ */
+export async function cancelClassRequest(requestId: string): Promise<null> {
+  const user = await requireAuth();
+
+  const batal = await classModel.cancelRequest(requestId, user.id);
+  if (!batal) throw new NotFoundError("Pengajuan kelas tidak ditemukan.");
+
+  return null;
 }

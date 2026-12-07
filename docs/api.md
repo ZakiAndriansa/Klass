@@ -11,7 +11,7 @@ Alamat dasar: `/api/v1`
 3. Aksi yang bukan CRUD memakai sub-sumber-daya dengan POST: `POST /classes/{classId}/join`, `POST /class-requests/{id}/approve`.
 4. Daftar selalu berhalaman: `?page=1&limit=20`, batas atas `limit` 100.
 5. Bila sebuah aksi butuh ID kedua yang tidak muat di URL dua tingkat, ID itu dikirim di body, bukan di query: `POST /admin-invites/{inviteId}/accept` dengan `{ "classId": "..." }`. Query hanya dipakai untuk membaca daftar.
-6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Pengecualian lama: `PATCH /profile`, yang masih mewajibkan `name`.
+6. `PATCH` bersifat parsial: semua field opsional, field yang dikirim tetap divalidasi, dan body kosong `{}` dijawab 400. Ada dua pengecualian: `PATCH /profile`, yang masih mewajibkan `name`, dan `PATCH /classes/{classId}/theme`, yang selalu mengganti seluruh tema.
 
 ## Penamaan field
 
@@ -62,16 +62,21 @@ Frontend bercabang berdasarkan `error.code` dan menampilkan `error.message` ke p
 
 ## Kode galat
 
-| Status | `code`             | Kapan                                                                                     |
-| ------ | ------------------ | ----------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR` | Data yang dikirim salah, termasuk body yang bukan JSON; `details` berisi galat per field  |
-| 401    | `UNAUTHORIZED`     | Belum login, atau sesinya sudah habis                                                     |
-| 403    | `FORBIDDEN`        | Sudah login tetapi perannya tidak cukup                                                   |
-| 404    | `NOT_FOUND`        | Data tidak ada, atau ada tetapi tidak boleh diketahui                                     |
-| 409    | `CONFLICT`         | Datanya benar, tetapi bertabrakan dengan keadaan sekarang, misalnya sudah menjadi anggota |
-| 500    | `INTERNAL_ERROR`   | Galat tak terduga di server                                                               |
+| Status | `code`              | Kapan                                                                                     |
+| ------ | ------------------- | ----------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`  | Data yang dikirim salah, termasuk body yang bukan JSON; `details` berisi galat per field  |
+| 401    | `UNAUTHORIZED`      | Belum login, atau sesinya sudah habis                                                     |
+| 403    | `FORBIDDEN`         | Sudah login tetapi perannya tidak cukup                                                   |
+| 404    | `NOT_FOUND`         | Data tidak ada, atau ada tetapi tidak boleh diketahui                                     |
+| 409    | `CONFLICT`          | Datanya benar, tetapi bertabrakan dengan keadaan sekarang, misalnya sudah menjadi anggota |
+| 413    | `PAYLOAD_TOO_LARGE` | Body terlalu besar: JSON lebih dari 100 KB, atau unggahan foto lebih dari sekitar 5 MB    |
+| 500    | `INTERNAL_ERROR`    | Galat tak terduga di server                                                               |
 
 Beda 400 dan 409: 400 berarti kirimannya sendiri yang salah (jam selesai sebelum jam mulai), jadi mengirim ulang data yang sama tidak akan pernah berhasil. 409 berarti kirimannya benar tetapi keadaannya tidak memungkinkan (kelas sudah penuh).
+
+Pada sebagian besar endpoint, body dan query diperiksa sebelum login dan peran. Jadi kiriman yang salah dari pengguna yang belum login bisa dijawab 400, bukan 401. Frontend jangan mengandalkan 401 untuk mendeteksi sesi habis pada kiriman yang belum tentu valid; pakai `GET /session`.
+
+Kelas yang sudah diarsipkan bersifat baca saja. Aturan ini juga berlaku bila kelas diarsipkan tepat saat sebuah perubahan sedang disimpan: perubahan itu dijawab `CONFLICT` dan tidak tersimpan.
 
 ## Login dan peran
 
@@ -323,7 +328,7 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
       "name": "Informatika A 2025",
       "status": "active",
       "isListed": true,
-      "inviteCode": null,
+      "inviteCode": "K7QM-4XPT",
       "memberLimit": null,
       "style": null,
       "rejectionReason": null,
@@ -340,20 +345,20 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
 
 Mengajukan kelas baru. Kelas hasil pengajuan berstatus `pending`, jadi belum tampil di `GET /api/v1/classes` dan belum bisa dibuka lewat `GET /api/v1/classes/{classId}` sampai disetujui superadmin. Pengaju otomatis menjadi admin kelas itu setelah disetujui.
 
-| Hal                | Isi                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| Siapa yang boleh   | Pengguna yang sudah login                                                                              |
-| Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "inviteCode"?: "IF-A-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"`                                            |
-| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`, `CONFLICT` (kode undangan sudah dipakai kelas lain)                |
-| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                        |
+| Hal                | Isi                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Pengguna yang sudah login                                                                  |
+| Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "memberLimit"?: 40 }`                 |
+| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"` dan `inviteCode` buatan server |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                                                         |
+| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`            |
 
 Aturan body:
 
 1. `name` wajib, 3–50 karakter setelah spasi di tepi dibuang.
-2. `isListed` opsional, bawaan `true`. Bila `false`, `inviteCode` wajib diisi; tanpa itu dijawab `VALIDATION_ERROR`.
-3. `inviteCode` opsional, 4–32 karakter, boleh `null`. Bentuknya bebas, tidak dibuat server. `CONFLICT` bila sudah dipakai kelas lain.
-4. `memberLimit` opsional, bilangan bulat minimal 1, boleh `null` yang berarti tanpa batas.
+2. `isListed` opsional, bawaan `true`.
+3. `inviteCode` **dibuat server** untuk setiap kelas, berbentuk `XXXX-XXXX` (8 huruf dan angka acak, misalnya `K7QM-4XPT`). Kode dari body diabaikan. Admin bisa meminta kode baru lewat `PATCH /classes/{classId}`.
+4. `memberLimit` opsional, bilangan bulat 1 sampai 10.000, boleh `null` yang berarti tanpa batas.
 5. `createdBy` tidak pernah dibaca dari body; pemiliknya diambil dari sesi.
 
 `GET /api/v1/classes/{classId}`
@@ -370,6 +375,8 @@ Info satu kelas beserta peran pengguna di dalamnya.
 
 Kelas yang belum disetujui atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada. Kelas terdaftar yang dibuka orang luar dijawab `FORBIDDEN`; kelas tidak terdaftar dijawab `NOT_FOUND` supaya keberadaannya tidak bocor.
 
+`inviteCode` ikut dikirim ke semua anggota, bukan hanya admin (keputusan 6 Desember). Frontend sebaiknya hanya menampilkannya kepada admin.
+
 ### Antrian pengajuan kelas (F3)
 
 Tipe: `ClassRequestDto`, `ClassRequestQuery`, `MyClassRequestQuery` di `src/types/api/class.ts`.
@@ -378,13 +385,13 @@ Tipe: `ClassRequestDto`, `ClassRequestQuery`, `MyClassRequestQuery` di `src/type
 
 Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 
-| Hal                | Isi                                                                |
-| ------------------ | ------------------------------------------------------------------ |
-| Siapa yang boleh   | Superadmin                                                         |
-| Query              | `?page=1&limit=20`                                                 |
-| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`              |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                    |
-| Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts` |
+| Hal                | Isi                                                                    |
+| ------------------ | ---------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                             |
+| Query              | `?page=1&limit=20&status=pending`; `status` opsional, bawaan `pending` |
+| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`                  |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                        |
+| Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts`     |
 
 ```json
 {
@@ -394,7 +401,7 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
       "name": "Informatika A 2025",
       "status": "pending",
       "isListed": false,
-      "inviteCode": "IF-A-2025",
+      "inviteCode": "K7QM-4XPT",
       "memberLimit": 40,
       "style": null,
       "rejectionReason": null,
@@ -424,14 +431,37 @@ Pengajuan kelas milik pengguna yang sedang login, berhalaman. Inilah yang dipaka
 1. Tanpa `status`, semua pengajuan milik sendiri dikembalikan, termasuk yang sudah ditolak. Ini beda dari antrian superadmin yang bawaannya hanya `pending`: pengaju justru perlu melihat yang ditolak supaya bisa membaca `rejectionReason`.
 2. Pemilik disaring dari sesi (`createdBy`), tidak pernah dari query. Menyisipkan `createdBy` orang lain tidak berpengaruh.
 3. Bentuk barisnya sama dengan antrian superadmin, jadi satu tipe `ClassRequestDto` dipakai keduanya.
+4. `inviteCode` hanya terisi selama pengajuan masih `pending`; untuk status lain nilainya `null`. Kode kelas yang sudah aktif dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti. Dengan begitu pengaju yang sudah keluar dari kelasnya tidak terus melihat kode terbaru.
 
 `POST /api/v1/class-requests/{requestId}/approve`
 
 Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi admin kelas itu.
 
+| Hal                | Isi                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                                                              |
+| Body               | Tidak ada                                                                                                               |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto` dengan `status: "active"`                                                              |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan, atau akun pengajunya sudah tidak ada) |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                                                                  |
+
+`DELETE /api/v1/class-requests/{requestId}`
+
+Membatalkan pengajuan sendiri yang masih `pending`. Barisnya dihapus, jadi pengajuan itu tidak muncul lagi di `GET /class-requests/me`.
+
+| Hal                | Isi                                     |
+| ------------------ | --------------------------------------- |
+| Siapa yang boleh   | Pengaju kelas itu                       |
+| Body               | Tidak ada                               |
+| Respons berhasil   | 200 dengan `{ "data": null }`           |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                               |
+
+Pengajuan milik orang lain dijawab `NOT_FOUND`, sama seperti yang tidak ada. Pengajuan yang sudah disetujui atau ditolak dijawab `CONFLICT`.
+
 `POST /api/v1/class-requests/{requestId}/reject`
 
-Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang.
+Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang. Kode undangannya ikut dilepas (`inviteCode` menjadi `null`); pengajuan ulang mendapat kode acak baru.
 
 | Hal                | Isi                                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -499,7 +529,7 @@ Daftar undangan admin di satu kelas, berhalaman, termasuk yang sudah diterima da
 
 `DELETE /api/v1/classes/{classId}/admin-invites/{inviteId}`
 
-Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa dicabut. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
+Mencabut undangan yang masih `pending`. Undangan yang sudah diterima atau sudah dicabut dijawab `CONFLICT`. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -511,7 +541,7 @@ Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa 
 
 `GET /api/v1/admin-invites`
 
-Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` yang dikembalikan.
+Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` dan kelasnya masih `active` yang dikembalikan; undangan ke kelas yang sudah diarsipkan tidak bisa diterima, jadi tidak ditampilkan.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -545,7 +575,29 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 
 ### Keanggotaan kelas (F4)
 
-Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto` di `src/types/api/class.ts`.
+Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput`, `JoinClassByCodeInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto`, `ListedClassDto`, `ListedClassQuery` di `src/types/api/class.ts`.
+
+`GET /api/v1/listed-classes`
+
+Daftar kelas terdaftar untuk halaman "cari kelas", berhalaman. Isinya hanya kelas yang `active` dan `isListed: true`, diurutkan menurut nama. Kelas dari daftar ini dimasuki lewat `POST /classes/{classId}/join` tanpa kode.
+
+| Hal                | Isi                                                                  |
+| ------------------ | -------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                            |
+| Query              | `?page=1&limit=20&q=informatika`; `q` opsional, maksimal 50 karakter |
+| Respons berhasil   | 200, `data` berisi `ListedClassDto[]` beserta `meta`                 |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                                   |
+| Tipe               | `ListedClassDto`, `ListedClassQuery` di `src/types/api/class.ts`     |
+
+```json
+{
+  "data": [{ "id": "8f1c...", "name": "Informatika A 2025", "style": null }],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+1. `q` mencari bagian nama kelas, huruf besar dan kecil tidak dibedakan. `q` kosong berarti semua kelas terdaftar.
+2. Isinya sengaja ringkas: kode undangan dan batas anggota tidak ikut, karena pembacanya belum tentu anggota. Kelas yang sudah diikuti tetap muncul; frontend bisa mencocokkannya dengan `GET /classes`.
 
 `POST /api/v1/classes/{classId}/join`
 
@@ -554,7 +606,7 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 | Hal                | Isi                                                                    |
 | ------------------ | ---------------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                   |
-| Body               | `{ "inviteCode"?: "IF-A-2025" }` — wajib berisi kode bila kelas privat |
+| Body               | `{ "inviteCode"?: "K7QM-4XPT" }` — wajib berisi kode bila kelas privat |
 | Respons berhasil   | 201, `data` berbentuk `MembershipDto`                                  |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`            |
 | Tipe               | `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`   |
@@ -570,9 +622,39 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 
 1. Body wajib ada, minimal `{}`. Body kosong atau bukan JSON dijawab `VALIDATION_ERROR`.
 2. Kelas yang belum `active` atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada.
-3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
+3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Huruf besar dan kecil tidak dibedakan. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
 4. `CONFLICT` terjadi bila pengguna sudah menjadi anggota, diblokir dari kelas ini, atau kelas sudah penuh karena `memberLimit` tercapai.
 5. `userId` dan `role` tidak pernah dibaca dari body. Keduanya dari sesi dan ditetapkan server.
+
+`POST /api/v1/classes/join`
+
+Gabung ke kelas **hanya dengan kode undangan**, tanpa `classId`. Ini cara utama masuk kelas privat: admin cukup membagikan kodenya. URL di atas tetap dipakai untuk tombol gabung di kelas yang terdaftar.
+
+| Hal                | Isi                                                                        |
+| ------------------ | -------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                       |
+| Body               | `{ "inviteCode": "K7QM-4XPT" }`, wajib, 4 sampai 32 karakter               |
+| Respons berhasil   | 201, `data` berbentuk `MembershipDto` (sama seperti di atas)               |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`                |
+| Tipe               | `MembershipDto`, `JoinClassByCodeInput` di `src/types/api/class-member.ts` |
+
+1. `classId` di response dipakai frontend untuk membuka halaman kelas setelah bergabung.
+2. Kode yang salah, atau milik kelas yang belum aktif, dijawab `NOT_FOUND` dengan pesan "Kode undangan tidak ditemukan." Huruf besar dan kecil tidak dibedakan, jadi `k7qm-4xpt` sama dengan `K7QM-4XPT`.
+3. `CONFLICT` sama seperti di atas: sudah menjadi anggota, diblokir, atau kelas penuh.
+
+`POST /api/v1/classes/{classId}/leave`
+
+Keluar dari kelas sendiri. Berlaku untuk anggota dan admin, juga di kelas yang sudah diarsipkan. Jabatan PJ di subkelas kelas itu ikut dicabut.
+
+| Hal                | Isi                                     |
+| ------------------ | --------------------------------------- |
+| Siapa yang boleh   | Anggota kelas itu                       |
+| Body               | Tidak ada                               |
+| Respons berhasil   | 200 dengan `{ "data": null }`           |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                               |
+
+`NOT_FOUND` bila pengguna bukan anggota kelas itu. `CONFLICT` bila ia admin terakhir. Kelas wajib punya minimal satu admin, juga setelah diarsipkan, jadi superadmin harus mengundang admin lain lebih dulu.
 
 `GET /api/v1/classes/{classId}/members`
 
@@ -606,29 +688,29 @@ Urutannya menurut `createdAt` lalu `userId`, jadi halaman stabil. `image: null` 
 
 `PATCH /api/v1/classes/{classId}`
 
-Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+Mengubah nama, `isListed`, dan `memberLimit` kelas, atau meminta kode undangan baru. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
 
-| Hal                | Isi                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                        |
-| Body               | `{ "name"?: "Informatika B", "isListed"?: false, "inviteCode"?: "IF-B-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                   |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)  |
-| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                    |
+| Hal                | Isi                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                           |
+| Body               | `{ "name"?: "Informatika B", "isListed"?: false, "memberLimit"?: 40, "regenerateInviteCode"?: true }` |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                      |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)     |
+| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                       |
 
 ```json
 { "name": "Informatika B", "memberLimit": 40 }
 ```
 
 1. Semua field opsional. Field yang tidak dikirim tidak diubah. Body kosong `{}` ditolak `VALIDATION_ERROR` (400), jadi model tidak pernah dipanggil tanpa satu field pun.
-2. Bila dikirim, `name` 3–50 karakter dan `inviteCode` 4–32 karakter.
-3. `isListed: false` tanpa `inviteCode` yang tersimpan maupun yang dikirim dijawab `VALIDATION_ERROR`.
+2. Bila dikirim, `name` 3–50 karakter.
+3. `inviteCode` tidak bisa diketik sendiri. Kirim `regenerateInviteCode: true` untuk mengganti kode, misalnya bila kode lama sudah tersebar; kode lama langsung tidak berlaku. Nilai selain `true` dijawab `VALIDATION_ERROR`. Kelas lama yang belum punya kode otomatis mendapat kode saat dijadikan `isListed: false`.
 4. `memberLimit: null` berarti tanpa batas. Nilai yang lebih kecil dari jumlah anggota sekarang tidak ditolak saat disimpan, tetapi `join` berikutnya dijawab `CONFLICT` sampai jumlahnya turun.
 5. `createdBy` dan `status` tidak pernah dibaca dari body.
 
 ### Keluarkan dan blokir anggota (F5)
 
-Tipe: `ClassBanDto`, `BanClassMemberInput` di `src/types/api/class-member.ts`.
+Tipe: `ClassBanDto`, `ClassBanListItemDto`, `BanClassMemberInput` di `src/types/api/class-member.ts`.
 
 Tiga aksi berbeda, bukan satu. **Kick** hanya mengeluarkan orang dari kelas; ia boleh bergabung lagi. **Blokir** mengeluarkan sekaligus mencatat larangan, sehingga `join` berikutnya dijawab `CONFLICT` sampai blokirnya dibuka. Yang bisa diblokir hanya orang yang masih menjadi anggota kelas itu.
 
@@ -644,7 +726,31 @@ Mengeluarkan anggota dari kelas tanpa memblokirnya.
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` |
 | Tipe               | Tidak ada                                            |
 
-`CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu; kelas wajib punya minimal satu admin. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+`FORBIDDEN` bila sasarannya admin, termasuk diri sendiri: admin hanya bisa mengeluarkan anggota biasa. Untuk keluar sendiri, pakai `POST /classes/{classId}/leave`. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+
+`GET /api/v1/classes/{classId}/bans`
+
+Daftar orang yang diblokir dari kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100). Dipakai untuk halaman kelola anggota, supaya admin bisa membuka blokir.
+
+| Hal                | Isi                                                                               |
+| ------------------ | --------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas (termasuk kelas yang diarsipkan)                                      |
+| Body               | Tidak ada                                                                         |
+| Respons berhasil   | 200 dengan `{ "data": ClassBanListItemDto[], "meta": ListMeta }`                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                      |
+| Tipe               | `ClassBanListItemDto` (`src/types/api/class-member.ts`), `ListMeta` (`common.ts`) |
+
+Contoh satu isi `data`:
+
+```json
+{
+  "classId": "8f1c...",
+  "userId": "user-2",
+  "reason": "Spam di materi",
+  "createdAt": "2026-11-20T03:00:00.000Z",
+  "name": "Budi"
+}
+```
 
 `POST /api/v1/classes/{classId}/bans`
 
@@ -668,20 +774,20 @@ Mengeluarkan anggota sekaligus memblokirnya.
 ```
 
 1. `reason` opsional, maksimal 500 karakter. String kosong atau hanya spasi disimpan sebagai `null`, bukan string kosong.
-2. `CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
-3. Blokir yang menunjuk orang yang sama di kelas yang sama hanya punya satu baris; memblokir ulang memperbarui alasannya.
+2. `FORBIDDEN` bila sasarannya admin, termasuk diri sendiri. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+3. Yang bisa diblokir hanya anggota. Orang yang sudah diblokir otomatis bukan anggota lagi, jadi memblokirnya sekali lagi dijawab `NOT_FOUND`.
 
 `DELETE /api/v1/classes/{classId}/bans/{userId}`
 
 Membuka blokir sehingga orang itu bisa bergabung lagi. Tidak mengembalikan keanggotaannya; ia harus `join` sendiri.
 
-| Hal                | Isi                                      |
-| ------------------ | ---------------------------------------- |
-| Siapa yang boleh   | Admin kelas                              |
-| Body               | Tidak ada                                |
-| Respons berhasil   | 200 dengan `{ "data": null }`            |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                |
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                   |
+| Body               | Tidak ada                                                                     |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                                 |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (kelas sudah diarsipkan) |
+| Tipe               | Tidak ada                                                                     |
 
 Tidak ada URL untuk menaikkan anggota menjadi admin atau menurunkannya. Admin baru hanya lewat undangan (F3).
 
@@ -707,15 +813,56 @@ Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu 
 
 1. `color` dan `textColor` wajib kode heksadesimal 6 digit, misalnya `#f5c542`.
 2. `logoUrl`, `backgroundUrl`, dan `bannerUrl` opsional: tautan http atau https, maksimal 2048 karakter, boleh `null` untuk menghapus.
-3. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
+3. **Tema selalu dikirim lengkap.** Body menggantikan seluruh tema yang tersimpan, jadi isian yang tidak dikirim ikut terhapus. Contohnya, bila hanya `color` dan `textColor` yang dikirim, logo, background, dan banner lama hilang. Kirim kembali kelima isian setiap kali menyimpan formulir tema.
+4. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
 
-Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `inviteCode`, dan `memberLimit`; ia tidak pernah menyentuh style.
+`DELETE /api/v1/classes/{classId}/theme`
+
+Mengembalikan tema kelas ke bawaan (`style: null`), untuk tema yang disalahgunakan. Berlaku juga untuk kelas yang diarsipkan.
+
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Superadmin                               |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`         |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`   |
+
+Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `memberLimit`, dan kode undangan baru; ia tidak pernah menyentuh style.
+
+### Arsip dan hapus kelas
+
+`POST /api/v1/classes/{classId}/archive`
+
+Mengarsipkan kelas, misalnya setelah semester selesai. Isi kelas tetap bisa dibaca anggota, tetapi semua perubahan dijawab `CONFLICT`. Arsip tidak bisa dibatalkan.
+
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                   |
+| Body               | Tidak ada                                                                     |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto` dengan `status: "archived"`                  |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (kelas sudah diarsipkan) |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                        |
+
+`DELETE /api/v1/classes/{classId}`
+
+Menghapus kelas beserta seluruh isinya (anggota, subkelas, materi, jadwal, tugas) secara permanen. Tidak bisa dibatalkan.
+
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Superadmin                               |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200 dengan `{ "data": null }`            |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                |
+
+Admin kelas tidak bisa menghapus kelas; ia hanya bisa mengarsipkannya.
 
 ### Subkelas (F7)
 
 `POST /api/v1/classes/{classId}/subclasses`
 
-Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
+Membuat subkelas baru di dalam kelas. `name` wajib, 1 sampai 150 karakter setelah spasi di tepi dibuang. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
 
 | Hal                | Isi                                                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -725,9 +872,22 @@ Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
 | Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
 
+Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
+
+```json
+{
+  "id": "3f9a...",
+  "classId": "8f1c...",
+  "name": "Basis Data",
+  "description": "Kuliah Selasa pagi",
+  "createdAt": "2026-11-20T03:00:00.000Z",
+  "updatedAt": "2026-11-20T03:00:00.000Z"
+}
+```
+
 `PATCH /api/v1/subclasses/{subclassId}`
 
-Mengubah isi suatu subkelas di dalam kelas.
+Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`. Aturan `name` dan `description` sama dengan saat membuat; `description: null` atau `""` mengosongkan deskripsi.
 
 | Hal                | Isi                                                                                      |
 | ------------------ | ---------------------------------------------------------------------------------------- |
@@ -739,7 +899,7 @@ Mengubah isi suatu subkelas di dalam kelas.
 
 `DELETE /api/v1/subclasses/{subclassId}`
 
-Menghapus subkelas dari dalam kelas.
+Menghapus subkelas dari dalam kelas, beserta materi, jadwal, tugas, dan PJ-nya. Foto materi dihapus sedikit demi sedikit lebih dulu, jadi subkelas dengan banyak foto butuh waktu lebih lama, tetapi aksi lain di kelas itu tidak ikut tertahan.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -799,19 +959,75 @@ Mengambil daftar penanggung jawab (PJ) pada suatu subkelas (berhalaman, query op
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                |
 | Tipe               | `SubclassPjItemDto` (`src/types/api/subclass.ts`), `ListMeta` (`common.ts`) |
 
+Contoh satu isi `data` (`SubclassPjItemDto`):
+
+```json
+{
+  "subclassId": "3f9a...",
+  "userId": "user-1",
+  "name": "Budi",
+  "image": null,
+  "createdAt": "2026-11-20T03:00:00.000Z"
+}
+```
+
 ### Materi (F8)
+
+Materi ada dua jenis:
+
+1. **Foto**, diunggah langsung dan disimpan di tabel `materials`. Maksimal 5 MB, hanya JPG, PNG, WEBP, atau GIF.
+2. **Tautan**, untuk video dan semua berkas lain (PDF, slide, folder Drive, YouTube, dan sebagainya).
 
 `POST /api/v1/subclasses/{subclassId}/materials`
 
-Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan minimal salah satu dari `fileUrl` atau `linkUrl` harus diisi.
+Menambahkan materi baru. URL-nya sama untuk kedua jenis; yang membedakan adalah bentuk body.
 
-| Hal                | Isi                                                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                   |
-| Body               | `{ "title": "Judul materi", "fileUrl"?: "alamat lokasi file", "linkUrl"?: "https://...", "fileName"?: "Nama file", "fileSize"?: 1024 }` |
-| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                                                          |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
-| Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
+| Hal                | Isi                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                        |
+| Body tautan (JSON) | `{ "title": "Rekaman kuliah 1", "linkUrl": "https://..." }`, keduanya wajib                                  |
+| Body foto          | `multipart/form-data`: field `title` (teks) dan field `file` (satu foto)                                     |
+| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                               |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                     |
+| Tipe               | `MaterialDto`, `CreateMaterialInput`, `MAX_PHOTO_SIZE`, `ALLOWED_PHOTO_TYPES` di `src/types/api/material.ts` |
+
+Contoh `data` untuk materi foto:
+
+```json
+{
+  "id": "5d2e...",
+  "subclassId": "3f9a...",
+  "uploadedBy": "user-1",
+  "title": "Catatan papan tulis",
+  "fileUrl": "http://localhost:3000/api/v1/subclasses/3f9a.../materials/5d2e.../photo",
+  "fileType": "image/png",
+  "linkUrl": null,
+  "fileName": "papan.png",
+  "fileSize": 204800,
+  "createdAt": "2026-12-06T03:00:00.000Z",
+  "updatedAt": "2026-12-06T03:00:00.000Z"
+}
+```
+
+1. Materi tautan: `fileUrl`, `fileType`, `fileName`, dan `fileSize` bernilai `null`.
+2. `title` maksimal 150 karakter. `linkUrl` wajib http atau https, maksimal 2048 karakter.
+3. Foto lebih dari 5 MB, kosong, atau berjenis lain (termasuk video, PDF, dan SVG) dijawab `VALIDATION_ERROR` pada field `file`. Body unggahan yang jauh melebihi batas langsung dijawab `PAYLOAD_TOO_LARGE` tanpa dibaca sampai habis.
+4. Izin diperiksa sebelum body dibaca, jadi yang bukan admin atau PJ langsung mendapat `FORBIDDEN` walau fotonya belum terkirim penuh.
+5. Contoh unggah foto dari frontend: `const isi = new FormData(); isi.append("title", judul); isi.append("file", foto); fetch(url, { method: "POST", body: isi })`. Jangan mengisi header `Content-Type` sendiri; browser yang mengisinya.
+
+`GET /api/v1/subclasses/{subclassId}/materials/{materialId}/photo`
+
+Menampilkan foto materi. Response-nya gambar itu sendiri, bukan JSON, jadi `fileUrl` bisa langsung dipakai di `<img src>`.
+
+| Hal                | Isi                                                                        |
+| ------------------ | -------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin                                    |
+| Body               | Tidak ada                                                                  |
+| Respons berhasil   | 200, isi foto dengan `Content-Type` sesuai jenisnya                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` (dalam bentuk JSON seperti biasa) |
+| Tipe               | Tidak ada                                                                  |
+
+`NOT_FOUND` juga dijawab bila materinya berupa tautan, bukan foto.
 
 `DELETE /api/v1/subclasses/{subclassId}/materials/{materialId}`
 
@@ -955,7 +1171,7 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `POST /api/v1/subclasses/{subclassId}/assignments`
 
-Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan reminderTimes maksimal 2 jadwal `createdBy` diambil dari sesi, tidak pernah dari body.
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. Semua tanggal harus di antara tahun 1970 dan 2037, karena kolomnya bertipe `TIMESTAMP`. Pecahan detik dibuang sebelum divalidasi dan disimpan, jadi `10:00:00.600Z` menjadi `10:00:00.000Z`. `createdBy` diambil dari sesi, tidak pernah dari body.
 
 | Hal                | Isi                                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -967,7 +1183,7 @@ Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu.
 
 `PATCH /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
 
-Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
+Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan sebagai riwayat; batas 2 jadwal hanya berlaku untuk pengingat yang belum terkirim.
 
 | Hal                | Isi                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1031,11 +1247,13 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 
 Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.
 
+`endpoint` wajib https dan harus berasal dari layanan push browser: `fcm.googleapis.com` (Chrome), `updates.push.services.mozilla.com` (Firefox), `web.push.apple.com` atau `*.push.apple.com` (Safari), atau `*.notify.windows.com` (Edge). Panjang `endpoint` maksimal 512 karakter. Endpoint yang dibuat `pushManager.subscribe()` di browser selalu memenuhi syarat ini.
+
 | Hal                | Isi                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login                                                                         |
-| Body               | `{ "endpoint": "https://push.example.test/sub/abc123", "p256dh": "...", "auth": "..." }`          |
-| Respons berhasil   | 201 dengan `data: PushSubscriptionDto`                                                            |
+| Body               | `{ "endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "p256dh": "...", "auth": "..." }`    |
+| Respons berhasil   | 201 dengan `data: PushSubscriptionDto` untuk langganan baru, 200 bila endpoint sudah terdaftar    |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `CONFLICT` (endpoint sudah terdaftar atas nama pengguna lain) |
 | Tipe               | `PushSubscriptionDto`, `SubscribePushInput` di `src/types/api/push-subscription.ts`               |
 
@@ -1046,7 +1264,7 @@ Menghentikan langganan notifikasi web push untuk perangkat milik pengguna yang s
 | Hal                | Isi                                                            |
 | ------------------ | -------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login                                      |
-| Body               | `{ "endpoint": "https://push.example.test/sub/abc123" }`       |
+| Body               | `{ "endpoint": "https://fcm.googleapis.com/fcm/send/abc123" }` |
 | Respons berhasil   | 200 dengan `{ "data": null }`                                  |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`                |
 | Tipe               | `UnsubscribePushInput` di `src/types/api/push-subscription.ts` |
@@ -1116,7 +1334,7 @@ Aturan body:
 
 1. `title` wajib, 1–150 karakter setelah spasi di tepi dibuang.
 2. `imageUrl` wajib, tautan http atau https, maksimal 2048 karakter.
-3. `isActive` dan `sortOrder` opsional. Bila tidak dikirim, nilai awal database yang dipakai (`isActive: true`, `sortOrder: 0`), bukan tebakan controller.
+3. `isActive` dan `sortOrder` opsional; `sortOrder` bilangan bulat 0 sampai 1.000.000. Bila tidak dikirim, nilai awal database yang dipakai (`isActive: true`, `sortOrder: 0`), bukan tebakan controller.
 
 `PATCH /api/v1/posters/{posterId}`
 
@@ -1158,7 +1376,7 @@ Mengubah urutan tampilan semua poster sekaligus.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                              |
 | Tipe               | `ReorderPostersInput` di `src/types/api/poster.ts`                                        |
 
-1. `items` wajib berisi minimal satu baris, tiap baris `id` dan `sortOrder` bilangan bulat minimal 0.
+1. `items` wajib berisi 1 sampai 100 baris, tiap baris `id` dan `sortOrder` bilangan bulat 0 sampai 1.000.000.
 2. `VALIDATION_ERROR` bila satu poster muncul lebih dari sekali dalam satu kiriman; tidak ada baris yang ditulis karena pemeriksaan ini dilakukan sebelum transaksi dibuka.
 3. `NOT_FOUND` bila ada `id` yang tidak ada. Seluruh perubahan ditulis dalam satu transaksi, jadi tidak ada posisi yang berubah sebagian.
 

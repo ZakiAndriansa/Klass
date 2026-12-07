@@ -4,16 +4,19 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { classMembers } from "@/server/db/schema/class";
-import { subclassPj, subclasses } from "@/server/db/schema/subclass";
+import { materials, subclassPj, subclasses } from "@/server/db/schema/subclass";
 import { ConflictError } from "@/server/http/errors";
 
-import { lockClass } from "./membership";
+import { lockEditableClass, lockSubclassForContent } from "./membership";
 import { paginate, isDuplicateEntry, type Pagination, type Transaction } from "./query";
 
 type NewSubclass = Pick<typeof subclasses.$inferInsert, "classId" | "name" | "description">;
 // Yang boleh diubah setelah subkelas dibuat. `description: null` mengosongkan deskripsi.
 type SubclassChanges = Partial<Omit<NewSubclass, "classId">>;
 type Pj = typeof subclassPj.$inferSelect;
+
+/** Jumlah baris materi yang dihapus per putaran saat menghapus subkelas. */
+const HAPUS_PER_PUTARAN = 20;
 
 const pjFilter = (subclassId: string, userId: string) =>
   and(eq(subclassPj.subclassId, subclassId), eq(subclassPj.userId, userId));
@@ -86,7 +89,7 @@ export const subclassModel = {
     pjUserIds: readonly Pj["userId"][] = [],
   ) {
     return db.transaction(async (transaksi) => {
-      if (!(await lockClass(transaksi, classId))) return null;
+      if (!(await lockEditableClass(transaksi, classId))) return null;
       const [hasil] = await transaksi
         .insert(subclasses)
         .values({ classId, name, description })
@@ -105,6 +108,7 @@ export const subclassModel = {
   // Mengubah nama, deskripsi, atau keduanya. Yang tidak dikirim tidak disentuh.
   async update(classId: string, subclassId: string, { name, description }: SubclassChanges) {
     return db.transaction(async (transaksi) => {
+      if (!(await lockEditableClass(transaksi, classId))) return null;
       const perubahan = { name, description };
       if (Object.values(perubahan).some((nilai) => nilai !== undefined)) {
         await transaksi
@@ -116,9 +120,26 @@ export const subclassModel = {
     });
   },
 
+  /**
+   * Menghapus subkelas beserta isinya. Foto materi dihapus lebih dulu, 20 baris per
+   * transaksi pendek, supaya aksi lain di kelas yang sama tidak tertahan lama oleh
+   * penghapusan data foto yang bisa ratusan MB.
+   */
   async remove(classId: string, subclassId: string) {
+    for (;;) {
+      const terhapus = await db.transaction(async (transaksi) => {
+        if (!(await lockSubclassForContent(transaksi, subclassId))) return 0;
+        const [hapus] = await transaksi
+          .delete(materials)
+          .where(eq(materials.subclassId, subclassId))
+          .limit(HAPUS_PER_PUTARAN);
+        return hapus.affectedRows;
+      });
+      if (terhapus < HAPUS_PER_PUTARAN) break;
+    }
+
     return db.transaction(async (transaksi) => {
-      if (!(await lockClass(transaksi, classId))) {
+      if (!(await lockEditableClass(transaksi, classId))) {
         return false;
       }
 
@@ -166,7 +187,7 @@ export const subclassModel = {
 
   async assignPj(classId: string, subclassId: string, userId: string) {
     return db.transaction(async (transaksi) => {
-      if (!(await lockClass(transaksi, classId))) return null;
+      if (!(await lockEditableClass(transaksi, classId))) return null;
       if (!(await readSubclass(transaksi, subclassId, classId))) return null;
       const jumlahPj = await transaksi.$count(subclassPj, eq(subclassPj.subclassId, subclassId));
       if (jumlahPj >= 2) throw new ConflictError("Subkelas ini sudah punya 2 PJ.");
@@ -179,7 +200,7 @@ export const subclassModel = {
 
   async unassignPj(classId: string, subclassId: string, userId: string) {
     return db.transaction(async (transaksi) => {
-      if (!(await lockClass(transaksi, classId))) return false;
+      if (!(await lockEditableClass(transaksi, classId))) return false;
       if (!(await readSubclass(transaksi, subclassId, classId))) return false;
       const [hasil] = await transaksi.delete(subclassPj).where(pjFilter(subclassId, userId));
       return hasil.affectedRows > 0;

@@ -1,9 +1,13 @@
 import { z } from "zod";
 
 export const updateProfileSchema = z.object({
-  name: z.string().trim().min(3, "Nama minimal 3 karakter.").max(50, "Nama maksimal 50 karakter."),
+  name: z
+    .string({ error: "Nama wajib diisi." })
+    .trim()
+    .min(3, "Nama minimal 3 karakter.")
+    .max(50, "Nama maksimal 50 karakter."),
   image: z
-    .url({ protocol: /^https?$/ })
+    .url({ protocol: /^https?$/, error: "URL avatar harus diawali http:// atau https://." })
     .max(2048, "URL avatar maksimal 2048 karakter.")
     .nullable()
     .optional(),

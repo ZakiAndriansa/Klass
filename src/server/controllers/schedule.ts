@@ -40,6 +40,10 @@ export async function createSchedule(subclassId: string, bodyInput: unknown): Pr
     endTime: input.endTime,
   });
 
+  if (!getline) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
   return toScheduleDto(getline);
 }
 

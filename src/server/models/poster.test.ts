@@ -50,10 +50,10 @@ describe("posterModel", () => {
         { id: "dua", sortOrder: 1 },
       ]),
     ).resolves.toBe(true);
-    expect(query.mock.calls.slice(2, 4).map(([, params]) => params)).toEqual([
-      [2, "satu"],
-      [1, "dua"],
-    ]);
+    // Semua urutan diubah dengan satu UPDATE.
+    expect(executedSql().filter((sql) => sql.startsWith("update"))).toHaveLength(1);
+    expect(executedSql()[2]).toContain("case `posters`.`id` when ? then ? when ? then ? end");
+    expect(query.mock.calls[2][1]).toEqual(["satu", 2, "dua", 1, "satu", "dua"]);
     expect(executedSql().at(-1)).toBe("commit");
   });
 
@@ -79,14 +79,8 @@ describe("posterModel", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("membatalkan perubahan urutan pertama jika penulisan berikutnya gagal", async () => {
-    queueResults(
-      writeResult,
-      readResult(["satu"], ["dua"]),
-      writeResult,
-      new Error("gagal"),
-      writeResult,
-    );
+  it("membatalkan transaksi jika penulisan urutan gagal", async () => {
+    queueResults(writeResult, readResult(["satu"], ["dua"]), new Error("gagal"), writeResult);
 
     await expect(
       posterModel.reorder([

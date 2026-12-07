@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireAuth } from "@/server/auth";
 import { UnauthorizedError } from "@/server/http/errors";
-import { classMemberModel } from "@/server/models/class-member";
-import { classModel } from "@/server/models/class";
+import { accessModel } from "@/server/models/access";
 import { subclassModel } from "@/server/models/subclass";
 
 import {
   readClassAccess,
   requireClassAdmin,
   requireClassMember,
+  requireSubclassAdmin,
   requireSubclassManager,
   requireSubclassMember,
 } from "./class";
@@ -22,20 +22,15 @@ import {
  * dan orang luar (termasuk admin kelas lain dan yang di-ban, karena keduanya bukan anggota).
  */
 vi.mock("@/server/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("@/server/models/class", () => ({ classModel: { findById: vi.fn() } }));
-vi.mock("@/server/models/class-member", () => ({ classMemberModel: { findMember: vi.fn() } }));
-vi.mock("@/server/models/subclass", () => ({
-  subclassModel: { findById: vi.fn(), findPj: vi.fn(), listIdsByPj: vi.fn() },
+vi.mock("@/server/models/access", () => ({
+  accessModel: { forClass: vi.fn(), forSubclass: vi.fn() },
 }));
+vi.mock("@/server/models/subclass", () => ({ subclassModel: { listIdsByPj: vi.fn() } }));
 
 type Peran = "superadmin" | "admin" | "pj" | "pjLain" | "anggota" | "orangLuar";
 type StatusKelas = "pending" | "active" | "rejected" | "archived";
 
 const waktu = new Date("2026-11-20T03:00:00Z");
-
-// Tipe hasil beberapa fungsi model tidak menyebut `null`, padahal nilainya bisa `null`
-// bila barisnya tidak ada. Pembantu ini dipakai supaya tiruannya boleh mengembalikan `null`.
-const atauNull = <T>(nilai: T | null) => nilai as T;
 
 /** Menyiapkan keadaan: siapa yang login, dan seperti apa kelasnya. */
 function sebagai(
@@ -53,7 +48,8 @@ function sebagai(
     } as Awaited<ReturnType<typeof requireAuth>>);
   }
 
-  vi.mocked(classModel.findById).mockResolvedValue(
+  type BarisKelas = NonNullable<Awaited<ReturnType<typeof accessModel.forClass>>>;
+  const dataKelas =
     kelas === null
       ? null
       : ({
@@ -61,34 +57,31 @@ function sebagai(
           name: "Kelas A",
           status: kelas.status ?? "active",
           isListed: kelas.isListed ?? true,
-        } as Awaited<ReturnType<typeof classModel.findById>>),
-  );
+        } as BarisKelas["classData"]);
 
-  const role = peran === "admin" ? "admin" : "member";
   const anggota = ["admin", "pj", "pjLain", "anggota"].includes(peran);
-  vi.mocked(classMemberModel.findMember).mockResolvedValue(
-    atauNull(anggota ? { classId: "kelas-a", userId: `u-${peran}`, role, createdAt: waktu } : null),
-  );
+  const role: BarisKelas["role"] = anggota ? (peran === "admin" ? "admin" : "member") : null;
 
-  vi.mocked(subclassModel.findById).mockImplementation(async (id) =>
-    atauNull(
-      id === "sub-a"
-        ? {
+  vi.mocked(accessModel.forClass).mockResolvedValue(
+    dataKelas ? { classData: dataKelas, role } : null,
+  );
+  // "pj" memegang sub-a; "pjLain" memegang subkelas lain di kelas yang sama.
+  vi.mocked(accessModel.forSubclass).mockImplementation(async (id) =>
+    id === "sub-a" && dataKelas
+      ? {
+          subclass: {
             id: "sub-a",
             classId: "kelas-a",
             name: "Basis Data",
             description: null,
             createdAt: waktu,
             updatedAt: waktu,
-          }
-        : null,
-    ),
-  );
-  // "pj" memegang sub-a; "pjLain" memegang subkelas lain di kelas yang sama.
-  vi.mocked(subclassModel.findPj).mockImplementation(async (subclassId, userId) =>
-    atauNull(
-      subclassId === "sub-a" && userId === "u-pj" ? { subclassId, userId, createdAt: waktu } : null,
-    ),
+          },
+          classData: dataKelas,
+          role,
+          isPj: peran === "pj",
+        }
+      : null,
   );
   vi.mocked(subclassModel.listIdsByPj).mockImplementation(async (_classId, userId) =>
     userId === "u-pj" ? ["sub-a"] : userId === "u-pjLain" ? ["sub-b"] : [],
@@ -151,7 +144,7 @@ describe("requireClassMember (melihat isi kelas)", () => {
   it("yang belum login mendapat 401 walaupun kelasnya tidak ada", async () => {
     sebagai("tanpaLogin", null);
     expect(await status(() => requireClassMember("tidak-ada"))).toBe(401);
-    expect(classModel.findById).not.toHaveBeenCalled();
+    expect(accessModel.forClass).not.toHaveBeenCalled();
   });
 });
 
@@ -235,6 +228,59 @@ describe("requireSubclassManager (mengelola materi, jadwal, tugas)", () => {
   it("PJ tidak bisa mengubah subkelas di kelas yang diarsipkan (409)", async () => {
     sebagai("pj", { status: "archived" });
     expect(await status(() => requireSubclassManager("sub-a"))).toBe(409);
+  });
+});
+
+describe("requireSubclassAdmin (mengatur subkelas dan PJ-nya)", () => {
+  it.each<[Peran | "tanpaLogin", number]>([
+    ["tanpaLogin", 401],
+    ["superadmin", 403],
+    ["admin", 200],
+    ["pj", 403],
+    ["pjLain", 403],
+    ["anggota", 403],
+    ["orangLuar", 403],
+  ])("%s -> %i", async (peran, harapan) => {
+    sebagai(peran);
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(harapan);
+  });
+
+  it("mengembalikan subkelas, kelas, dan peran admin bila lolos", async () => {
+    sebagai("admin");
+    await expect(requireSubclassAdmin("sub-a")).resolves.toMatchObject({
+      user: { id: "u-admin" },
+      classData: { id: "kelas-a" },
+      subclass: { id: "sub-a" },
+      role: "admin",
+    });
+  });
+
+  it("subkelas yang tidak ada dijawab 404", async () => {
+    sebagai("admin");
+    expect(await status(() => requireSubclassAdmin("tidak-ada"))).toBe(404);
+  });
+
+  it("orang luar kelas tidak terdaftar mendapat pesan yang sama dengan subkelas tidak ada", async () => {
+    sebagai("orangLuar", { isListed: false });
+    await expect(requireSubclassAdmin("sub-a")).rejects.toMatchObject({
+      status: 404,
+      message: "Subkelas tidak ditemukan.",
+    });
+  });
+
+  it("superadmin tetap 403 di kelas yang tidak terdaftar", async () => {
+    sebagai("superadmin", { isListed: false });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(403);
+  });
+
+  it("menolak mengubah subkelas di kelas yang diarsipkan dengan 409", async () => {
+    sebagai("admin", { status: "archived" });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(409);
+  });
+
+  it("anggota biasa tetap 403 di kelas yang diarsipkan, bukan 409", async () => {
+    sebagai("anggota", { status: "archived" });
+    expect(await status(() => requireSubclassAdmin("sub-a"))).toBe(403);
   });
 });
 

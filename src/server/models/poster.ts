@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, inArray, type SQL } from "drizzle-orm";
+import { asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { posters } from "@/server/db/schema/website";
@@ -81,9 +81,15 @@ export const posterModel = {
         .for("update");
       if (tersedia.length !== ids.length) return false;
 
-      for (const { id, sortOrder } of urutan) {
-        await transaksi.update(posters).set({ sortOrder }).where(eq(posters.id, id));
-      }
+      // Satu UPDATE untuk semua poster, bukan satu UPDATE per poster.
+      const nilaiBaru = sql.join(
+        urutan.map(({ id, sortOrder }) => sql`when ${id} then ${sortOrder}`),
+        sql` `,
+      );
+      await transaksi
+        .update(posters)
+        .set({ sortOrder: sql`case ${posters.id} ${nilaiBaru} end` })
+        .where(inArray(posters.id, ids));
       return true;
     });
   },

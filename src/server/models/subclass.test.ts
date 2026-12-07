@@ -34,6 +34,9 @@ const kelas = [
 ];
 // Urutan kolom mengikuti definisi tabel: id, class_id, name, description, created_at, updated_at.
 const subkelas = ["subkelas", "kelas", "Basis Data", null, sampleTime, sampleTime];
+// Putaran hapus foto materi saat subkelas dihapus: tidak ada foto, atau subkelasnya sudah tidak ada.
+const tanpaFoto = [writeResult, readResult(["active"]), noChange, writeResult];
+const subkelasHilang = [writeResult, readResult(), writeResult];
 const subkelasBerdeskripsi = [
   "subkelas",
   "kelas",
@@ -153,7 +156,13 @@ describe("subclassModel", () => {
   });
 
   it("mengubah nama dan deskripsi sekaligus", async () => {
-    queueResults(writeResult, writeResult, readResult(subkelasBerdeskripsi), writeResult);
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      writeResult,
+      readResult(subkelasBerdeskripsi),
+      writeResult,
+    );
 
     const hasil = await subclassModel.update("kelas", "subkelas", {
       name: "Basis Data",
@@ -175,7 +184,13 @@ describe("subclassModel", () => {
   });
 
   it("mengubah deskripsi saja tanpa menyentuh nama", async () => {
-    queueResults(writeResult, writeResult, readResult(subkelasBerdeskripsi), writeResult);
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      writeResult,
+      readResult(subkelasBerdeskripsi),
+      writeResult,
+    );
 
     await subclassModel.update("kelas", "subkelas", {
       description: "Materi dan tugas Basis Data semester 3.",
@@ -193,7 +208,7 @@ describe("subclassModel", () => {
   });
 
   it("mengosongkan deskripsi bila dikirim null", async () => {
-    queueResults(writeResult, writeResult, readResult(subkelas), writeResult);
+    queueResults(writeResult, readResult(kelas), writeResult, readResult(subkelas), writeResult);
 
     const hasil = await subclassModel.update("kelas", "subkelas", { description: null });
 
@@ -205,7 +220,7 @@ describe("subclassModel", () => {
   });
 
   it("tidak menjalankan UPDATE bila tidak ada yang diubah", async () => {
-    queueResults(writeResult, readResult(subkelas), writeResult);
+    queueResults(writeResult, readResult(kelas), readResult(subkelas), writeResult);
 
     await expect(subclassModel.update("kelas", "subkelas", {})).resolves.toMatchObject({
       id: "subkelas",
@@ -214,7 +229,7 @@ describe("subclassModel", () => {
   });
 
   it("mengembalikan null bila subkelas yang diubah tidak ada di kelas itu", async () => {
-    queueResults(writeResult, noChange, readResult(), writeResult);
+    queueResults(writeResult, readResult(kelas), noChange, readResult(), writeResult);
 
     await expect(
       subclassModel.update("kelas", "subkelas-lain", { name: "Nama Baru" }),
@@ -223,6 +238,7 @@ describe("subclassModel", () => {
 
   it("berhasil menghapus subkelas dari kelas yang benar", async () => {
     queueResults(
+      ...tanpaFoto,
       writeResult, // Mulai transaksi
       readResult(kelas), // Kelas ditemukan
       readResult(subkelas), // Subkelas ditemukan
@@ -244,6 +260,7 @@ describe("subclassModel", () => {
 
   it("tidak menghapus jika kelas tidak ditemukan", async () => {
     queueResults(
+      ...subkelasHilang,
       writeResult,
       readResult(), // Kelas tidak ditemukan
       writeResult,
@@ -252,11 +269,12 @@ describe("subclassModel", () => {
     const hasil = await subclassModel.remove("kelas-salah", "subkelas");
 
     expect(hasil).toBe(false);
-    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+    expect(executedSql().some((sql) => sql.startsWith("delete from `subclasses`"))).toBe(false);
   });
 
   it("tidak menghapus jika subkelas tidak ditemukan", async () => {
     queueResults(
+      ...tanpaFoto,
       writeResult,
       readResult(kelas),
       readResult(), // Subkelas tidak ditemukan
@@ -266,11 +284,12 @@ describe("subclassModel", () => {
     const hasil = await subclassModel.remove("kelas", "subkelas-salah");
 
     expect(hasil).toBe(false);
-    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+    expect(executedSql().some((sql) => sql.startsWith("delete from `subclasses`"))).toBe(false);
   });
 
   it("tidak menghapus subkelas milik kelas lain", async () => {
     queueResults(
+      ...tanpaFoto,
       writeResult,
       readResult(kelas),
       readResult(), // Tidak ada subkelas yang cocok dengan kedua ID
@@ -280,11 +299,12 @@ describe("subclassModel", () => {
     const hasil = await subclassModel.remove("kelas", "subkelas-kelas-lain");
 
     expect(hasil).toBe(false);
-    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+    expect(executedSql().some((sql) => sql.startsWith("delete from `subclasses`"))).toBe(false);
   });
 
   it("membatalkan transaksi jika DELETE mengalami error", async () => {
     queueResults(
+      ...tanpaFoto,
       writeResult,
       readResult(kelas),
       readResult(subkelas),
@@ -300,12 +320,47 @@ describe("subclassModel", () => {
   });
 
   it("mengembalikan false jika DELETE tidak menghapus baris", async () => {
-    queueResults(writeResult, readResult(kelas), readResult(subkelas), noChange, writeResult);
+    queueResults(
+      ...tanpaFoto,
+      writeResult,
+      readResult(kelas),
+      readResult(subkelas),
+      noChange,
+      writeResult,
+    );
 
     const hasil = await subclassModel.remove("kelas", "subkelas");
 
     expect(hasil).toBe(false);
     expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("menghapus foto materi per 20 baris sebelum menghapus subkelasnya", async () => {
+    const duaPuluhBaris = [{ affectedRows: 20, insertId: 0 }, []];
+    queueResults(
+      writeResult,
+      readResult(["active"]),
+      duaPuluhBaris,
+      writeResult,
+      ...tanpaFoto,
+      writeResult,
+      readResult(kelas),
+      readResult(subkelas),
+      writeResult,
+      writeResult,
+    );
+
+    await expect(subclassModel.remove("kelas", "subkelas")).resolves.toBe(true);
+    const hapusFoto = executedSql().filter((sql) => sql.startsWith("delete from `materials`"));
+    expect(hapusFoto).toHaveLength(2);
+    expect(hapusFoto[0]).toContain("limit ?");
+  });
+
+  it("menolak menghapus subkelas di kelas yang sudah diarsipkan", async () => {
+    queueResults(writeResult, readResult(["archived"]), writeResult);
+
+    await expect(subclassModel.remove("kelas", "subkelas")).rejects.toMatchObject({ status: 409 });
+    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
   });
 
   it("mengambil ID subkelas yang dipegang seorang PJ di satu kelas", async () => {
