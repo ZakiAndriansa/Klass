@@ -299,10 +299,19 @@ Diputuskan Zaki. Rinciannya di `docs/laporan-optimasi.md`.
 
 Diputuskan untuk frontend (Aqil). Menutup dua catatan "Belum diputuskan" sebelumnya (18 November dan 4 Desember).
 
-| Keputusan | Alasan |
-| --- | --- |
+| Keputusan                                                                                                                                                                                                                                                                                                              | Alasan                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tema kelas (`ClassStyle`) dipetakan ke variabel lokal `.kelas-*` (`--kelas-aksen`, `--kelas-aksen-teks`, `--kelas-aksen-lembut`, `--kelas-aksen-garis`, `--kelas-latar-gambar`) pada `.kelas-page` dan `.kelas-kartu`; `logoUrl` & `bannerUrl` dirender di hero/kartu, dan `backgroundUrl` dilapisi wash kertas 90–94% | Menjaga identitas visual kertas Klass tetap konsisten, menjamin keterbacaan teks, dan langsung memanfaatkan pemeriksaan kontras WCAG ≥ 4,5:1 (`contrastRatio`) di dialog "Atur tema" sebelum dikirim ke `PATCH /classes/{classId}/theme` |
-| Undangan admin diterima secara eksplisit lewat kartu konfirmasi (`KartuUndanganAdminSaya`) di `/dashboard` dan `/classes`, bukan diam-diam otomatis saat login | Penerima tahu persis kelas mana yang mengundangnya sebelum mengambil tanggung jawab sebagai admin, dan tetap terlihat baik saat mendarat di `/dashboard` maupun `/classes` |
+| Undangan admin diterima secara eksplisit lewat kartu konfirmasi (`KartuUndanganAdminSaya`) di `/dashboard` dan `/classes`, bukan diam-diam otomatis saat login                                                                                                                                                         | Penerima tahu persis kelas mana yang mengundangnya sebelum mengambil tanggung jawab sebagai admin, dan tetap terlihat baik saat mendarat di `/dashboard` maupun `/classes`                                                               |
+
+## 7 Desember 2026: status dan catatan jadwal
+
+Diputuskan Zaki. Migrasi `0006_jadwal_status_catatan`.
+
+| Keputusan                                                                                          | Alasan                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kolom `schedules.status` berupa enum `offline`, `online`, `hybrid`, wajib terisi, bawaan `offline` | Pilihan tetap membuat frontend bisa menampilkan lencana dan menyaring jadwal dengan konsisten. Nilai bawaan membuat jadwal lama dan form yang belum mengirim `status` tetap berjalan |
+| Kolom `schedules.note` bertipe TEXT, boleh kosong, maksimal 250 karakter                           | Tempat keterangan bebas seperti nomor ruangan atau tautan rapat. Batas 250 dijaga Zod dan juga CHECK `schedules_note_length_check` di database                                       |
 
 ## Ditunda
 

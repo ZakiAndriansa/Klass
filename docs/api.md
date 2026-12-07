@@ -1081,17 +1081,24 @@ Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `startTime` dan `endTime` selalu memakai format `HH:MM` (24 jam, dua digit, misalnya `"08:00"`), baik pada kiriman body maupun pada respons `ScheduleDto`. Format satu digit seperti `"8:00"` atau dengan detik seperti `"08:00:00"` ditolak dengan `VALIDATION_ERROR`.
 
+Dua field keterangan berlaku di semua endpoint jadwal:
+
+| Field    | Nilai                                    | Keterangan                                                                                                                  |
+| -------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `status` | `"offline"`, `"online"`, atau `"hybrid"` | Selalu terisi. Bila tidak dikirim saat membuat jadwal, nilainya `"offline"`. Jadwal lama sebelum fitur ini juga `"offline"` |
+| `note`   | teks maksimal 250 karakter, atau `null`  | Keterangan bebas, misalnya nomor ruangan atau tautan rapat. Teks kosong atau hanya spasi disimpan sebagai `null`            |
+
 `POST /api/v1/subclasses/{subclassId}/schedules`
 
 Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), `startTime` dan `endTime` berformat `HH:MM`, dan `endTime` harus setelah `startTime` pada hari yang sama.
 
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
-| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40" }`             |
-| Respons berhasil   | 201 dengan `data: ScheduleDto`                                           |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`      |
+| Hal                | Isi                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                     |
+| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40", "status"?: "hybrid", "note"?: "Ruang C.302" }` |
+| Respons berhasil   | 201 dengan `data: ScheduleDto`                                                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                  |
+| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`                                       |
 
 ```json
 {
@@ -1101,6 +1108,8 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
     "weekday": 1,
     "startTime": "08:00",
     "endTime": "09:40",
+    "status": "hybrid",
+    "note": "Ruang C.302; yang daring lewat tautan Meet di grup kelas",
     "createdAt": "2026-11-20T03:00:00.000Z",
     "updatedAt": "2026-11-20T03:00:00.000Z"
   }
@@ -1109,15 +1118,15 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
 
 `PATCH /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
 
-Mengubah hari atau jam jadwal di dalam subkelas tertentu. Minimal satu field harus dikirim.
+Mengubah hari, jam, status, atau catatan jadwal di dalam subkelas tertentu. Minimal satu field harus dikirim. Field yang tidak dikirim tidak berubah; kirim `"note": null` untuk menghapus catatan.
 
-| Hal                | Isi                                                                      |
-| ------------------ | ------------------------------------------------------------------------ |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
-| Body               | `{ "weekday"?: 2, "startTime"?: "10:00", "endTime"?: "11:40" }`          |
-| Respons berhasil   | 200 dengan `data: ScheduleDto`                                           |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
-| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`      |
+| Hal                | Isi                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                               |
+| Body               | `{ "weekday"?: 2, "startTime"?: "10:00", "endTime"?: "11:40", "status"?: "online", "note"?: null }` |
+| Respons berhasil   | 200 dengan `data: ScheduleDto`                                                                      |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                            |
+| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`                                 |
 
 `DELETE /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
 

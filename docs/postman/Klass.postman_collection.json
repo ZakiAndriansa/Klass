@@ -1897,7 +1897,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"weekday\": 1,\n  \"startTime\": \"08:00\",\n  \"endTime\": \"09:40\"\n}",
+              "raw": "{\n  \"weekday\": 1,\n  \"startTime\": \"08:00\",\n  \"endTime\": \"09:40\",\n  \"status\": \"hybrid\",\n  \"note\": \"Ruang C.302; yang daring lewat tautan Meet di grup kelas\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1984,7 +1984,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"weekday\": 3,\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:40\"\n}",
+              "raw": "{\n  \"weekday\": 3,\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:40\",\n  \"status\": \"online\",\n  \"note\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
