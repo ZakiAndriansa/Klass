@@ -76,6 +76,10 @@ export async function createAssignment(
     waktuPengingat,
   );
 
+  if (!getline) {
+    throw new NotFoundError("Subkelas tidak ditemukan.");
+  }
+
   const reminders = await assignmentModel.listReminders(getline.id);
   return toAssignmentDetailDto(getline, reminders);
 }

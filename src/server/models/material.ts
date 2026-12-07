@@ -1,10 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { materials, subclasses } from "@/server/db/schema/subclass";
 import { ValidationError } from "@/server/http/errors";
 
+import { lockSubclassForContent } from "./membership";
 import { paginate, type Pagination } from "./query";
 
 type Material = typeof materials.$inferSelect;
@@ -69,7 +70,7 @@ async function listMaterials(filter: SQL, halaman: Pagination) {
       .select(kolomMateri)
       .from(materials)
       .where(filter)
-      .orderBy(desc(materials.createdAt), asc(materials.id))
+      .orderBy(desc(materials.createdAt), desc(materials.id))
       .limit(limit)
       .offset(offset),
   );
@@ -121,6 +122,7 @@ export const materialModel = {
   }: NewMaterial) {
     ensureHasSource(fileUrl, linkUrl, Boolean(fileData));
     return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return null;
       const [hasil] = await transaksi
         .insert(materials)
         .values({
@@ -148,6 +150,7 @@ export const materialModel = {
     { title, fileUrl, linkUrl, fileName, fileSize }: MaterialChanges,
   ) {
     return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return null;
       const filter = materialFilter(subclassId, id);
       const [materi] = await transaksi
         .select(kolomMateri)
@@ -172,7 +175,10 @@ export const materialModel = {
   },
 
   async remove(subclassId: string, id: string) {
-    const [hasil] = await db.delete(materials).where(materialFilter(subclassId, id));
-    return hasil.affectedRows > 0;
+    return db.transaction(async (transaksi) => {
+      if (!(await lockSubclassForContent(transaksi, subclassId))) return false;
+      const [hasil] = await transaksi.delete(materials).where(materialFilter(subclassId, id));
+      return hasil.affectedRows > 0;
+    });
   },
 };

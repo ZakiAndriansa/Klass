@@ -75,7 +75,8 @@ export const reorderPostersSchema = z.object({
       }),
       { error: "items wajib berupa daftar poster." },
     )
-    .min(1, "Daftar urutan minimal berisi satu poster."),
+    .min(1, "Daftar urutan minimal berisi satu poster.")
+    .max(100, "Daftar urutan maksimal 100 poster."),
 });
 export type ReorderPostersInput = z.infer<typeof reorderPostersSchema>;
 

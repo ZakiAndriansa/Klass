@@ -86,6 +86,6 @@ describe("pushSubscriptionModel", () => {
     queueResults(noChange);
 
     await expect(pushSubscriptionModel.remove("anggota", endpoint)).resolves.toBe(false);
-    expect(query.mock.calls[0][1]).toEqual(["anggota", endpoint, endpoint]);
+    expect(query.mock.calls[0][1]).toEqual(["anggota", endpoint]);
   });
 });

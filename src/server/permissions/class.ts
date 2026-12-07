@@ -2,8 +2,8 @@ import "server-only";
 
 import { requireAuth, type Session } from "@/server/auth";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/server/http/errors";
-import { classMemberModel } from "@/server/models/class-member";
-import { classModel } from "@/server/models/class";
+import { accessModel } from "@/server/models/access";
+import type { classModel } from "@/server/models/class";
 import { subclassModel } from "@/server/models/subclass";
 import type { ClassRole } from "@/types/api/class-access";
 
@@ -49,19 +49,23 @@ const MESSAGE_NOT_MANAGER = "Hanya admin kelas atau PJ subkelas ini yang boleh m
  * Siapa pengguna ini di kelas tersebut. Tidak menolak yang bukan anggota;
  * penolakan dilakukan fungsi `require...` di bawah.
  */
-async function loadAccess(classId: string, pengguna?: User): Promise<ClassAccess> {
+async function loadAccess(classId: string): Promise<ClassAccess> {
   // Login diperiksa paling dulu, supaya yang belum login selalu mendapat 401.
-  const user = pengguna ?? (await requireAuth());
+  const user = await requireAuth();
+  const baris = await accessModel.forClass(classId, user.id);
+  return toAccess(user, baris?.classData, baris?.role);
+}
 
-  const kelas = await classModel.findById(classId);
+function toAccess(
+  user: User,
+  kelas: ClassRow | undefined,
+  role: ClassRole | null | undefined,
+): ClassAccess {
   // Pengajuan yang belum disetujui atau ditolak belum menjadi kelas.
   if (!kelas || kelas.status === "pending" || kelas.status === "rejected") {
     throw new NotFoundError(MESSAGE_NOT_FOUND);
   }
-
-  const anggota = await classMemberModel.findMember(classId, user.id);
-
-  return { user, classData: kelas, role: anggota?.role ?? null };
+  return { user, classData: kelas, role: role ?? null };
 }
 
 /** Kelas yang tidak terdaftar dianggap tidak ada bagi orang luar. */
@@ -117,11 +121,11 @@ export async function requireClassAdmin(
  * PJ subkelas ITU. PJ subkelas lain di kelas yang sama tidak boleh.
  */
 export async function requireSubclassManager(subclassId: string, opsi: PermissionOptions = {}) {
-  const { akses, subkelas } = await loadSubclassAccess(subclassId);
+  const { akses, subkelas, isPj } = await loadSubclassAccess(subclassId);
 
-  if (akses.role !== "admin") {
-    const pj = await subclassModel.findPj(subclassId, akses.user.id);
-    if (!pj) throw new ForbiddenError(MESSAGE_NOT_MANAGER);
+  // PJ hanya berarti selama ia masih anggota kelas itu.
+  if (akses.role !== "admin" && !(akses.role === "member" && isPj)) {
+    throw new ForbiddenError(MESSAGE_NOT_MANAGER);
   }
   ensureEditable(akses.classData, opsi);
 
@@ -153,19 +157,19 @@ export async function requireSubclassMember(subclassId: string) {
 async function loadSubclassAccess(subclassId: string) {
   const user = await requireAuth();
 
-  const subkelas = await subclassModel.findById(subclassId);
-  if (!subkelas) throw new NotFoundError("Subkelas tidak ditemukan.");
+  const baris = await accessModel.forSubclass(subclassId, user.id);
+  if (!baris) throw new NotFoundError("Subkelas tidak ditemukan.");
 
   let akses: ClassAccess;
   try {
-    akses = ensureCanView(await loadAccess(subkelas.classId, user));
+    akses = ensureCanView(toAccess(user, baris.classData, baris.role));
   } catch (galat) {
     // Kelasnya tidak boleh diketahui, maka subkelasnya juga tidak.
     if (galat instanceof NotFoundError) throw new NotFoundError("Subkelas tidak ditemukan.");
     throw galat;
   }
 
-  return { akses, subkelas };
+  return { akses, subkelas: baris.subclass, isPj: baris.isPj };
 }
 
 /**

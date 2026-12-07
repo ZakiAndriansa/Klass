@@ -12,23 +12,28 @@ import {
   uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
-export const posters = mysqlTable("posters", {
-  id: varchar("id", { length: 36 })
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
+export const posters = mysqlTable(
+  "posters",
+  {
+    id: varchar("id", { length: 36 })
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
 
-  title: varchar("title", { length: 150 }).notNull(),
+    title: varchar("title", { length: 150 }).notNull(),
 
-  imageUrl: varchar("image_url", { length: 2048 }).notNull(),
+    imageUrl: varchar("image_url", { length: 2048 }).notNull(),
 
-  isActive: boolean("is_active").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
 
-  sortOrder: int("sort_order").notNull().default(0),
+    sortOrder: int("sort_order").notNull().default(0),
 
-  createdAt: timestamp("created_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
 
-  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
-});
+    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+  },
+  // Poster aktif untuk pengunjung, urut `sortOrder`.
+  (table) => [index("posters_active_sort_idx").on(table.isActive, table.sortOrder)],
+);
 
 export const pushSubscriptions = mysqlTable(
   "push_subscriptions",

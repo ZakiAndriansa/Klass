@@ -5,19 +5,25 @@ import { z } from "zod";
  */
 export const createSubclassSchema = z.object({
   name: z
-    .string()
+    .string({ error: "Nama subkelas wajib berupa teks." })
     .trim()
     .min(1, "Nama subkelas tidak boleh kosong.")
     .max(150, "Nama subkelas maksimal 150 karakter."),
   description: z
-    .string()
+    .string({ error: "Deskripsi harus berupa teks." })
     .trim()
     .max(125, "Deskripsi maksimal 125 karakter.")
     .transform((val) => (val === "" ? null : val))
     .nullable()
     .optional(),
   pjUserIds: z
-    .array(z.string().trim().min(1, "ID pengguna tidak boleh kosong."))
+    .array(
+      z
+        .string({ error: "ID pengguna harus berupa teks." })
+        .trim()
+        .min(1, "ID pengguna tidak boleh kosong."),
+      { error: "pjUserIds harus berupa daftar ID pengguna." },
+    )
     .max(2, "PJ awal maksimal 2 orang.")
     .optional()
     .default([]),
@@ -31,13 +37,13 @@ export type CreateSubclassInput = z.infer<typeof createSubclassSchema>;
 export const updateSubclassSchema = z
   .object({
     name: z
-      .string()
+      .string({ error: "Nama subkelas wajib berupa teks." })
       .trim()
       .min(1, "Nama subkelas tidak boleh kosong.")
       .max(150, "Nama subkelas maksimal 150 karakter.")
       .optional(),
     description: z
-      .string()
+      .string({ error: "Deskripsi harus berupa teks." })
       .trim()
       .max(125, "Deskripsi maksimal 125 karakter.")
       .transform((val) => (val === "" ? null : val))
@@ -54,7 +60,10 @@ export type UpdateSubclassInput = z.infer<typeof updateSubclassSchema>;
  * SKEMA ZOD (POST /api/v1/subclasses/[subclassId]/pj)
  */
 export const assignPjSchema = z.object({
-  userId: z.string().trim().min(1, "User ID tidak boleh kosong."),
+  userId: z
+    .string({ error: "ID pengguna wajib diisi." })
+    .trim()
+    .min(1, "ID pengguna tidak boleh kosong."),
 });
 
 export type AssignPjInput = z.infer<typeof assignPjSchema>;

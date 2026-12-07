@@ -232,7 +232,16 @@ export const classMemberModel = {
   },
 
   async listAdminInvites(email: string, halaman: Pagination) {
-    const filter = and(eq(classAdminInvites.email, email), eq(classAdminInvites.status, "pending"));
+    // Undangan ke kelas yang sudah diarsipkan tidak bisa diterima, jadi tidak ditampilkan.
+    const kelasAktif = db
+      .select({ id: classes.id })
+      .from(classes)
+      .where(eq(classes.status, "active"));
+    const filter = and(
+      eq(classAdminInvites.email, email),
+      eq(classAdminInvites.status, "pending"),
+      inArray(classAdminInvites.classId, kelasAktif),
+    );
     return paginate(halaman, db.$count(classAdminInvites, filter), (limit, offset) =>
       db
         .select({

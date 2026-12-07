@@ -71,15 +71,14 @@ export const pushSubscriptionModel = {
   },
 
   async remove(userId: string, endpoint: string) {
-    const [hasil] = await db
-      .delete(pushSubscriptions)
-      .where(
-        and(
-          eq(pushSubscriptions.userId, userId),
-          eq(pushSubscriptions.endpoint, endpoint),
-          sql`cast(${pushSubscriptions.endpoint} as binary) = cast(${endpoint} as binary)`,
-        ),
-      );
+    const [hasil] = await db.delete(pushSubscriptions).where(
+      and(
+        eq(pushSubscriptions.userId, userId),
+        // Kolom `endpoint` ber-collation `utf8mb4_bin` (migrasi 0005), jadi `=` sudah
+        // membedakan huruf besar dan kecil, dan indeks uniknya tetap terpakai.
+        eq(pushSubscriptions.endpoint, endpoint),
+      ),
+    );
     return hasil.affectedRows > 0;
   },
 };

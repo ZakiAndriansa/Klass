@@ -8,11 +8,13 @@ import {
   classRequestQuerySchema,
   classStyleSchema,
   createClassSchema,
+  listedClassQuerySchema,
   myClassRequestQuerySchema,
   rejectClassRequestSchema,
   updateClassSchema,
   type ClassDto,
   type ClassRequestDto,
+  type ListedClassDto,
   type MyClassDto,
 } from "@/types/api/class";
 import { paginationSchema, type ListMeta } from "@/types/api/common";
@@ -57,6 +59,27 @@ export async function listMyClasses(
   };
 }
 
+/**
+ * Daftar kelas terdaftar (aktif dan `isListed`) untuk dicari lalu dimasuki lewat
+ * `POST /classes/{classId}/join` tanpa kode. Siapa yang boleh: semua pengguna yang login.
+ */
+export async function listListedClasses(
+  searchParams: URLSearchParams,
+): Promise<{ items: ListedClassDto[]; meta: ListMeta }> {
+  await requireAuth();
+  const { page, limit, q } = listedClassQuerySchema.parse(Object.fromEntries(searchParams));
+  const { rows, total } = await classModel.listPublic({ page, limit }, q);
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      style: (row.style as ListedClassDto["style"]) ?? null,
+    })),
+    meta: { page, limit, total },
+  };
+}
+
 /**Info kelas beserta anggota di dalamnya */
 export async function getClass(classId: string): Promise<MyClassDto> {
   const { classData, role } = await requireClassMember(classId);
@@ -82,6 +105,10 @@ export async function listClassRequests(
   return {
     items: rows.map(({ classData, requesterName }) => ({
       ...toClassDto(classData),
+      // Kode undangan hanya ditampilkan selama pengajuan menunggu. Setelah kelas aktif,
+      // kodenya dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti.
+      // Tanpa ini, pengaju yang sudah keluar tetap melihat kode terbaru dan bisa masuk lagi.
+      inviteCode: classData.status === "pending" ? (classData.inviteCode ?? null) : null,
       requesterName: requesterName ?? null,
     })),
     meta: { page, limit, total },
@@ -109,6 +136,10 @@ export async function listMyClassRequests(
   return {
     items: rows.map(({ classData, requesterName }) => ({
       ...toClassDto(classData),
+      // Kode undangan hanya ditampilkan selama pengajuan menunggu. Setelah kelas aktif,
+      // kodenya dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti.
+      // Tanpa ini, pengaju yang sudah keluar tetap melihat kode terbaru dan bisa masuk lagi.
+      inviteCode: classData.status === "pending" ? (classData.inviteCode ?? null) : null,
       requesterName: requesterName ?? null,
     })),
     meta: { page, limit, total },
@@ -193,7 +224,7 @@ export async function deleteClass(classId: string): Promise<null> {
 export async function resetClassTheme(classId: string): Promise<ClassDto> {
   await requireSuperadmin();
 
-  const row = await classModel.updateSettings(classId, { style: null });
+  const row = await classModel.updateSettings(classId, { style: null }, { allowArchived: true });
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
   return toClassDto(row);

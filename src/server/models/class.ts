@@ -8,7 +8,7 @@ import { materials, subclasses } from "@/server/db/schema/subclass";
 import { ConflictError, ValidationError } from "@/server/http/errors";
 
 import { generateInviteCode, sameInviteCode } from "./invite-code";
-import { lockClass } from "./membership";
+import { lockClass, lockEditableClass } from "./membership";
 import { paginate, isDuplicateEntry, type Pagination, type Transaction } from "./query";
 
 type ClassRow = typeof classes.$inferSelect;
@@ -132,7 +132,7 @@ export const classModel = {
         .from(classes)
         .leftJoin(users, eq(classes.createdBy, users.id))
         .where(filter)
-        .orderBy(desc(classes.createdAt), asc(classes.id))
+        .orderBy(desc(classes.createdAt), desc(classes.id))
         .limit(limit)
         .offset(offset),
     );
@@ -185,9 +185,10 @@ export const classModel = {
   async updateSettings(
     id: string,
     { name, isListed, memberLimit, style, regenerateInviteCode }: ClassSettings,
+    { allowArchived = false }: { allowArchived?: boolean } = {},
   ) {
     return db.transaction(async (transaksi) => {
-      const kelas = await lockClass(transaksi, id);
+      const kelas = await (allowArchived ? lockClass : lockEditableClass)(transaksi, id);
       if (!kelas) return null;
 
       const perubahan = { name, isListed, memberLimit, style };

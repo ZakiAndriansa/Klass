@@ -7,6 +7,9 @@ import { classModel } from "./class";
 import {
   getConnection,
   countResult,
+  executedSql,
+  queueResults,
+  readResult,
   writeResult,
   query,
   release,
@@ -308,6 +311,27 @@ describe("classModel", () => {
       expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/),
       idKelas,
     ]);
+  });
+
+  it("menolak mengubah pengaturan bila kelas sudah diarsipkan saat transaksi berjalan", async () => {
+    const arsip = barisDariMySQL(idKelas);
+    arsip[3] = "archived";
+    queueResults(writeResult, readResult(arsip), writeResult);
+
+    await expect(classModel.updateSettings(idKelas, { name: "Baru" })).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(executedSql().some((sql) => sql.startsWith("update"))).toBe(false);
+  });
+
+  it("tetap boleh mengosongkan tema kelas yang diarsipkan bila allowArchived", async () => {
+    const arsip = barisDariMySQL(idKelas);
+    arsip[3] = "archived";
+    queueResults(writeResult, readResult(arsip), writeResult, readResult(arsip), writeResult);
+
+    await expect(
+      classModel.updateSettings(idKelas, { style: null }, { allowArchived: true }),
+    ).resolves.toMatchObject({ status: "archived" });
   });
 
   it("membuat pengajuan privat dengan kode buatan server dan batas anggota", async () => {

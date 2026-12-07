@@ -70,6 +70,21 @@ export const myClassRequestQuerySchema = paginationSchema.extend({
 export type MyClassRequestQuery = z.infer<typeof myClassRequestQuerySchema>;
 
 /**
+ * SKEMA ZOD QUERY (GET /api/v1/listed-classes)
+ *
+ * Daftar kelas terdaftar yang bisa dimasuki tanpa kode. `q` mencari di nama kelas;
+ * kosong berarti semua.
+ */
+export const listedClassQuerySchema = paginationSchema.extend({
+  q: z
+    .string({ error: "Kata pencarian harus berupa teks." })
+    .trim()
+    .max(50, "Kata pencarian maksimal 50 karakter.")
+    .optional(),
+});
+export type ListedClassQuery = z.infer<typeof listedClassQuerySchema>;
+
+/**
  * SKEMA ZOD (POST /api/v1/class-requests/[requestId]/reject)
  *
  * Alasan wajib diisi karena pengaju membacanya untuk tahu apa yang harus
@@ -161,3 +176,9 @@ export type ClassDto = {
 export type MyClassDto = ClassDto & { role: ClassRole | null };
 
 export type ClassRequestDto = ClassDto & { requesterName: string | null };
+
+/**
+ * Kelas terdaftar untuk daftar "cari kelas". Sengaja ringkas: kode undangan, batas
+ * anggota, dan data pengaju tidak ikut karena pembacanya belum tentu anggota.
+ */
+export type ListedClassDto = { id: string; name: string; style: ClassStyle | null };

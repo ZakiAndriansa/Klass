@@ -7,11 +7,19 @@ import { z } from "zod";
 const BATAS_AWAL = Date.parse("1970-01-02T00:00:00Z");
 const BATAS_AKHIR = Date.parse("2038-01-01T00:00:00Z");
 
+/**
+ * Kolom TIMESTAMP tidak menyimpan pecahan detik, dan MySQL membulatkannya ke atas atau
+ * ke bawah. Pecahannya dibuang di sini supaya yang disimpan sama dengan yang divalidasi;
+ * tanpa ini, pengingat 10:00:00.600 tersimpan sebagai 10:00:01 dan bisa sama dengan tenggat.
+ */
 const isoDatetime = (pesan: string) =>
-  z.iso.datetime({ offset: true, error: pesan }).refine((nilai) => {
-    const waktu = Date.parse(nilai);
-    return waktu >= BATAS_AWAL && waktu < BATAS_AKHIR;
-  }, "Tanggal harus di antara tahun 1970 dan 2037.");
+  z.iso
+    .datetime({ offset: true, error: pesan })
+    .refine((nilai) => {
+      const waktu = Date.parse(nilai);
+      return waktu >= BATAS_AWAL && waktu < BATAS_AKHIR;
+    }, "Tanggal harus di antara tahun 1970 dan 2037.")
+    .transform((nilai) => new Date(Math.floor(Date.parse(nilai) / 1000) * 1000).toISOString());
 
 const toSeconds = (tanggal: string) => Math.floor(new Date(tanggal).getTime() / 1000);
 

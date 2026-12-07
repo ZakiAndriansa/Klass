@@ -426,6 +426,8 @@ describe("classMemberModel", () => {
     });
     // harus digabung sama tabel classes biar dapet nama kelasnya
     expect(executedSql()[1]).toContain("inner join `classes`");
-    expect(query.mock.calls[1][1]).toEqual(["a@example.com", "pending", 10]);
+    // undangan ke kelas yang diarsipkan tidak ikut, karena tidak bisa diterima
+    expect(executedSql()[0]).toContain("select `id` from `classes` where `classes`.`status` = ?");
+    expect(query.mock.calls[1][1]).toEqual(["a@example.com", "pending", "active", 10]);
   });
 });
