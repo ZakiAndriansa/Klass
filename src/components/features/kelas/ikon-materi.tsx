@@ -1,21 +1,21 @@
-import { FileText, Link2, NotebookPen, Presentation, Video } from "lucide-react";
+import { FileText, Image as ImageIcon, Link2, Presentation, Video } from "lucide-react";
 
-import type { JenisMateri } from "./data-contoh";
+import type { JenisMateri } from "./tipe";
 
 export const labelJenisMateri: Record<JenisMateri, string> = {
+  foto: "Foto",
   pdf: "PDF",
   video: "Video",
-  tautan: "Tautan",
   slide: "Slide",
-  catatan: "Catatan",
+  tautan: "Tautan",
 };
 
 const ikonJenis = {
+  foto: ImageIcon,
   pdf: FileText,
   video: Video,
-  tautan: Link2,
   slide: Presentation,
-  catatan: NotebookPen,
+  tautan: Link2,
 } as const;
 
 export function IkonMateri({ jenis, size = 16 }: { jenis: JenisMateri; size?: number }) {

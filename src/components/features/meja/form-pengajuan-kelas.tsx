@@ -1,177 +1,218 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import {
-  Checkbox,
   Field,
   FieldError,
-  FieldGroup,
   FieldHint,
   FieldInput,
   FieldLabel,
-  FieldSelect,
-  FieldTextarea,
   FormStack,
-  Radio,
+  Toggle,
 } from "@/components/shared/form";
 import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
+import { api, ApiError } from "@/lib/api-client";
+import type { ClassDto } from "@/types/api/class";
 
-import { jenisKelompok } from "./data-contoh";
-
-/**
- * Formulir pengajuan kelas baru.
- *
- * Hanya tampil di keadaan onboarding, karena pengajuan kelas adalah langkah
- * sekali pakai: setelah kelas disetujui, formulir ini tidak lagi jadi isi
- * utama Meja.
- *
- * Slug diturunkan dari nama kelas, jadi pengguna tidak perlu memikirkan URL.
- *
- * TODO(api): kirim ke controller pengajuan. Sekarang hanya validasi di layar,
- * memberi toast, lalu mengosongkan formulir.
- */
-function jadikanSlug(nama: string) {
-  return nama
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+function pesanField(details: unknown, field: string): string | null {
+  if (!details || typeof details !== "object") return null;
+  const nilai = (details as Record<string, unknown>)[field];
+  if (!Array.isArray(nilai) || nilai.length === 0) return null;
+  return typeof nilai[0] === "string" ? nilai[0] : null;
 }
 
-export function FormPengajuanKelas({ idAwal = "ajuan" }: { idAwal?: string }) {
+/**
+ * Formulir pengajuan kelas baru (`POST /api/v1/classes`).
+ *
+ * Field mengikuti `createClassSchema` di backend:
+ * - `name` (3–50 karakter, wajib)
+ * - `isListed` (tampil di daftar kelas terdaftar atau privat)
+ * - `memberLimit` (opsional, 1–10.000; kosong = tanpa batas)
+ *
+ * Kode undangan (`XXXX-XXXX`) dibuat otomatis oleh server saat pengajuan
+ * tersimpan. Setelah disetujui superadmin di Loket, pengaju otomatis menjadi
+ * admin kelas tersebut.
+ */
+export function FormPengajuanKelas({
+  idAwal = "ajuan",
+  saatBerhasil,
+  saatBatal,
+}: {
+  idAwal?: string;
+  saatBerhasil?: (kelas: ClassDto) => void;
+  saatBatal?: () => void;
+}) {
+  const router = useRouter();
   const [nama, setNama] = useState("");
-  const [deskripsi, setDeskripsi] = useState("");
-  const [salah, setSalah] = useState(false);
+  const [isListed, setIsListed] = useState(true);
+  const [memberLimit, setMemberLimit] = useState("");
+  const [mengirim, setMengirim] = useState(false);
+  const [salahNama, setSalahNama] = useState<string | null>(null);
+  const [salahBatas, setSalahBatas] = useState<string | null>(null);
+  const [galat, setGalat] = useState<string | null>(null);
   const { daftar: toast, tampilkan, tutup } = useToast();
 
-  const slug = jadikanSlug(nama);
   const idNama = `${idAwal}-nama`;
+  const idBatas = `${idAwal}-batas`;
+  const idTerdaftar = `${idAwal}-terdaftar`;
 
-  function kirim(e: React.FormEvent<HTMLFormElement>) {
+  const namaRapi = nama.trim();
+  const batasRapi = memberLimit.trim();
+
+  async function kirim(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (!nama.trim() || !slug) {
-      setSalah(true);
+    setSalahNama(null);
+    setSalahBatas(null);
+    setGalat(null);
+
+    if (namaRapi.length < 3 || namaRapi.length > 50) {
+      setSalahNama("Nama kelas harus terdiri dari 3 sampai 50 karakter.");
       return;
     }
 
-    setSalah(false);
-    setNama("");
-    setDeskripsi("");
-    tampilkan(`Pengajuan "${nama.trim()}" terkirim. Menunggu tinjauan superadmin.`, "sukses");
+    let batasNilai: number | null = null;
+    if (batasRapi !== "") {
+      const angka = Number(batasRapi);
+      if (!Number.isInteger(angka) || angka < 1 || angka > 10000) {
+        setSalahBatas("Batas anggota harus bilangan bulat antara 1 sampai 10.000.");
+        return;
+      }
+      batasNilai = angka;
+    }
+
+    setMengirim(true);
+
+    try {
+      const { data } = await api<ClassDto>("/classes", {
+        method: "POST",
+        body: JSON.stringify({
+          name: namaRapi,
+          isListed,
+          memberLimit: batasNilai,
+        }),
+      });
+
+      setNama("");
+      setMemberLimit("");
+      setIsListed(true);
+      router.refresh();
+
+      if (saatBerhasil) {
+        saatBerhasil(data);
+      } else {
+        tampilkan(
+          `Pengajuan "${data.name}" terkirim${data.inviteCode ? ` (kode awal: ${data.inviteCode})` : ""}. Menunggu tinjauan superadmin.`,
+          "sukses",
+        );
+      }
+    } catch (kesalahan) {
+      if (kesalahan instanceof ApiError) {
+        const pNama = pesanField(kesalahan.details, "name");
+        const pBatas = pesanField(kesalahan.details, "memberLimit");
+        if (pNama) setSalahNama(pNama);
+        if (pBatas) setSalahBatas(pBatas);
+        if (!pNama && !pBatas) setGalat(kesalahan.message);
+      } else {
+        setGalat("Tidak bisa menghubungi server. Coba lagi.");
+      }
+    } finally {
+      setMengirim(false);
+    }
   }
 
   return (
     <>
       <FormStack className="meja-form" onSubmit={kirim} noValidate>
-        <Field salah={salah}>
+        <Field salah={Boolean(salahNama)}>
           <FieldLabel htmlFor={idNama}>Nama kelas</FieldLabel>
           <FieldInput
             id={idNama}
-            name="nama"
+            name="name"
             type="text"
+            maxLength={50}
             value={nama}
             onChange={(e) => {
               setNama(e.target.value);
-              if (salah) setSalah(false);
+              if (salahNama) setSalahNama(null);
             }}
             placeholder="Contoh: Informatika 2024 A"
-            aria-invalid={salah || undefined}
-            aria-describedby={salah ? `${idNama}-err` : `${idNama}-hint`}
+            aria-invalid={Boolean(salahNama) || undefined}
+            aria-describedby={salahNama ? `${idNama}-err` : `${idNama}-hint`}
           />
-          {salah ? (
-            <FieldError id={`${idNama}-err`}>
-              Nama kelas wajib diisi dan harus mengandung huruf atau angka.
-            </FieldError>
+          {salahNama ? (
+            <FieldError id={`${idNama}-err`}>{salahNama}</FieldError>
           ) : (
             <FieldHint id={`${idNama}-hint`}>
-              Nama ini akan tampil di halaman jelajah kelas.
+              3–50 karakter. Kode undangan (XXXX-XXXX) dibuat otomatis oleh server.
             </FieldHint>
           )}
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor={`${idAwal}-slug`}>Alamat kelas</FieldLabel>
+        <Field salah={Boolean(salahBatas)}>
+          <FieldLabel htmlFor={idBatas}>Batas anggota (opsional)</FieldLabel>
           <FieldInput
-            id={`${idAwal}-slug`}
-            type="text"
-            value={slug ? `/classes/${slug}` : ""}
-            placeholder="/classes/…"
-            readOnly
-            aria-describedby={`${idAwal}-slug-hint`}
+            id={idBatas}
+            name="memberLimit"
+            type="number"
+            min={1}
+            max={10000}
+            value={memberLimit}
+            onChange={(e) => {
+              setMemberLimit(e.target.value);
+              if (salahBatas) setSalahBatas(null);
+            }}
+            placeholder="Kosongkan untuk tanpa batas"
+            aria-invalid={Boolean(salahBatas) || undefined}
           />
-          <FieldHint id={`${idAwal}-slug-hint`}>
-            Dibuat otomatis dari nama kelas. Bisa diubah setelah kelas jadi.
-          </FieldHint>
+          {salahBatas ? (
+            <FieldError>{salahBatas}</FieldError>
+          ) : (
+            <FieldHint>Bisa diubah lagi kapan saja di Pengaturan kelas setelah aktif.</FieldHint>
+          )}
         </Field>
 
-        <Field>
-          <FieldLabel htmlFor={`${idAwal}-jenis`}>Jenis kelompok</FieldLabel>
-          <FieldSelect id={`${idAwal}-jenis`} name="jenis" defaultValue="kuliah">
-            {jenisKelompok.map((jenis) => (
-              <option key={jenis.value} value={jenis.value}>
-                {jenis.label}
-              </option>
-            ))}
-          </FieldSelect>
-        </Field>
+        <Toggle
+          id={idTerdaftar}
+          checked={isListed}
+          onChange={(e) => setIsListed(e.target.checked)}
+          label="Tampilkan di daftar Kelas Terdaftar (bisa dicari & dimasuki tanpa kode)"
+        />
 
-        <Field>
-          <FieldLabel htmlFor={`${idAwal}-deskripsi`}>Deskripsi singkat</FieldLabel>
-          <FieldTextarea
-            id={`${idAwal}-deskripsi`}
-            name="deskripsi"
-            rows={3}
-            value={deskripsi}
-            onChange={(e) => setDeskripsi(e.target.value)}
-            placeholder="Tuliskan tujuan kelas dan aturan ringkas..."
-          />
-        </Field>
-
-        <FieldGroup>
-          <legend className="field__label">Opsi keanggotaan</legend>
-          <Checkbox
-            name="tampil-jelajah"
-            label="Tampilkan di halaman Jelajah Kelas"
-            defaultChecked
-          />
-          <Checkbox name="batasi-anggota" label="Batasi maksimal 60 anggota" />
-        </FieldGroup>
-
-        <FieldGroup>
-          <legend className="field__label">Pengingat deadline</legend>
-          <Radio
-            name="pengingat"
-            value="3d"
-            label="3 hari & 1 hari sebelum deadline"
-            defaultChecked
-          />
-          <Radio name="pengingat" value="1d" label="Hanya 1 hari sebelum deadline" />
-        </FieldGroup>
+        {galat ? <FieldError>{galat}</FieldError> : null}
 
         <div className="meja-form__aksi">
-          <TombolKertas type="submit" variant="primary" size="md">
+          <TombolKertas type="submit" variant="primary" size="md" sedangMemproses={mengirim}>
             Kirim pengajuan
           </TombolKertas>
-          <TombolKertas
-            type="button"
-            variant="ghost"
-            size="md"
-            onClick={() => {
-              setNama("");
-              setDeskripsi("");
-              setSalah(false);
-            }}
-          >
-            Kosongkan
-          </TombolKertas>
+          {saatBatal ? (
+            <TombolKertas type="button" variant="secondary" size="md" onClick={saatBatal}>
+              Batal
+            </TombolKertas>
+          ) : (
+            <TombolKertas
+              type="button"
+              variant="ghost"
+              size="md"
+              onClick={() => {
+                setNama("");
+                setMemberLimit("");
+                setIsListed(true);
+                setSalahNama(null);
+                setSalahBatas(null);
+                setGalat(null);
+              }}
+            >
+              Kosongkan
+            </TombolKertas>
+          )}
         </div>
       </FormStack>
 
-      <ToastRegion daftar={toast} saatTutup={tutup} />
+      {!saatBerhasil ? <ToastRegion daftar={toast} saatTutup={tutup} /> : null}
     </>
   );
 }

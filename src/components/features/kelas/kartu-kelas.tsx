@@ -1,87 +1,87 @@
 import Link from "next/link";
-import {
-  BookOpen,
-  Building2,
-  CalendarDays,
-  ChevronRight,
-  GraduationCap,
-  ListChecks,
-  Users,
-} from "lucide-react";
+import { Archive, CalendarDays, ChevronRight, Globe, Lock, Users } from "lucide-react";
 
-import type { KelasRingkas } from "./data-contoh";
-
-const ikonJenis = {
-  "Kelas kuliah": GraduationCap,
-  "Komunitas belajar": Users,
-  Organisasi: Building2,
-} as const;
+import { formatTanggal, gayaTemaKelas } from "./bantuan";
+import type { KelasSayaItem } from "./tipe";
 
 /**
  * Kartu folder kelas di halaman `/classes`.
  *
- * Seluruh kartu adalah satu tautan supaya area klik besar dan perilaku
- * keyboard-nya sederhana. Warna pita mengikuti warna kelas, sedangkan isi
- * (nama, jenis, progres) tetap memakai tinta yang sama.
+ * Jika kelas memiliki tema F6 (`kelas.style`), pita warna, aksen, dan logo
+ * memakai tema tersebut; jika belum diatur, kembali ke 4 aksen bawaan Klass.
  */
-export function KartuKelas({ kelas }: { kelas: KelasRingkas }) {
-  const Ikon = ikonJenis[kelas.jenis];
+export function KartuKelas({ kelas }: { kelas: KelasSayaItem }) {
+  const diarsipkan = kelas.status === "archived";
+  const labelPeran =
+    kelas.role === "admin" ? "Admin kelas" : kelas.role === "member" ? "Anggota" : "Superadmin";
 
   return (
-    <Link href={`/classes/${kelas.id}`} className={`kelas-kartu kelas-aksen--${kelas.warna}`}>
+    <Link
+      href={`/classes/${kelas.id}`}
+      className={`kelas-kartu kelas-aksen--${kelas.warna}`}
+      style={gayaTemaKelas(kelas.style)}
+    >
       <span className="kelas-kartu__pita" aria-hidden="true" />
 
       <div className="kelas-kartu__atas">
         <span className="kelas-kartu__jenis">
-          <Ikon size={15} aria-hidden="true" />
-          {kelas.jenis}
+          {kelas.isListed ? (
+            <>
+              <Globe size={15} aria-hidden="true" />
+              Kelas terdaftar
+            </>
+          ) : (
+            <>
+              <Lock size={15} aria-hidden="true" />
+              Kelas privat
+            </>
+          )}
         </span>
-        <span className="kelas-kartu__peran">{kelas.peran}</span>
+        <span className="kelas-kartu__peran">{labelPeran}</span>
       </div>
 
-      <h2 className="kelas-kartu__judul">{kelas.nama}</h2>
-      <p className="kelas-kartu__deskripsi">{kelas.deskripsi}</p>
+      <div className="kelas-kartu__identitas">
+        {kelas.style?.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={kelas.style.logoUrl}
+            alt=""
+            className="kelas-kartu__logo"
+          />
+        ) : null}
+        <h2 className="kelas-kartu__judul">{kelas.name}</h2>
+      </div>
 
       <ul className="kelas-kartu__meta">
         <li>
-          <GraduationCap size={14} aria-hidden="true" />
-          {kelas.semester} · {kelas.angkatan}
-        </li>
-        <li>
           <CalendarDays size={14} aria-hidden="true" />
-          {kelas.jadwalBerikutnya}
+          Dibuat {formatTanggal(kelas.createdAt)}
         </li>
+        {kelas.memberLimit !== null ? (
+          <li>
+            <Users size={14} aria-hidden="true" />
+            Batas {kelas.memberLimit} anggota
+          </li>
+        ) : null}
+        {diarsipkan ? (
+          <li>
+            <Archive size={14} aria-hidden="true" />
+            Diarsipkan (hanya baca)
+          </li>
+        ) : null}
       </ul>
 
-      <div className="kelas-kartu__progres">
-        <div className="kelas-kartu__progres-atas">
-          <span>Progres tugas</span>
-          <strong>{kelas.progres}%</strong>
-        </div>
-        <div
-          className="kelas-progres-bar"
-          role="progressbar"
-          aria-valuenow={kelas.progres}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={`Progres tugas ${kelas.nama}`}
-        >
-          <span style={{ width: `${kelas.progres}%` }} />
-        </div>
-      </div>
-
       <div className="kelas-kartu__kaki">
-        <span>
-          <Users size={14} aria-hidden="true" />
-          {kelas.anggota}
-        </span>
-        <span>
-          <BookOpen size={14} aria-hidden="true" />
-          {kelas.jumlahMateri} materi
-        </span>
-        <span>
-          <ListChecks size={14} aria-hidden="true" />
-          {kelas.jumlahTugas} tugas
+        <span
+          className={`kelas-lencana ${
+            diarsipkan
+              ? "kelas-lencana--netral"
+              : kelas.style
+                ? "kelas-lencana--tema"
+                : "kelas-lencana--kuning"
+          }`}
+        >
+          {diarsipkan ? "Diarsipkan" : "Aktif"}
         </span>
         <span className="kelas-kartu__buka">
           Buka

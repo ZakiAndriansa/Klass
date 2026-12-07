@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, ClipboardCheck, Clock, FileText, MapPin, Users } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Clock, FileText, Layers, Users } from "lucide-react";
 
 import { AvatarPengguna } from "@/components/shared/avatar-pengguna";
 import { Lencana } from "@/components/shared/lencana";
 import { TombolKeluar } from "@/components/shared/tombol-keluar";
 import { cn } from "@/lib/utils";
 
-import type { CatatanProfil, JadwalProfil, KelasProfil } from "./data-contoh";
+import type { CatatanProfil, JadwalProfil, KelasProfil } from "./tipe";
 import { UbahProfil } from "./ubah-profil";
 
 /* Nilai ini harus seirama dengan durasi transisi di profil.css. */
@@ -34,7 +34,6 @@ type BukuProfilProps = {
   nama: string;
   email: string;
   image: string | null;
-  /** NIM belum ada di database; ditampilkan sebagai catatan sementara. */
   nim?: string | null;
   deskripsi: string;
   isSuperadmin: boolean;
@@ -44,31 +43,7 @@ type BukuProfilProps = {
 };
 
 /**
- * Profil berbentuk buku terbuka, memakai bahasa visual yang sama dengan
- * halaman masuk: meja kertas, lembar berporos, dan punggung buku.
- *
- * Buku punya EMPAT halaman dalam dua bentangan, seperti buku sungguhan:
- *
- *   bentangan "identitas"   halaman 1 (kiri, data diri)  halaman 2 (kanan, peran)
- *   bentangan "catatan"     halaman 3 (kiri, update)     halaman 4 (kanan, shortcut)
- *
- * Secara fisik hanya ada satu lembar:
- *
- *   halaman 1  halaman dasar kiri
- *   halaman 2  sisi depan lembar  (menutup halaman kanan saat tertutup)
- *   halaman 3  sisi belakang lembar (mendarat di kiri saat dibalik)
- *   halaman 4  halaman dasar kanan (terlihat setelah lembar dibalik)
- *
- * Jadi membalik lembar sekaligus mengganti kedua halaman, persis buku asli.
- *
- * Navigasi memakai dua sticky note yang menempel di sisi luar buku, bukan
- * tombol. Posisinya tetap: Identitas di tepi kiri, Catatan di tepi kanan.
- * Yang berubah saat lembar dibalik hanya note mana yang aktif (kuning);
- * note satunya tetap menunggu di sisinya.
- *
- * Di layar sempit lembar tidak diputar secara fisik (rotasi 3D di kolom sempit
- * membuat teks tidak terbaca); halaman bentangan aktif ditumpuk, dan kedua
- * sticky note pindah ke bawah buku.
+ * Profil berbentuk buku terbuka dengan empat halaman dalam dua bentangan.
  */
 export function BukuProfil({
   nama,
@@ -182,30 +157,37 @@ export function BukuProfil({
               </h2>
             </header>
 
-            <ul className="profil-shortcut__daftar">
-              {kelas.map((item) => (
-                <li key={item.id}>
-                  <a
-                    className={cn(
-                      "profil-shortcut__tautan",
-                      `profil-shortcut__tautan--${item.warna}`,
-                    )}
-                    href={`/classes/${item.id}`}
-                  >
-                    <span className="profil-shortcut__baris">
-                      <span className="profil-shortcut__nama">{item.nama}</span>
-                      <Lencana variant={nadaPeran[item.peran]}>{item.peran}</Lencana>
-                    </span>
-                    <span className="profil-shortcut__meta">
-                      {item.anggota} anggota · {item.aktivitas}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {kelas.length > 0 ? (
+              <ul className="profil-shortcut__daftar">
+                {kelas.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      className={cn(
+                        "profil-shortcut__tautan",
+                        `profil-shortcut__tautan--${item.warna}`,
+                      )}
+                      href={`/classes/${item.id}`}
+                    >
+                      <span className="profil-shortcut__baris">
+                        <span className="profil-shortcut__nama">{item.nama}</span>
+                        <Lencana variant={nadaPeran[item.peran]}>{item.peran}</Lencana>
+                      </span>
+                      <span className="profil-shortcut__meta">
+                        {item.anggota} anggota · {item.aktivitas}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="profil-peran__catatan">
+                Kamu belum tergabung di kelas mana pun. Gabung lewat kode undangan atau jelajahi
+                kelas terdaftar di halaman Kelas.
+              </p>
+            )}
 
             <p className="profil-shortcut__kaki">
-              Kelas baru muncul di sini setelah kamu bergabung lewat kode undangan.
+              Kelas baru muncul di sini setelah kamu bergabung atau pengajuanmu disetujui.
             </p>
           </section>
 
@@ -225,21 +207,30 @@ export function BukuProfil({
                 </h2>
               </header>
 
-              <ul className="profil-peran__daftar">
-                {kelas.map((item) => (
-                  <li key={item.id} className="profil-peran__baris">
-                    <span className="profil-peran__teks">
-                      <span className="profil-peran__nama">{item.nama}</span>
-                      {item.pjSubkelas?.length ? (
-                        <span className="profil-peran__sub">PJ · {item.pjSubkelas.join(", ")}</span>
-                      ) : (
-                        <span className="profil-peran__sub">{item.anggota} anggota</span>
-                      )}
-                    </span>
-                    <Lencana variant={nadaPeran[item.peran]}>{item.peran}</Lencana>
-                  </li>
-                ))}
-              </ul>
+              {kelas.length > 0 ? (
+                <ul className="profil-peran__daftar">
+                  {kelas.map((item) => (
+                    <li key={item.id} className="profil-peran__baris">
+                      <span className="profil-peran__teks">
+                        <span className="profil-peran__nama">{item.nama}</span>
+                        {item.pjSubkelas?.length ? (
+                          <span className="profil-peran__sub">
+                            PJ · {item.pjSubkelas.join(", ")}
+                          </span>
+                        ) : (
+                          <span className="profil-peran__sub">{item.anggota} anggota</span>
+                        )}
+                      </span>
+                      <Lencana variant={nadaPeran[item.peran]}>{item.peran}</Lencana>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="profil-peran__catatan">
+                  Belum ada peran kelas yang tercatat. Mulai dengan bergabung atau mengajukan kelas
+                  baru di Meja.
+                </p>
+              )}
 
               <p className="profil-peran__catatan">
                 Peran berlaku per kelas. Kamu bisa admin di satu kelas dan anggota di kelas lain.
@@ -256,57 +247,67 @@ export function BukuProfil({
               <header className="profil-halaman__kepala">
                 <span className="profil-eyebrow">Halaman 3 · Catatan</span>
                 <h2 className="profil-halaman__judul" id="profil-catatan">
-                  Kabar terbaru
+                  Kabar &amp; riwayat
                 </h2>
               </header>
 
-              <ol className="profil-catatan__daftar">
-                {catatan.map((item) => {
-                  const Ikon = ikonCatatan[item.jenis];
-                  return (
-                    <li key={item.judul} className="profil-catatan__baris">
-                      <span className="profil-catatan__ikon" aria-hidden="true">
-                        <Ikon size={13} strokeWidth={2.2} />
-                      </span>
-                      <div>
-                        <p className="profil-catatan__judul">{item.judul}</p>
-                        <p className="profil-catatan__isi">{item.isi}</p>
-                        <span className="profil-catatan__waktu">{item.waktu}</span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              {catatan.length > 0 ? (
+                <ol className="profil-catatan__daftar">
+                  {catatan.map((item) => {
+                    const Ikon = ikonCatatan[item.jenis];
+                    return (
+                      <li key={item.id} className="profil-catatan__baris">
+                        <span className="profil-catatan__ikon" aria-hidden="true">
+                          <Ikon size={13} strokeWidth={2.2} />
+                        </span>
+                        <div>
+                          <p className="profil-catatan__judul">{item.judul}</p>
+                          <p className="profil-catatan__isi">{item.isi}</p>
+                          <span className="profil-catatan__waktu">{item.waktu}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="profil-peran__catatan">
+                  Belum ada riwayat pengajuan atau kabar terbaru dari kelasmu.
+                </p>
+              )}
 
               <div className="profil-jadwal">
                 <h3 className="profil-subjudul">Jadwal terdekat</h3>
-                <ul className="profil-jadwal__daftar">
-                  {jadwal.map((item) => (
-                    <li
-                      key={`${item.hari}-${item.jam}-${item.kelas}`}
-                      className={cn(
-                        "profil-jadwal__baris",
-                        item.terdekat && "profil-jadwal__baris--terdekat",
-                      )}
-                    >
-                      <span className="profil-jadwal__waktu">
-                        <Clock size={11} strokeWidth={2.4} aria-hidden="true" />
-                        {item.hari} · {item.jam}
-                      </span>
-                      <span className="profil-jadwal__kelas">{item.kelas}</span>
-                      <span className="profil-jadwal__ruang">
-                        <MapPin size={10} strokeWidth={2.4} aria-hidden="true" />
-                        {item.ruang}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                {jadwal.length > 0 ? (
+                  <ul className="profil-jadwal__daftar">
+                    {jadwal.map((item) => (
+                      <li
+                        key={item.id}
+                        className={cn(
+                          "profil-jadwal__baris",
+                          item.terdekat && "profil-jadwal__baris--terdekat",
+                        )}
+                      >
+                        <span className="profil-jadwal__waktu">
+                          <Clock size={11} strokeWidth={2.4} aria-hidden="true" />
+                          {item.hari} · {item.jam}
+                        </span>
+                        <span className="profil-jadwal__kelas">{item.kelas}</span>
+                        <span className="profil-jadwal__ruang">
+                          <Layers size={10} strokeWidth={2.4} aria-hidden="true" />
+                          {item.subkelas}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="profil-peran__catatan">Belum ada jadwal mingguan tercatat.</p>
+                )}
               </div>
 
               {catatanTerdekat ? (
                 <p className="profil-catatan__kaki">
-                  Berikutnya: {catatanTerdekat.kelas}, {catatanTerdekat.hari.toLowerCase()} pukul{" "}
-                  {catatanTerdekat.jam}.
+                  Berikutnya: {catatanTerdekat.subkelas} ({catatanTerdekat.kelas}),{" "}
+                  {catatanTerdekat.hari.toLowerCase()} pukul {catatanTerdekat.jam}.
                 </p>
               ) : null}
             </section>
@@ -315,9 +316,6 @@ export function BukuProfil({
           <span className="profil-buku__punggung" aria-hidden="true" />
         </article>
 
-        {/* Navigasi: sticky note di sisi buku. Sisi tetap — Identitas di kiri,
-            Catatan di kanan. Saat lembar dibalik hanya status aktifnya yang
-            berpindah, jadi tidak ada note yang melompat sisi. */}
         <nav
           className={cn("profil-postit", diIdentitas ? "is-identitas" : "is-catatan")}
           aria-label="Halaman profil"

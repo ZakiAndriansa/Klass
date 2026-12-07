@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AlurArsip, type LangkahLanding } from "@/components/features/landing/alur-arsip";
@@ -13,7 +14,9 @@ import { TanyaJawab, type FaqLanding } from "@/components/features/landing/tanya
 import { Footer } from "@/components/shared/footer";
 import { Hero } from "@/components/shared/hero";
 import { Navbar } from "@/components/shared/navbar";
+import { listPosters } from "@/server/controllers/poster";
 import { getMySession } from "@/server/controllers/session";
+import type { PosterDto } from "@/types/api/poster";
 
 export const metadata: Metadata = {
   title: { absolute: "Klass — Komunitas kelas yang rapi" },
@@ -283,7 +286,9 @@ export default function HalamanUtama() {
         <IsiMap fitur={fitur} />
         <AlurArsip langkah={langkah} />
         <PetaKelas kelas={kelasPilihan} />
-        <PapanKabar siaran={siaran} />
+        <Suspense fallback={<PapanKabar siaran={siaran} />}>
+          <PapanKabarServer />
+        </Suspense>
         <TanyaJawab faq={faq} />
         <SuratAjakan />
       </main>
@@ -297,6 +302,20 @@ export default function HalamanUtama() {
       />
     </>
   );
+}
+
+async function PapanKabarServer() {
+  await connection();
+
+  let poster: PosterDto[] = [];
+  try {
+    const hasil = await listPosters(new URLSearchParams({ status: "active", limit: "6" }));
+    poster = hasil.items;
+  } catch {
+    poster = [];
+  }
+
+  return <PapanKabar siaran={siaran} poster={poster} />;
 }
 
 /**
