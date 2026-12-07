@@ -867,17 +867,60 @@ Contoh satu isi `data` (`SubclassPjItemDto`):
 
 ### Materi (F8)
 
+Materi ada dua jenis:
+
+1. **Foto**, diunggah langsung dan disimpan di tabel `materials`. Maksimal 5 MB, hanya JPG, PNG, WEBP, atau GIF.
+2. **Tautan**, untuk video dan semua berkas lain (PDF, slide, folder Drive, YouTube, dan sebagainya).
+
 `POST /api/v1/subclasses/{subclassId}/materials`
 
-Menambahkan materi baru di dalam subkelas tertentu. `title` wajib diisi, dan minimal salah satu dari `fileUrl` atau `linkUrl` harus diisi.
+Menambahkan materi baru. URL-nya sama untuk kedua jenis; yang membedakan adalah bentuk body.
 
-| Hal                | Isi                                                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                   |
-| Body               | `{ "title": "Judul materi", "fileUrl"?: "alamat lokasi file", "linkUrl"?: "https://...", "fileName"?: "Nama file", "fileSize"?: 1024 }` |
-| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                                                          |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                |
-| Tipe               | `MaterialDto`, `CreateMaterialInput` di `src/types/api/material.ts`                                                                     |
+| Hal                | Isi                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                        |
+| Body tautan (JSON) | `{ "title": "Rekaman kuliah 1", "linkUrl": "https://..." }`, keduanya wajib                                  |
+| Body foto          | `multipart/form-data`: field `title` (teks) dan field `file` (satu foto)                                     |
+| Respons berhasil   | 201 dengan `data: MaterialDto`                                                                               |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                     |
+| Tipe               | `MaterialDto`, `CreateMaterialInput`, `MAX_PHOTO_SIZE`, `ALLOWED_PHOTO_TYPES` di `src/types/api/material.ts` |
+
+Contoh `data` untuk materi foto:
+
+```json
+{
+  "id": "5d2e...",
+  "subclassId": "3f9a...",
+  "uploadedBy": "user-1",
+  "title": "Catatan papan tulis",
+  "fileUrl": "http://localhost:3000/api/v1/subclasses/3f9a.../materials/5d2e.../photo",
+  "fileType": "image/png",
+  "linkUrl": null,
+  "fileName": "papan.png",
+  "fileSize": 204800,
+  "createdAt": "2026-12-06T03:00:00.000Z",
+  "updatedAt": "2026-12-06T03:00:00.000Z"
+}
+```
+
+1. Materi tautan: `fileUrl`, `fileType`, `fileName`, dan `fileSize` bernilai `null`.
+2. `title` maksimal 150 karakter. `linkUrl` wajib http atau https, maksimal 2048 karakter.
+3. Foto lebih dari 5 MB, kosong, atau berjenis lain (termasuk video, PDF, dan SVG) dijawab `VALIDATION_ERROR` pada field `file`.
+4. Contoh unggah foto dari frontend: `const isi = new FormData(); isi.append("title", judul); isi.append("file", foto); fetch(url, { method: "POST", body: isi })`. Jangan mengisi header `Content-Type` sendiri; browser yang mengisinya.
+
+`GET /api/v1/subclasses/{subclassId}/materials/{materialId}/photo`
+
+Menampilkan foto materi. Response-nya gambar itu sendiri, bukan JSON, jadi `fileUrl` bisa langsung dipakai di `<img src>`.
+
+| Hal                | Isi                                                                        |
+| ------------------ | -------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin                                    |
+| Body               | Tidak ada                                                                  |
+| Respons berhasil   | 200, isi foto dengan `Content-Type` sesuai jenisnya                        |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` (dalam bentuk JSON seperti biasa) |
+| Tipe               | Tidak ada                                                                  |
+
+`NOT_FOUND` juga dijawab bila materinya berupa tautan, bukan foto.
 
 `DELETE /api/v1/subclasses/{subclassId}/materials/{materialId}`
 
