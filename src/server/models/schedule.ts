@@ -10,7 +10,7 @@ import { paginate, type Pagination } from "./query";
 
 type NewSchedule = Pick<
   typeof schedules.$inferInsert,
-  "subclassId" | "weekday" | "startTime" | "endTime"
+  "subclassId" | "weekday" | "startTime" | "endTime" | "status" | "note"
 >;
 type ScheduleChanges = Partial<Omit<NewSchedule, "subclassId">>;
 
@@ -76,14 +76,14 @@ export const scheduleModel = {
     return listSchedules(inArray(schedules.subclassId, subkelasDiKelas), halaman);
   },
 
-  async create({ subclassId, weekday, startTime, endTime }: NewSchedule) {
+  async create({ subclassId, weekday, startTime, endTime, status, note }: NewSchedule) {
     ensureWeekday(weekday);
     ensureTimeOrder(startTime, endTime);
     return db.transaction(async (transaksi) => {
       if (!(await lockSubclassForContent(transaksi, subclassId))) return null;
       const [hasil] = await transaksi
         .insert(schedules)
-        .values({ subclassId, weekday, startTime, endTime })
+        .values({ subclassId, weekday, startTime, endTime, status, note })
         .$returningId();
       if (!hasil) throw new Error("ID jadwal yang baru dibuat tidak tersedia.");
       const jadwal = await readSchedule(transaksi, subclassId, hasil.id);
@@ -92,8 +92,12 @@ export const scheduleModel = {
     });
   },
 
-  async update(subclassId: string, id: string, { weekday, startTime, endTime }: ScheduleChanges) {
-    const perubahan = { weekday, startTime, endTime };
+  async update(
+    subclassId: string,
+    id: string,
+    { weekday, startTime, endTime, status, note }: ScheduleChanges,
+  ) {
+    const perubahan = { weekday, startTime, endTime, status, note };
     if (Object.values(perubahan).every((nilai) => nilai === undefined))
       return readSchedule(db, subclassId, id);
     if (weekday !== undefined) ensureWeekday(weekday);

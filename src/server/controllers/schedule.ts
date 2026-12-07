@@ -19,6 +19,8 @@ function toScheduleDto(row: ScheduleRow): ScheduleDto {
     weekday: row.weekday,
     startTime: row.startTime.slice(0, 5),
     endTime: row.endTime.slice(0, 5),
+    status: row.status,
+    note: row.note,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -38,6 +40,8 @@ export async function createSchedule(subclassId: string, bodyInput: unknown): Pr
     weekday: input.weekday,
     startTime: input.startTime,
     endTime: input.endTime,
+    status: input.status,
+    note: input.note ?? null,
   });
 
   if (!getline) {
@@ -64,6 +68,8 @@ export async function updateSchedule(
     ...(input.weekday !== undefined ? { weekday: input.weekday } : {}),
     ...(input.startTime !== undefined ? { startTime: input.startTime } : {}),
     ...(input.endTime !== undefined ? { endTime: input.endTime } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.note !== undefined ? { note: input.note } : {}),
   });
 
   if (!getline) {

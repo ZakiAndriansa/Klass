@@ -71,6 +71,8 @@ describe("jadwal controller - createSchedule", () => {
       weekday: 2,
       startTime: "08:00:00",
       endTime: "09:30:00",
+      status: "offline",
+      note: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -87,6 +89,8 @@ describe("jadwal controller - createSchedule", () => {
       weekday: 2,
       startTime: "08:00",
       endTime: "09:30",
+      status: "offline",
+      note: null,
     });
     expect(hasil).toEqual({
       id: "jad-1",
@@ -94,6 +98,8 @@ describe("jadwal controller - createSchedule", () => {
       weekday: 2,
       startTime: "08:00",
       endTime: "09:30",
+      status: "offline",
+      note: null,
       createdAt: sekarang.toISOString(),
       updatedAt: sekarang.toISOString(),
     });
@@ -174,6 +180,66 @@ describe("jadwal controller - createSchedule", () => {
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(scheduleModel.create).not.toHaveBeenCalled();
   });
+  it("meneruskan status dan catatan, dan menyimpan catatan kosong sebagai null", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.create).mockResolvedValue({
+      id: "jad-2",
+      subclassId: "sub-1",
+      weekday: 3,
+      startTime: "13:00:00",
+      endTime: "14:40:00",
+      status: "hybrid",
+      note: "Ruang C.302, tautan Meet di grup",
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await createSchedule("sub-1", {
+      weekday: 3,
+      startTime: "13:00",
+      endTime: "14:40",
+      status: "hybrid",
+      note: "  Ruang C.302, tautan Meet di grup  ",
+    });
+
+    expect(scheduleModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "hybrid", note: "Ruang C.302, tautan Meet di grup" }),
+    );
+    expect(hasil.status).toBe("hybrid");
+    expect(hasil.note).toBe("Ruang C.302, tautan Meet di grup");
+
+    vi.mocked(scheduleModel.create).mockClear();
+    await createSchedule("sub-1", {
+      weekday: 3,
+      startTime: "13:00",
+      endTime: "14:40",
+      note: "   ",
+    });
+    expect(scheduleModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "offline", note: null }),
+    );
+  });
+
+  it("menolak status di luar offline, online, hybrid dan catatan lebih dari 250 karakter", async () => {
+    await expect(
+      createSchedule("sub-1", {
+        weekday: 2,
+        startTime: "08:00",
+        endTime: "09:30",
+        status: "daring",
+      }),
+    ).rejects.toThrow("Status jadwal harus offline, online, atau hybrid.");
+    await expect(
+      createSchedule("sub-1", {
+        weekday: 2,
+        startTime: "08:00",
+        endTime: "09:30",
+        note: "a".repeat(251),
+      }),
+    ).rejects.toThrow("Catatan jadwal maksimal 250 karakter.");
+    expect(scheduleModel.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("jadwal controller - updateSchedule", () => {
@@ -190,6 +256,8 @@ describe("jadwal controller - updateSchedule", () => {
       weekday: 2,
       startTime: "08:00:00",
       endTime: "10:00:00",
+      status: "offline",
+      note: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -200,6 +268,30 @@ describe("jadwal controller - updateSchedule", () => {
     expect(scheduleModel.update).toHaveBeenCalledWith("sub-1", "jad-1", { endTime: "10:00" });
     expect(hasil.startTime).toBe("08:00");
     expect(hasil.endTime).toBe("10:00");
+  });
+
+  it("hanya mengubah status dan catatan, dan catatan null menghapus catatan", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.update).mockResolvedValue({
+      id: "jad-1",
+      subclassId: "sub-1",
+      weekday: 2,
+      startTime: "08:00:00",
+      endTime: "09:30:00",
+      status: "online",
+      note: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const hasil = await updateSchedule("sub-1", "jad-1", { status: "online", note: null });
+
+    expect(scheduleModel.update).toHaveBeenCalledWith("sub-1", "jad-1", {
+      status: "online",
+      note: null,
+    });
+    expect(hasil.status).toBe("online");
+    expect(hasil.note).toBeNull();
   });
 
   it("menolak pengubahan bila body kosong (validasi Zod)", async () => {
@@ -297,6 +389,8 @@ describe("jadwal controller - listSchedules", () => {
           weekday: 2,
           startTime: "08:00",
           endTime: "09:30",
+          status: "offline",
+          note: null,
           createdAt: sekarang,
           updatedAt: sekarang,
         },
@@ -316,6 +410,8 @@ describe("jadwal controller - listSchedules", () => {
           weekday: 2,
           startTime: "08:00",
           endTime: "09:30",
+          status: "offline",
+          note: null,
           createdAt: sekarang.toISOString(),
           updatedAt: sekarang.toISOString(),
         },
@@ -354,6 +450,8 @@ describe("jadwal controller - getSchedule", () => {
       weekday: 2,
       startTime: "08:00:00",
       endTime: "09:30:00",
+      status: "offline",
+      note: null,
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -400,6 +498,8 @@ describe("jadwal controller - listSchedulesByClass", () => {
           weekday: 2,
           startTime: "08:00:00",
           endTime: "09:30:00",
+          status: "offline",
+          note: null,
           createdAt: sekarang,
           updatedAt: sekarang,
         },
