@@ -1,17 +1,12 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, FileText, FolderOpen, Megaphone } from "lucide-react";
 
-import { Lencana } from "@/components/shared/lencana";
 import { cn } from "@/lib/utils";
 
-import type { KabarMeja, KelasMeja, Perhatian, PengajuanMeja } from "./data-contoh";
+import type { KabarMeja, KelasMeja, Perhatian } from "./tipe";
 
 /**
  * "Perlu perhatian": tugas yang tenggatnya dekat atau sudah lewat.
- *
- * Tampil sebagai sticky note, sama seperti note di buku profil dan kartu
- * catatan di landing. Kalau tidak ada yang perlu diperhatikan, seluruh blok
- * dihilangkan — bukan kotak kosong dengan tulisan "tidak ada tugas".
  */
 export function PerluPerhatian({ item }: { item: Perhatian[] }) {
   if (item.length === 0) return null;
@@ -57,10 +52,6 @@ export function PerluPerhatian({ item }: { item: Perhatian[] }) {
 
 /**
  * Tab map kelas yang diikuti.
- *
- * Ini pintasan, bukan katalog. Daftar lengkap dengan pencarian dan filter
- * tetap di `/classes`, jadi di sini cukup kelas teratas + tautan "lihat semua".
- * Bentuknya tab map manila supaya menyambung bahasa visual landing.
  */
 export function TabMapKelas({ kelas, total }: { kelas: KelasMeja[]; total: number }) {
   if (kelas.length === 0) return null;
@@ -101,10 +92,7 @@ export function TabMapKelas({ kelas, total }: { kelas: KelasMeja[]; total: numbe
 }
 
 /**
- * Kabar lintas kelas: materi baru dan perubahan jadwal.
- *
- * Maksimal tiga item. Ini bukan feed sosial; tujuannya hanya memberi tahu
- * apa yang berubah sejak terakhir dibuka, tanpa harus membuka tiap kelas.
+ * Kabar lintas kelas: materi terbaru lintas kelas yang diikuti.
  */
 export function KabarKelas({ item }: { item: KabarMeja[] }) {
   if (item.length === 0) return null;
@@ -139,34 +127,5 @@ export function KabarKelas({ item }: { item: KabarMeja[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/**
- * Strip status pengajuan kelas.
- *
- * Hanya muncul saat ada pengajuan yang masih menunggu. Riwayat lengkap pindah
- * ke halaman profil, jadi Meja tidak menyimpan arsip yang sudah selesai.
- */
-export function StripPengajuan({ item }: { item: PengajuanMeja[] }) {
-  const menunggu = item.filter((baris) => baris.status === "Diajukan");
-  if (menunggu.length === 0) return null;
-
-  return (
-    <aside className="meja-strip" aria-label="Pengajuan kelas">
-      <span className="meja-strip__label">Menunggu tinjauan</span>
-      <ul className="meja-strip__daftar">
-        {menunggu.map((baris) => (
-          <li key={baris.id} className="meja-strip__baris">
-            <span className="meja-strip__nama">{baris.kelas}</span>
-            <Lencana variant="info">Diajukan</Lencana>
-          </li>
-        ))}
-      </ul>
-      <Link className="meja-strip__tautan" href="/profile">
-        Riwayat di profil
-        <ArrowRight size={13} aria-hidden="true" />
-      </Link>
-    </aside>
   );
 }

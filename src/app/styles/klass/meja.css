@@ -1260,3 +1260,279 @@
     margin-left: 0;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Integrasi API Meja & Loket — strip pengajuan interaktif, kartu undangan
+   admin, tab status Loket, dan manajemen poster.
+   -------------------------------------------------------------------------- */
+
+.ds .meja-strip--kolom {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-3);
+}
+
+.ds .meja-strip__atas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.ds .meja-strip__daftar--vertikal {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-2);
+}
+
+.ds .meja-strip__kartu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .meja-strip__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .meja-strip__kode {
+  padding: 2px 6px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .meja-strip__alasan {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-error);
+}
+
+.ds .meja-undangan {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-5);
+  padding: var(--ds-space-4);
+  background-color: var(--ds-color-warning-soft);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: var(--ds-shadow-kertas-panel);
+}
+
+.ds .meja-undangan__kepala {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+}
+
+.ds .meja-undangan__daftar {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .meja-undangan__baris {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .meja-undangan__kelas {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ds .meja-undangan__email {
+  margin: 2px 0 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .meja-dialog-aksi {
+  margin-top: var(--ds-space-2);
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+
+.ds .loket-dialog-form {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+
+.ds .loket-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-4);
+}
+
+.ds .loket-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: 6px 12px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  color: var(--ds-color-ink-secondary);
+  cursor: pointer;
+}
+
+.ds .loket-tab.is-active {
+  background-color: var(--ds-color-primary);
+  color: var(--ds-color-ink);
+}
+
+.ds .loket-tab__hitung {
+  padding: 1px 6px;
+  border-radius: var(--ds-radius-pill);
+  background-color: var(--ds-color-paper-well);
+  font-size: 10px;
+}
+
+.ds .loket-kartu__alasan {
+  margin: var(--ds-space-3) 0 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-error);
+  background-color: var(--ds-color-error-soft);
+  border-left: 3px solid var(--ds-color-error);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .loket-panel__aksi-kanan {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .loket-undangan__info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds .loket-panel--penuh {
+  grid-column: 1 / -1;
+}
+
+.ds .loket-poster-daftar {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .loket-poster-baris {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-base) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .loket-poster-baris__thumb {
+  width: 68px;
+  height: 46px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+}
+
+.ds .loket-poster-baris__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ds .loket-poster-baris__info {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ds .loket-poster-baris__atas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .loket-poster-baris__judul {
+  font-size: var(--ds-text-sm);
+}
+
+.ds .loket-poster-baris__url {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .loket-poster-baris__aksi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+
+.ds .loket-ikon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ds-color-ink-secondary);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+  cursor: pointer;
+}
+
+.ds .loket-ikon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ds .loket-ikon-btn--bahaya:hover:not(:disabled) {
+  color: var(--ds-color-error);
+  border-color: var(--ds-color-error);
+  background-color: var(--ds-color-error-soft);
+}

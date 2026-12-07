@@ -1,33 +1,33 @@
 import Link from "next/link";
-import { CalendarDays, Plus } from "lucide-react";
+import { CalendarDays, KeyRound } from "lucide-react";
 
 import { TautanTombolKertas } from "@/components/shared/tombol-kertas";
+import type { AdminInviteDto } from "@/types/api/admin-invite";
+import type { ClassRequestDto } from "@/types/api/class";
 
 import { AgendaHariIni, PitaMinggu } from "./agenda";
-import type { MejaData } from "./data-contoh";
+import { KartuUndanganAdminSaya, StripPengajuanSaya, TombolAjukanKelas } from "./aksi-meja";
 import { FormMasukKelas } from "./form-masuk-kelas";
 import { FormPengajuanKelas } from "./form-pengajuan-kelas";
-import { KabarKelas, PerluPerhatian, StripPengajuan, TabMapKelas } from "./kolom-kanan";
+import { KabarKelas, PerluPerhatian, TabMapKelas } from "./kolom-kanan";
+import type { MejaData } from "./tipe";
 
 /**
  * Meja: ruang hari ini milik satu pengguna.
  *
- * Isinya hanya pekerjaan yang tidak bisa dijawab halaman lain: agenda lintas
- * kelas. Katalog kelas tetap di `/classes`, riwayat pengajuan tetap di
- * `/profile`, dan isi tiap kelas tetap di beranda kelasnya.
- *
  * Dua keadaan yang sengaja dibedakan:
+ * - belum punya kelas -> onboarding (masuk lewat kode undangan atau ajukan kelas baru)
+ * - sudah punya kelas -> agenda lintas kelas + tombol dialog ajukan kelas & strip pengajuan
  *
- *   belum punya kelas   halaman ini menjadi onboarding: masuk lewat kode
- *                       undangan atau ajukan kelas baru
- *   sudah punya kelas   halaman ini menjadi agenda, dan formulir pindah ke
- *                       balik tombol supaya tidak memakan layar pertama
+ * Undangan admin (`GET /api/v1/admin-invites`) dan status pengajuan (`GET /api/v1/class-requests/me`)
+ * ditampilkan di kedua keadaan agar pengguna baru pun bisa langsung menerima undangan atau
+ * memantau/membatalkan pengajuan miliknya.
  */
 export function Meja({ data, nama }: { data: MejaData; nama: string }) {
   const punyaKelas = data.kelas.length > 0;
 
   if (!punyaKelas) {
-    return <Onboarding nama={nama} />;
+    return <Onboarding nama={nama} pengajuan={data.pengajuan} undangan={data.undangan} />;
   }
 
   const jumlahSesi = data.agenda.filter((item) => item.jenis === "sesi").length;
@@ -51,16 +51,18 @@ export function Meja({ data, nama }: { data: MejaData; nama: string }) {
 
         <div className="meja-kepala__aksi">
           <TautanTombolKertas href="/dashboard#gabung-kelas" variant="primary" size="sm">
-            <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+            <KeyRound size={14} strokeWidth={2.4} aria-hidden="true" />
             Gabung kelas
           </TautanTombolKertas>
-          <TautanTombolKertas href="/classes" variant="secondary" size="sm">
+          <TombolAjukanKelas variant="secondary" label="Ajukan kelas" />
+          <TautanTombolKertas href="/classes" variant="ghost" size="sm">
             Semua kelas
           </TautanTombolKertas>
         </div>
       </header>
 
-      <StripPengajuan item={data.pengajuan} />
+      <KartuUndanganAdminSaya undangan={data.undangan} />
+      <StripPengajuanSaya item={data.pengajuan} />
 
       <div className="meja-kolom">
         <div className="meja-kolom__utama">
@@ -90,15 +92,15 @@ export function Meja({ data, nama }: { data: MejaData; nama: string }) {
   );
 }
 
-/**
- * Keadaan "belum punya kelas".
- *
- * Inilah tampilan utama pengguna baru, jadi ia mendapat perhatian penuh:
- * satu aksi utama (masuk dengan kode), satu aksi sekunder (ajukan kelas), dan
- * penjelasan singkat isi kelas. Setelah punya kelas, formulir pengajuan tidak
- * lagi memakan layar pertama — ia pindah ke balik tautan di bagian bawah.
- */
-function Onboarding({ nama }: { nama: string }) {
+function Onboarding({
+  nama,
+  pengajuan,
+  undangan,
+}: {
+  nama: string;
+  pengajuan: ClassRequestDto[];
+  undangan: AdminInviteDto[];
+}) {
   return (
     <div className="meja">
       <header className="meja-kepala">
@@ -112,6 +114,9 @@ function Onboarding({ nama }: { nama: string }) {
           ajukan ruang baru untuk komunitasmu sendiri.
         </p>
       </header>
+
+      <KartuUndanganAdminSaya undangan={undangan} />
+      <StripPengajuanSaya item={pengajuan} />
 
       <div className="meja-kolom meja-kolom--onboarding">
         <section className="meja-langkah meja-langkah--utama" aria-labelledby="onboarding-gabung">
@@ -144,19 +149,19 @@ function Onboarding({ nama }: { nama: string }) {
         <ul className="meja-isi-kelas__daftar">
           <li>
             <strong>Materi</strong>
-            Slide, PDF, tautan, dan catatan tersusun per mata kuliah.
+            Tautan (PDF, slide, video, Drive) dan unggahan foto catatan tersusun per subkelas.
           </li>
           <li>
             <strong>Jadwal</strong>
-            Sesi mingguan dengan jam, ruang, dan PJ yang bisa dihubungi.
+            Sesi mingguan dengan jam dan PJ subkelas yang bisa dihubungi.
           </li>
           <li>
             <strong>Tugas</strong>
-            Tenggat dengan pengingat, dan papan progres pribadimu.
+            Tenggat tugas tiap subkelas dan papan progres pribadimu.
           </li>
         </ul>
         <p className="meja-isi-kelas__kaki">
-          Belum yakin harus mulai dari mana? <Link href="/classes">Lihat kelas yang tersedia</Link>.
+          Belum yakin harus mulai dari mana? <Link href="/classes">Jelajahi kelas terdaftar</Link>.
         </p>
       </section>
     </div>

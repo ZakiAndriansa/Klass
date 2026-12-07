@@ -39,9 +39,16 @@ export async function api<T>(
   path: string,
   { alihkanSaat401 = true, ...init }: OpsiApi = {},
 ): Promise<ApiSuccess<T>> {
+  // Jangan memasang Content-Type JSON saat body berupa FormData supaya browser
+  // menyertakan boundary multipart/form-data secara otomatis (mis. unggah foto).
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  const headers = isFormData
+    ? init.headers
+    : { "Content-Type": "application/json", ...init.headers };
+
   const respons = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers,
   });
 
   const isi = (await respons.json().catch(() => null)) as ApiSuccess<T> | ApiFailure | null;

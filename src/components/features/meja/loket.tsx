@@ -1,60 +1,32 @@
 import Link from "next/link";
-import { ArrowRight, BellRing, CheckCircle2, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Database, Layers, ShieldCheck } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import type { AntreanPengajuan as Antrean, KondisiSitus, UndanganAdmin } from "./data-contoh";
 import { AntreanPengajuan } from "./antrean-pengajuan";
+import { KelolaPosterLoket } from "./kelola-poster-loket";
+import { KelolaUndanganLoket } from "./kelola-undangan-loket";
+import type { LoketData } from "./tipe";
 
 /**
- * Loket superadmin: hanya pekerjaan website.
- *
- * Peran ini bukan "dashboard" berisi statistik, melainkan loket: ada yang
- * masuk, diputuskan, lalu selesai. Karena itu tidak ada kartu angka dan tidak
- * ada grafik — yang dipantau adalah umur pengajuan tertua, dan itu ditulis
- * sebagai kalimat di kepala antrean.
- *
- * Halaman ini sengaja hanya memuat yang menunggu. Memantau seluruh kelas,
- * poster, dan moderasi punya rutenya sendiri supaya halaman indeks tetap
- * ringkas dan tombol berbahaya tidak mengambang tanpa objek.
+ * Loket superadmin: seluruh pekerjaan tingkat website di satu tempat:
+ * - Antrean pengajuan kelas (`pending`), plus tab `active`, `rejected`, `archived` untuk moderasi
+ * - Undangan admin kelas (`POST/DELETE /classes/{id}/admin-invites`)
+ * - Poster papan informasi halaman utama (`POST/PATCH/DELETE/reorder /posters`)
+ * - Kondisi situs (`checkHealth`)
  */
-export function Loket({
-  antrean,
-  undangan,
-  kondisi,
-}: {
-  antrean: Antrean[];
-  undangan: UndanganAdmin[];
-  kondisi: KondisiSitus;
-}) {
+export function Loket({ data }: { data: LoketData }) {
   return (
     <div className="meja loket">
-      <AntreanPengajuan awal={antrean} />
+      <AntreanPengajuan
+        pending={data.pending}
+        aktif={data.aktif}
+        ditolak={data.ditolak}
+        diarsipkan={data.diarsipkan}
+      />
 
       <div className="loket-bawah">
-        <section className="loket-panel" aria-labelledby="loket-undangan">
-          <div className="meja-panel__kepala">
-            <h2 className="meja-panel__judul" id="loket-undangan">
-              <Mail size={16} strokeWidth={2.2} aria-hidden="true" />
-              Undangan admin
-            </h2>
-            <span className="meja-panel__meta">{undangan.length} menunggu</span>
-          </div>
-
-          {undangan.length > 0 ? (
-            <ul className="loket-undangan">
-              {undangan.map((baris) => (
-                <li key={baris.id} className="loket-undangan__baris">
-                  <span className="loket-undangan__nama">{baris.nama}</span>
-                  <span className="loket-undangan__kelas">{baris.kelas}</span>
-                  <span className="loket-undangan__umur">{baris.umurHari} hari</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="meja-kosong-mini">Semua undangan sudah diterima.</p>
-          )}
-        </section>
+        <KelolaUndanganLoket undangan={data.undangan} kelasAktif={data.aktif} />
 
         <section className="loket-panel" aria-labelledby="loket-kondisi">
           <div className="meja-panel__kepala">
@@ -65,37 +37,58 @@ export function Loket({
           </div>
 
           <ul className="loket-kondisi">
-            <li className={cn("loket-kondisi__baris", kondisi.gagal > 0 && "is-gagal")}>
-              <BellRing size={14} strokeWidth={2.2} aria-hidden="true" />
+            <li
+              className={cn(
+                "loket-kondisi__baris",
+                !data.kondisi.databaseSehat && "is-gagal",
+              )}
+            >
+              <Database size={14} strokeWidth={2.2} aria-hidden="true" />
               <span className="loket-kondisi__teks">
-                Pengingat {kondisi.pengingatAktif ? "aktif" : "mati"}
-                <span className="loket-kondisi__sub">terakhir kirim {kondisi.terakhirKirim}</span>
+                Database {data.kondisi.databaseSehat ? "terhubung" : "terputus"}
+                <span className="loket-kondisi__sub">pemeriksaan langsung dari server</span>
               </span>
             </li>
-            <li className={cn("loket-kondisi__baris", kondisi.gagal > 0 && "is-gagal")}>
+            <li className="loket-kondisi__baris">
+              <Layers size={14} strokeWidth={2.2} aria-hidden="true" />
+              <span className="loket-kondisi__teks">
+                {data.kondisi.kelasAktif} kelas aktif
+                <span className="loket-kondisi__sub">
+                  {data.kondisi.undanganMenunggu} undangan admin menunggu
+                </span>
+              </span>
+            </li>
+            <li className="loket-kondisi__baris">
               <CheckCircle2 size={14} strokeWidth={2.2} aria-hidden="true" />
               <span className="loket-kondisi__teks">
-                {kondisi.gagal > 0 ? `${kondisi.gagal} pengiriman gagal` : "Tidak ada kegagalan"}
-                <span className="loket-kondisi__sub">24 jam terakhir</span>
+                {data.kondisi.posterAktif} poster aktif di halaman utama
+                <span className="loket-kondisi__sub">tampil di bagian Papan Pengumuman (`/`)</span>
               </span>
             </li>
           </ul>
         </section>
+
+        <KelolaPosterLoket poster={data.poster} />
       </div>
 
       <nav className="loket-pintu" aria-label="Alat website">
         <Link className="loket-pintu__tautan" href="/profile">
-          Profil &amp; riwayat pengajuan
+          Profil &amp; catatan
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
         <Link className="loket-pintu__tautan" href="/classes">
           Semua kelas yang diikuti
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
+        <Link className="loket-pintu__tautan" href="/">
+          Pratinjau halaman utama
+          <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </nav>
 
       <p className="meja-isi-kelas__kaki">
-        Persetujuan menjadikan pengaju admin kelas. Undangan email aktif saat login pertama.
+        Persetujuan menjadikan pengaju admin kelas. Penerima undangan admin bisa menerima undangan
+        langsung dari halaman Meja setelah login.
       </p>
     </div>
   );

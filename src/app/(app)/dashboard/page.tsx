@@ -3,34 +3,22 @@ import { Suspense } from "react";
 
 import { Loket } from "@/components/features/meja/loket";
 import { Meja } from "@/components/features/meja/meja";
-import { ambilMeja, loketContoh } from "@/components/features/meja/data-contoh";
 import { Navbar } from "@/components/shared/navbar";
 import { requirePageLogin } from "@/server/permissions";
 
+import { muatDataLoket, muatDataMeja } from "./muat-dashboard";
+
 export const metadata: Metadata = {
   title: "Meja",
-  description: "Agenda hari ini, tenggat terdekat, dan kabar dari semua kelas yang kamu ikuti.",
+  description: "Agenda hari ini, tenggat terdekat, pengajuan kelas, dan loket superadmin.",
 };
 
 /**
- * Meja — `/dashboard`.
+ * Meja / Loket — `/dashboard`.
  *
- * Satu rute, dua tampilan, dipilih dari peran global pengguna:
- *
- *   superadmin   Loket: antrean pengajuan kelas, undangan admin, kondisi situs
- *   pengguna     Meja: agenda lintas kelas, tenggat, tab map kelas, kabar
- *
- * Superadmin TIDAK dialihkan ke rute lain. Peran website dan peran kelas itu
- * dua hal berbeda; superadmin yang juga anggota kelas tetap punya agenda
- * pribadi. Yang berubah hanya isi halaman ini.
- *
- * Meja menjawab satu pertanyaan yang tidak bisa dijawab halaman kelas mana pun:
- * "hari ini aku harus ke mana dan mengerjakan apa, di semua kelas sekaligus".
- * Karena itu tidak ada katalog kelas di sini — katalog tetap di `/classes`,
- * riwayat pengajuan tetap di `/profile`, dan isi tiap kelas tetap di beranda
- * kelasnya.
- *
- * TODO(api): ganti `ambilMeja` dan `loketContoh` dengan controller `me/*`.
+ * Satu rute, dua tampilan menurut `pengguna.isSuperadmin`:
+ * - superadmin -> Loket (antrean pengajuan, moderasi kelas, undangan admin, poster, kondisi)
+ * - pengguna   -> Meja (agenda lintas kelas, tenggat, undangan admin, pengajuan & gabung kelas)
  */
 export default function HalamanMeja() {
   return (
@@ -41,8 +29,13 @@ export default function HalamanMeja() {
 }
 
 async function IsiMeja() {
-  // Yang belum login dipindahkan ke `/login?next=/dashboard`.
   const pengguna = await requirePageLogin();
+
+  const isi = pengguna.isSuperadmin ? (
+    <Loket data={await muatDataLoket()} />
+  ) : (
+    <Meja data={await muatDataMeja()} nama={pengguna.name} />
+  );
 
   return (
     <>
@@ -59,23 +52,12 @@ async function IsiMeja() {
       />
 
       <main className="meja-halaman">
-        <div className="container">
-          {pengguna.isSuperadmin ? (
-            <Loket
-              antrean={loketContoh.antrean}
-              undangan={loketContoh.undangan}
-              kondisi={loketContoh.kondisi}
-            />
-          ) : (
-            <Meja data={ambilMeja(pengguna.id)} nama={pengguna.name} />
-          )}
-        </div>
+        <div className="container">{isi}</div>
       </main>
     </>
   );
 }
 
-/** Kerangka sewarna kertas supaya tidak ada lompatan tata letak saat sesi dibaca. */
 function MejaMemuat() {
   return (
     <>

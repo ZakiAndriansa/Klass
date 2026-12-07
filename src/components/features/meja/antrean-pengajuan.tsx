@@ -1,96 +1,183 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ExternalLink, RotateCcw, Trash2 } from "lucide-react";
 
 import { Dialog } from "@/components/shared/dialog";
 import { Field, FieldError, FieldLabel, FieldTextarea } from "@/components/shared/form";
+import { Lencana } from "@/components/shared/lencana";
 import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
+import { api, ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import type { ClassDto } from "@/types/api/class";
 
-import type { AntreanPengajuan } from "./data-contoh";
+import type { AntreanLoketItem } from "./tipe";
 
-/**
- * Antrean pengajuan kelas di Loket superadmin.
- *
- * Berbeda dari tabel lama yang mencampur status: di sini hanya pengajuan yang
- * benar-benar menunggu. Keputusan yang sudah diambil pindah ke arsip, jadi
- * antrean tetap pendek dan bisa dibaca sekali lihat.
- *
- * Aturan keputusan:
- * - "Setujui" satu klik, karena hasilnya bisa diurungkan;
- * - "Tolak" wajib beralasan, karena alasan itu yang dibaca pengaju. Formulir
- *   lama tidak pernah memintanya, padahal model data sudah menyimpan kolomnya.
- *
- * TODO(api): ganti `putuskan` dengan controller pengajuan, lalu segarkan
- * antrean dari server. Undo hanya berlaku di layar sampai endpoint tersedia.
- */
 const ALASAN_CEPAT = [
   "Nama terlalu mirip kelas yang sudah ada",
-  "Deskripsi kurang jelas",
+  "Nama kelas kurang jelas atau terlalu umum",
   "Duplikat pengajuan sebelumnya",
 ];
 
+type TabStatus = "pending" | "active" | "rejected" | "archived";
+
 function labelUmur(jam: number): string {
+  if (jam < 1) return "baru saja";
   if (jam < 24) return `${jam} jam`;
   return `${Math.floor(jam / 24)} hari`;
 }
 
-export function AntreanPengajuan({ awal }: { awal: AntreanPengajuan[] }) {
-  const [daftar, setDaftar] = useState(awal);
-  const [ditolak, setDitolak] = useState<AntreanPengajuan | null>(null);
+function pesanField(details: unknown, field: string): string | null {
+  if (!details || typeof details !== "object") return null;
+  const nilai = (details as Record<string, unknown>)[field];
+  if (!Array.isArray(nilai) || nilai.length === 0) return null;
+  return typeof nilai[0] === "string" ? nilai[0] : null;
+}
+
+/**
+ * Antrean pengajuan kelas & moderasi kelas di Loket superadmin.
+ *
+ * - Tab `Menunggu`: `POST /class-requests/{id}/approve` dan `POST /class-requests/{id}/reject` (wajib `reason`)
+ * - Tab `Aktif` / `Diarsipkan`: tautan buka kelas, reset tema (`DELETE /classes/{id}/theme`),
+ *   dan hapus permanen (`DELETE /classes/{id}`) dengan konfirmasi dialog.
+ * - Tab `Ditolak`: riwayat pengajuan ditolak beserta alasannya.
+ */
+export function AntreanPengajuan({
+  pending,
+  aktif,
+  ditolak,
+  diarsipkan,
+}: {
+  pending: AntreanLoketItem[];
+  aktif: AntreanLoketItem[];
+  ditolak: AntreanLoketItem[];
+  diarsipkan: AntreanLoketItem[];
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<TabStatus>("pending");
+  const [memprosesId, setMemprosesId] = useState<string | null>(null);
+  const [targetTolak, setTargetTolak] = useState<AntreanLoketItem | null>(null);
   const [alasan, setAlasan] = useState("");
-  const [salah, setSalah] = useState(false);
-  const [urungkan, setUrungkan] = useState<AntreanPengajuan | null>(null);
+  const [galatTolak, setGalatTolak] = useState<string | null>(null);
+  const [targetHapus, setTargetHapus] = useState<AntreanLoketItem | null>(null);
+  const [galatHapus, setGalatHapus] = useState<string | null>(null);
   const { daftar: toast, tampilkan, tutup } = useToast();
 
+  const daftarTampil =
+    tab === "pending"
+      ? pending
+      : tab === "active"
+        ? aktif
+        : tab === "rejected"
+          ? ditolak
+          : diarsipkan;
+
   const tertua = useMemo(
-    () => daftar.reduce((maks, baris) => Math.max(maks, baris.umurJam), 0),
-    [daftar],
+    () => pending.reduce((maks, baris) => Math.max(maks, baris.umurJam), 0),
+    [pending],
   );
 
-  function setujui(baris: AntreanPengajuan) {
-    setDaftar((lama) => lama.filter((item) => item.id !== baris.id));
-    setUrungkan(baris);
-    tampilkan(`"${baris.kelas}" disetujui. ${baris.pengaju} menjadi admin kelas.`, "sukses");
+  async function setujui(baris: AntreanLoketItem) {
+    setMemprosesId(baris.id);
+    try {
+      await api<ClassDto>(`/class-requests/${baris.id}/approve`, { method: "POST" });
+      router.refresh();
+      tampilkan(
+        `"${baris.name}" disetujui. ${baris.requesterName ?? "Pengaju"} menjadi admin kelas.`,
+        "sukses",
+      );
+    } catch (kesalahan) {
+      tampilkan(
+        kesalahan instanceof ApiError ? kesalahan.message : "Gagal menyetujui pengajuan.",
+        "error",
+      );
+    } finally {
+      setMemprosesId(null);
+    }
   }
 
-  function bukaPenolakan(baris: AntreanPengajuan) {
-    setDitolak(baris);
+  function bukaPenolakan(baris: AntreanLoketItem) {
+    setTargetTolak(baris);
     setAlasan("");
-    setSalah(false);
+    setGalatTolak(null);
   }
 
-  function kirimPenolakan() {
-    if (!ditolak) return;
-
-    if (!alasan.trim()) {
-      setSalah(true);
+  async function kirimPenolakan() {
+    if (!targetTolak) return;
+    const rapi = alasan.trim();
+    if (!rapi) {
+      setGalatTolak("Alasan wajib diisi supaya pengaju tahu apa yang harus diperbaiki.");
       return;
     }
 
-    setDaftar((lama) => lama.filter((item) => item.id !== ditolak.id));
-    tampilkan(`"${ditolak.kelas}" ditolak. Alasan dikirim ke ${ditolak.pengaju}.`, "info");
-    setDitolak(null);
-    setAlasan("");
+    setMemprosesId(targetTolak.id);
+    setGalatTolak(null);
+    try {
+      await api<ClassDto>(`/class-requests/${targetTolak.id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason: rapi }),
+      });
+      const nama = targetTolak.name;
+      setTargetTolak(null);
+      setAlasan("");
+      router.refresh();
+      tampilkan(`"${nama}" ditolak dan alasannya tersimpan.`, "info");
+    } catch (kesalahan) {
+      if (kesalahan instanceof ApiError) {
+        setGalatTolak(pesanField(kesalahan.details, "reason") ?? kesalahan.message);
+      } else {
+        setGalatTolak("Tidak bisa menghubungi server. Coba lagi.");
+      }
+    } finally {
+      setMemprosesId(null);
+    }
   }
 
-  function batalkanUrungkan() {
-    if (!urungkan) return;
-    setDaftar((lama) => [urungkan, ...lama]);
-    setUrungkan(null);
-    tampilkan("Persetujuan dibatalkan.", "info");
+  async function resetTema(baris: AntreanLoketItem) {
+    setMemprosesId(baris.id);
+    try {
+      await api<ClassDto>(`/classes/${baris.id}/theme`, { method: "DELETE" });
+      router.refresh();
+      tampilkan(`Tema kelas "${baris.name}" dikembalikan ke bawaan.`, "sukses");
+    } catch (kesalahan) {
+      tampilkan(
+        kesalahan instanceof ApiError ? kesalahan.message : "Gagal mereset tema kelas.",
+        "error",
+      );
+    } finally {
+      setMemprosesId(null);
+    }
+  }
+
+  async function hapusKelasPermanen() {
+    if (!targetHapus) return;
+    setMemprosesId(targetHapus.id);
+    setGalatHapus(null);
+    try {
+      await api<null>(`/classes/${targetHapus.id}`, { method: "DELETE" });
+      const nama = targetHapus.name;
+      setTargetHapus(null);
+      router.refresh();
+      tampilkan(`Kelas "${nama}" dihapus permanen.`, "info");
+    } catch (kesalahan) {
+      setGalatHapus(kesalahan instanceof ApiError ? kesalahan.message : "Gagal menghapus kelas.");
+    } finally {
+      setMemprosesId(null);
+    }
   }
 
   return (
     <>
       <header className="loket-kepala">
-        <span className="meja-eyebrow">Loket · pengajuan kelas</span>
+        <span className="meja-eyebrow">Loket · pengajuan &amp; moderasi kelas</span>
         <h1 className="meja-judul">Antrean</h1>
         <p className="loket-rekap">
-          {daftar.length > 0 ? (
+          {pending.length > 0 ? (
             <>
-              <strong>{daftar.length}</strong> menunggu · tertua{" "}
+              <strong>{pending.length}</strong> menunggu · tertua{" "}
               <strong className={cn(tertua > 48 && "loket-rekap__telat")}>
                 {labelUmur(tertua)}
               </strong>
@@ -99,66 +186,137 @@ export function AntreanPengajuan({ awal }: { awal: AntreanPengajuan[] }) {
             "Tidak ada pengajuan menunggu."
           )}
         </p>
+
+        <div className="loket-tabs" role="group" aria-label="Filter status kelas">
+          {(
+            [
+              { id: "pending", label: "Menunggu", hitung: pending.length },
+              { id: "active", label: "Aktif", hitung: aktif.length },
+              { id: "rejected", label: "Ditolak", hitung: ditolak.length },
+              { id: "archived", label: "Diarsipkan", hitung: diarsipkan.length },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={cn("loket-tab", tab === item.id && "is-active")}
+              aria-pressed={tab === item.id}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+              <span className="loket-tab__hitung">{item.hitung}</span>
+            </button>
+          ))}
+        </div>
       </header>
 
-      {daftar.length > 0 ? (
+      {daftarTampil.length > 0 ? (
         <ol className="loket-antrean">
-          {daftar.map((baris) => (
+          {daftarTampil.map((baris) => (
             <li key={baris.id} className="loket-kartu">
               <div className="loket-kartu__kepala">
                 <div className="loket-kartu__judul-grup">
-                  <h2 className="loket-kartu__judul">{baris.kelas}</h2>
-                  <p className="loket-kartu__sub">{baris.jenis}</p>
+                  <h2 className="loket-kartu__judul">{baris.name}</h2>
+                  <p className="loket-kartu__sub">
+                    {baris.isListed ? "Kelas terdaftar" : "Kelas privat"}
+                    {baris.memberLimit !== null ? ` · batas ${baris.memberLimit} anggota` : ""}
+                  </p>
                 </div>
-                <span className={cn("loket-umur", baris.umurJam > 48 && "loket-umur--telat")}>
-                  menunggu {labelUmur(baris.umurJam)}
-                </span>
-              </div>
 
-              <p className="loket-kartu__deskripsi">{baris.deskripsi}</p>
+                {baris.status === "pending" ? (
+                  <span className={cn("loket-umur", baris.umurJam > 48 && "loket-umur--telat")}>
+                    menunggu {labelUmur(baris.umurJam)}
+                  </span>
+                ) : baris.status === "active" ? (
+                  <Lencana variant="success">Aktif</Lencana>
+                ) : baris.status === "rejected" ? (
+                  <Lencana variant="error">Ditolak</Lencana>
+                ) : (
+                  <Lencana variant="default">Diarsipkan</Lencana>
+                )}
+              </div>
 
               <dl className="loket-kartu__fakta">
                 <div>
                   <dt>Pengaju</dt>
-                  <dd>{baris.pengaju}</dd>
+                  <dd>{baris.requesterName ?? "Pengguna"}</dd>
                 </div>
                 <div>
-                  <dt>Email</dt>
-                  <dd className="loket-kartu__email">{baris.email}</dd>
+                  <dt>Visibilitas</dt>
+                  <dd>{baris.isListed ? "Terdaftar (publik)" : "Privat (kode)"}</dd>
                 </div>
                 <div>
-                  <dt>Akun</dt>
-                  <dd>{baris.akunSejak}</dd>
+                  <dt>Batas anggota</dt>
+                  <dd>{baris.memberLimit !== null ? `${baris.memberLimit} orang` : "Tanpa batas"}</dd>
                 </div>
-                <div>
-                  <dt>Kelas lain</dt>
-                  <dd>{baris.jumlahKelas}</dd>
-                </div>
+                {baris.inviteCode ? (
+                  <div>
+                    <dt>Kode awal</dt>
+                    <dd>
+                      <code>{baris.inviteCode}</code>
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
 
-              {baris.sinyal.length > 0 ? (
-                <ul className="loket-sinyal">
-                  {baris.sinyal.map((sinyal) => (
-                    <li
-                      key={sinyal.teks}
-                      className={cn(
-                        "loket-sinyal__item",
-                        sinyal.nada === "waspada" && "loket-sinyal__item--waspada",
-                      )}
-                    >
-                      {sinyal.teks}
-                    </li>
-                  ))}
-                </ul>
+              {baris.rejectionReason ? (
+                <p className="loket-kartu__alasan">Alasan ditolak: {baris.rejectionReason}</p>
               ) : null}
 
               <div className="loket-kartu__aksi">
-                <TombolKertas variant="primary" size="sm" onClick={() => setujui(baris)}>
-                  Setujui
-                </TombolKertas>
-                <TombolKertas variant="ghost" size="sm" onClick={() => bukaPenolakan(baris)}>
-                  Tolak
-                </TombolKertas>
+                {baris.status === "pending" ? (
+                  <>
+                    <TombolKertas
+                      variant="primary"
+                      size="sm"
+                      sedangMemproses={memprosesId === baris.id}
+                      onClick={() => void setujui(baris)}
+                    >
+                      Setujui
+                    </TombolKertas>
+                    <TombolKertas
+                      variant="ghost"
+                      size="sm"
+                      disabled={memprosesId === baris.id}
+                      onClick={() => bukaPenolakan(baris)}
+                    >
+                      Tolak
+                    </TombolKertas>
+                  </>
+                ) : null}
+
+                {baris.status === "active" || baris.status === "archived" ? (
+                  <>
+                    <Link href={`/classes/${baris.id}`} className="btn btn--secondary btn--sm">
+                      <ExternalLink size={13} aria-hidden="true" />
+                      Buka kelas
+                    </Link>
+                    {baris.style ? (
+                      <TombolKertas
+                        variant="ghost"
+                        size="sm"
+                        sedangMemproses={memprosesId === baris.id}
+                        onClick={() => void resetTema(baris)}
+                      >
+                        <RotateCcw size={13} aria-hidden="true" />
+                        Reset tema
+                      </TombolKertas>
+                    ) : null}
+                    <TombolKertas
+                      variant="danger"
+                      size="sm"
+                      disabled={memprosesId === baris.id}
+                      onClick={() => {
+                        setGalatHapus(null);
+                        setTargetHapus(baris);
+                      }}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      Hapus permanen
+                    </TombolKertas>
+                  </>
+                ) : null}
+
                 <span className="loket-kartu__tanggal">diajukan {baris.diajukan}</span>
               </div>
             </li>
@@ -167,68 +325,62 @@ export function AntreanPengajuan({ awal }: { awal: AntreanPengajuan[] }) {
       ) : (
         <div className="loket-bersih">
           <span className="loket-bersih__cap" aria-hidden="true">
-            Bersih
+            {tab === "pending" ? "Bersih" : "Kosong"}
           </span>
-          <p className="loket-bersih__pesan">Tidak ada pengajuan menunggu.</p>
+          <p className="loket-bersih__pesan">
+            {tab === "pending"
+              ? "Tidak ada pengajuan menunggu."
+              : tab === "active"
+                ? "Belum ada kelas aktif."
+                : tab === "rejected"
+                  ? "Belum ada pengajuan yang ditolak."
+                  : "Belum ada kelas yang diarsipkan."}
+          </p>
           <p className="loket-bersih__meta">
-            Keputusan yang sudah diambil ada di arsip, dan bisa dicari kapan saja.
+            Pengajuan baru dari pengguna akan muncul otomatis di tab Menunggu.
           </p>
         </div>
       )}
 
-      {urungkan ? (
-        <div className="loket-undo" role="status">
-          <span>
-            <strong>{urungkan.kelas}</strong> disetujui.
-          </span>
-          <TombolKertas variant="ghost" size="sm" onClick={batalkanUrungkan}>
-            Urungkan
-          </TombolKertas>
-          <TombolKertas variant="ghost" size="sm" onClick={() => setUrungkan(null)}>
-            Tutup
-          </TombolKertas>
-        </div>
-      ) : null}
-
       <Dialog
-        terbuka={ditolak !== null}
-        saatTutup={() => setDitolak(null)}
-        judul={ditolak ? `Tolak "${ditolak.kelas}"` : "Tolak pengajuan"}
+        terbuka={targetTolak !== null}
+        saatTutup={() => setTargetTolak(null)}
+        judul={targetTolak ? `Tolak "${targetTolak.name}"` : "Tolak pengajuan"}
         footer={
           <>
-            <TombolKertas variant="secondary" size="sm" onClick={() => setDitolak(null)}>
+            <TombolKertas variant="secondary" size="sm" onClick={() => setTargetTolak(null)}>
               Batal
             </TombolKertas>
-            <TombolKertas variant="danger" size="sm" onClick={kirimPenolakan}>
+            <TombolKertas
+              variant="danger"
+              size="sm"
+              sedangMemproses={Boolean(targetTolak && memprosesId === targetTolak.id)}
+              onClick={() => void kirimPenolakan()}
+            >
               Tolak pengajuan
             </TombolKertas>
           </>
         }
       >
         <p className="loket-dialog__ket">
-          Alasan ini yang dibaca pengaju, jadi tuliskan yang bisa ditindaklanjuti. Contoh: nama
-          kelas perlu dibedakan dari kelas yang sudah ada.
+          Alasan ini yang dibaca pengaju, jadi tuliskan yang bisa ditindaklanjuti.
         </p>
 
-        <Field salah={salah}>
+        <Field salah={Boolean(galatTolak)}>
           <FieldLabel htmlFor="alasan-tolak">Alasan penolakan</FieldLabel>
           <FieldTextarea
             id="alasan-tolak"
             rows={3}
+            maxLength={500}
             value={alasan}
             onChange={(e) => {
               setAlasan(e.target.value);
-              if (salah) setSalah(false);
+              if (galatTolak) setGalatTolak(null);
             }}
-            placeholder="Tuliskan alasan yang jelas..."
-            aria-invalid={salah || undefined}
-            aria-describedby={salah ? "alasan-tolak-err" : undefined}
+            placeholder="Tuliskan alasan yang jelas (1–500 karakter)..."
+            aria-invalid={Boolean(galatTolak) || undefined}
           />
-          {salah ? (
-            <FieldError id="alasan-tolak-err">
-              Alasan wajib diisi supaya pengaju tahu apa yang harus diperbaiki.
-            </FieldError>
-          ) : null}
+          {galatTolak ? <FieldError>{galatTolak}</FieldError> : null}
         </Field>
 
         <div className="loket-dialog__cepat">
@@ -241,7 +393,7 @@ export function AntreanPengajuan({ awal }: { awal: AntreanPengajuan[] }) {
                 className="loket-dialog__chip"
                 onClick={() => {
                   setAlasan(teks);
-                  setSalah(false);
+                  setGalatTolak(null);
                 }}
               >
                 {teks}
@@ -249,6 +401,35 @@ export function AntreanPengajuan({ awal }: { awal: AntreanPengajuan[] }) {
             ))}
           </div>
         </div>
+      </Dialog>
+
+      <Dialog
+        terbuka={targetHapus !== null}
+        saatTutup={() => setTargetHapus(null)}
+        judul="Hapus kelas secara permanen?"
+      >
+        {targetHapus ? (
+          <div className="loket-dialog-form">
+            <p className="loket-dialog__ket">
+              Kelas <strong>{targetHapus.name}</strong> beserta seluruh subkelas, materi, foto,
+              jadwal, tugas, dan daftar anggotanya akan dihapus permanen dan tidak bisa dikembalikan.
+            </p>
+            {galatHapus ? <FieldError>{galatHapus}</FieldError> : null}
+            <div className="modal__footer meja-dialog-aksi">
+              <TombolKertas variant="secondary" size="sm" onClick={() => setTargetHapus(null)}>
+                Batal
+              </TombolKertas>
+              <TombolKertas
+                variant="danger"
+                size="sm"
+                sedangMemproses={memprosesId === targetHapus.id}
+                onClick={() => void hapusKelasPermanen()}
+              >
+                Hapus permanen
+              </TombolKertas>
+            </div>
+          </div>
+        ) : null}
       </Dialog>
 
       <ToastRegion daftar={toast} saatTutup={tutup} />

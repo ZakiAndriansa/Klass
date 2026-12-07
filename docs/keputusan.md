@@ -295,6 +295,15 @@ Diputuskan Zaki. Rinciannya di `docs/laporan-optimasi.md`.
 | Urutan poster diubah dengan satu `UPDATE ... CASE`, maksimal 100 poster per kiriman                                             | Sebelumnya satu UPDATE per poster tanpa batas jumlah                                                  |
 | `listDueReminders(batas, limit)` tanpa halaman                                                                                  | Pengingat yang ditandai terkirim keluar dari hasil, sehingga halaman berikutnya melompati baris       |
 
+## 7 Desember 2026: tema kelas (F6) dan UX penerimaan undangan admin
+
+Diputuskan untuk frontend (Aqil). Menutup dua catatan "Belum diputuskan" sebelumnya (18 November dan 4 Desember).
+
+| Keputusan | Alasan |
+| --- | --- |
+| Tema kelas (`ClassStyle`) dipetakan ke variabel lokal `.kelas-*` (`--kelas-aksen`, `--kelas-aksen-teks`, `--kelas-aksen-lembut`, `--kelas-aksen-garis`, `--kelas-latar-gambar`) pada `.kelas-page` dan `.kelas-kartu`; `logoUrl` & `bannerUrl` dirender di hero/kartu, dan `backgroundUrl` dilapisi wash kertas 90–94% | Menjaga identitas visual kertas Klass tetap konsisten, menjamin keterbacaan teks, dan langsung memanfaatkan pemeriksaan kontras WCAG ≥ 4,5:1 (`contrastRatio`) di dialog "Atur tema" sebelum dikirim ke `PATCH /classes/{classId}/theme` |
+| Undangan admin diterima secara eksplisit lewat kartu konfirmasi (`KartuUndanganAdminSaya`) di `/dashboard` dan `/classes`, bukan diam-diam otomatis saat login | Penerima tahu persis kelas mana yang mengundangnya sebelum mengambil tanggung jawab sebagai admin, dan tetap terlihat baik saat mendarat di `/dashboard` maupun `/classes` |
+
 ## Ditunda
 
 | Hal                                           | Menunggu                                                              |

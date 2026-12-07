@@ -3,7 +3,7 @@ import { CalendarClock, ChevronRight, ClipboardCheck, MapPin } from "lucide-reac
 
 import { cn } from "@/lib/utils";
 
-import type { HariMeja, ItemAgenda } from "./data-contoh";
+import type { HariMeja, ItemAgenda } from "./tipe";
 
 /**
  * "Hari ini": sesi dan tenggat hari ini, diurutkan per jam.

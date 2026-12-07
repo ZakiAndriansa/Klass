@@ -2,38 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  ambilKelas,
-  ambilMateri,
-  materiSekitar,
-  materiTerkait,
-} from "@/components/features/kelas/data-contoh";
+import { GabungKelasTerdaftar } from "@/components/features/kelas/gabung-kelas-terdaftar";
 import { IsiMateri } from "@/components/features/kelas/isi-materi";
 import { RangkaKelasMemuat } from "@/components/features/kelas/rangka-kelas-memuat";
+import { getMaterial } from "@/server/controllers/material";
+import { forPage } from "@/server/permissions";
+
+import { muatKonteksKelas } from "../../muat-kelas";
 import { RangkaKelasSesi } from "../../rangka-sesi";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ classId: string; materialId: string }>;
-}): Promise<Metadata> {
-  const { classId, materialId } = await params;
-  const kelas = ambilKelas(classId);
-  const materi = kelas ? ambilMateri(kelas, materialId) : undefined;
-
-  if (!materi) notFound();
-
-  return {
-    title: materi.judul,
-    description: materi.ringkasan,
-  };
-}
+export const metadata: Metadata = {
+  title: "Detail materi",
+  description: "Pratinjau foto atau tautan materi kelas beserta materi terkait di subkelas yang sama.",
+};
 
 /**
  * Isi materi — `/classes/[classId]/materials/[materialId]`.
  *
- * Materi yang tidak dikenal langsung 404, bukan menampilkan halaman kosong.
- * Urutan sebelumnya/berikutnya mengikuti urutan daftar materi kelas.
+ * Materi yang tidak ada di kelas ini langsung memicu `notFound()`.
  */
 export default function HalamanIsiMateri({
   params,
@@ -49,28 +35,47 @@ export default function HalamanIsiMateri({
 
 async function Isi({ params }: { params: Promise<{ classId: string; materialId: string }> }) {
   const { classId, materialId } = await params;
-  const kelas = ambilKelas(classId);
+  const konteks = await muatKonteksKelas(classId);
 
-  if (!kelas) notFound();
+  if (konteks.status === "perlu-gabung") {
+    return (
+      <GabungKelasTerdaftar
+        classId={classId}
+        namaKelas={konteks.namaKelas}
+        terkunci={konteks.akses.readOnly}
+        pengguna={{ name: konteks.pengguna.name, image: konteks.pengguna.image }}
+      />
+    );
+  }
 
-  const materi = ambilMateri(kelas, materialId);
-  if (!materi) notFound();
+  const indeks = konteks.materi.findIndex((item) => item.id === materialId);
+  if (indeks === -1) notFound();
 
-  const { sebelumnya, berikutnya } = materiSekitar(kelas, materi);
-  const terkait = materiTerkait(kelas, materi);
-  const tugas = materi.tugasTerkaitId
-    ? kelas.tugas.find((item) => item.id === materi.tugasTerkaitId)
-    : undefined;
+  const materi = konteks.materi[indeks];
+
+  // Verifikasi ulang keberadaan & hak akses satu materi langsung lewat controller.
+  await forPage(() => getMaterial(materi.subclassId, materi.id));
+
+  const sebelumnya = indeks > 0 ? konteks.materi[indeks - 1] : undefined;
+  const berikutnya = indeks < konteks.materi.length - 1 ? konteks.materi[indeks + 1] : undefined;
+  const terkait = konteks.materi
+    .filter((item) => item.subclassId === materi.subclassId && item.id !== materi.id)
+    .slice(0, 4);
 
   return (
-    <RangkaKelasSesi kelas={kelas} aktif="materi">
+    <RangkaKelasSesi
+      kelas={konteks.kelas}
+      pengguna={konteks.pengguna}
+      akses={konteks.akses}
+      aktif="materi"
+    >
       <IsiMateri
-        kelas={kelas}
+        kelas={konteks.kelas}
         materi={materi}
+        akses={konteks.akses}
         sebelumnya={sebelumnya}
         berikutnya={berikutnya}
         terkait={terkait}
-        tugas={tugas}
       />
     </RangkaKelasSesi>
   );
