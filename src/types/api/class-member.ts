@@ -19,6 +19,21 @@ export const joinClassSchema = z.object({
 export type JoinClassInput = z.infer<typeof joinClassSchema>;
 
 /**
+ * SKEMA ZOD (POST /api/v1/classes/join)
+ *
+ * Gabung cukup dengan kode undangan, tanpa perlu tahu `classId`.
+ * Dipakai untuk kelas privat yang tidak muncul di daftar.
+ */
+export const joinClassByCodeSchema = z.object({
+  inviteCode: z
+    .string({ error: "Kode undangan wajib diisi." })
+    .trim()
+    .min(4, "Kode undangan minimal 4 karakter.")
+    .max(32, "Kode undangan maksimal 32 karakter."),
+});
+export type JoinClassByCodeInput = z.infer<typeof joinClassByCodeSchema>;
+
+/**
  * SKEMA ZOD (POST /api/v1/classes/[classId]/bans)
  *
  * Mengeluarkan anggota sekaligus memblokirnya. `reason` boleh tidak dikirim;
@@ -57,4 +72,9 @@ export type ClassBanDto = {
   userId: string;
   reason: string | null;
   createdAt: string;
+};
+
+/** Satu baris daftar blokir (`GET /classes/{classId}/bans`), lengkap dengan nama pengguna. */
+export type ClassBanListItemDto = ClassBanDto & {
+  name: string;
 };

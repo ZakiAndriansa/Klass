@@ -545,7 +545,7 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 
 ### Keanggotaan kelas (F4)
 
-Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto` di `src/types/api/class.ts`.
+Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput`, `JoinClassByCodeInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto` di `src/types/api/class.ts`.
 
 `POST /api/v1/classes/{classId}/join`
 
@@ -573,6 +573,22 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
 4. `CONFLICT` terjadi bila pengguna sudah menjadi anggota, diblokir dari kelas ini, atau kelas sudah penuh karena `memberLimit` tercapai.
 5. `userId` dan `role` tidak pernah dibaca dari body. Keduanya dari sesi dan ditetapkan server.
+
+`POST /api/v1/classes/join`
+
+Gabung ke kelas **hanya dengan kode undangan**, tanpa `classId`. Ini cara utama masuk kelas privat: admin cukup membagikan kodenya. URL di atas tetap dipakai untuk tombol gabung di kelas yang terdaftar.
+
+| Hal                | Isi                                                                        |
+| ------------------ | -------------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                       |
+| Body               | `{ "inviteCode": "IF-A-2025" }`, wajib, 4 sampai 32 karakter               |
+| Respons berhasil   | 201, `data` berbentuk `MembershipDto` (sama seperti di atas)               |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`                |
+| Tipe               | `MembershipDto`, `JoinClassByCodeInput` di `src/types/api/class-member.ts` |
+
+1. `classId` di response dipakai frontend untuk membuka halaman kelas setelah bergabung.
+2. Kode yang salah, atau milik kelas yang belum aktif, dijawab `NOT_FOUND` dengan pesan "Kode undangan tidak ditemukan."
+3. `CONFLICT` sama seperti di atas: sudah menjadi anggota, diblokir, atau kelas penuh.
 
 `GET /api/v1/classes/{classId}/members`
 
@@ -628,7 +644,7 @@ Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lew
 
 ### Keluarkan dan blokir anggota (F5)
 
-Tipe: `ClassBanDto`, `BanClassMemberInput` di `src/types/api/class-member.ts`.
+Tipe: `ClassBanDto`, `ClassBanListItemDto`, `BanClassMemberInput` di `src/types/api/class-member.ts`.
 
 Tiga aksi berbeda, bukan satu. **Kick** hanya mengeluarkan orang dari kelas; ia boleh bergabung lagi. **Blokir** mengeluarkan sekaligus mencatat larangan, sehingga `join` berikutnya dijawab `CONFLICT` sampai blokirnya dibuka. Yang bisa diblokir hanya orang yang masih menjadi anggota kelas itu.
 
@@ -645,6 +661,30 @@ Mengeluarkan anggota dari kelas tanpa memblokirnya.
 | Tipe               | Tidak ada                                            |
 
 `CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu; kelas wajib punya minimal satu admin. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+
+`GET /api/v1/classes/{classId}/bans`
+
+Daftar orang yang diblokir dari kelas (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100). Dipakai untuk halaman kelola anggota, supaya admin bisa membuka blokir.
+
+| Hal                | Isi                                                                               |
+| ------------------ | --------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas (termasuk kelas yang diarsipkan)                                      |
+| Body               | Tidak ada                                                                         |
+| Respons berhasil   | 200 dengan `{ "data": ClassBanListItemDto[], "meta": ListMeta }`                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                      |
+| Tipe               | `ClassBanListItemDto` (`src/types/api/class-member.ts`), `ListMeta` (`common.ts`) |
+
+Contoh satu isi `data`:
+
+```json
+{
+  "classId": "8f1c...",
+  "userId": "user-2",
+  "reason": "Spam di materi",
+  "createdAt": "2026-11-20T03:00:00.000Z",
+  "name": "Budi"
+}
+```
 
 `POST /api/v1/classes/{classId}/bans`
 
