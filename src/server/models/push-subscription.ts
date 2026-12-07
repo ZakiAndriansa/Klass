@@ -29,10 +29,13 @@ export const pushSubscriptionModel = {
   async save({ userId, endpoint, p256dh, auth }: NewSubscription) {
     return db.transaction(async (transaksi) => {
       // Saat endpoint sudah ada, kunci baris tanpa mengubah pemilik atau kunci push.
-      // MySQL menjawab affectedRows 1 untuk baris baru dan 0 untuk baris yang sudah ada.
-      const [simpan] = await transaksi
+      // affectedRows tidak bisa dipakai untuk membedakan baru atau lama, karena mysql2
+      // memakai CLIENT_FOUND_ROWS sehingga keduanya bernilai 1. Yang dipakai adalah ID:
+      // bila baris yang terbaca memakai ID yang baru dibuat di sini, berarti langganan baru.
+      const idBaru = crypto.randomUUID();
+      await transaksi
         .insert(pushSubscriptions)
-        .values({ userId, endpoint, p256dh, auth })
+        .values({ id: idBaru, userId, endpoint, p256dh, auth })
         .onDuplicateKeyUpdate({ set: { id: sql`${pushSubscriptions.id}` } });
       const [langganan] = await transaksi
         .select()
@@ -50,7 +53,7 @@ export const pushSubscriptionModel = {
           .set({ p256dh, auth })
           .where(eq(pushSubscriptions.id, langganan.id));
       }
-      return { ...langganan, p256dh, auth, isNew: simpan.affectedRows === 1 };
+      return { ...langganan, p256dh, auth, isNew: langganan.id === idBaru };
     });
   },
 
