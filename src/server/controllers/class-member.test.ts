@@ -13,6 +13,7 @@ import {
   joinClassByCode,
   listClassBans,
   kickClassMember,
+  leaveClass,
   listClassMembers,
   unbanClassMember,
 } from "./class-member";
@@ -292,7 +293,9 @@ describe("kickClassMember", () => {
 
     await expect(kickClassMember("class-1", "user-2")).resolves.toBeNull();
     expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
-    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2");
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
+      onlyMembers: true,
+    });
   });
 
   it("melempar NotFoundError bila sasaran bukan anggota kelas", async () => {
@@ -335,6 +338,7 @@ describe("banClassMember", () => {
     expect(requireClassAdmin).toHaveBeenCalledWith("class-1");
     expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
       ban: { reason: "Spam di materi" },
+      onlyMembers: true,
     });
   });
 
@@ -348,6 +352,7 @@ describe("banClassMember", () => {
 
     expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
       ban: { reason: null },
+      onlyMembers: true,
     });
     expect(hasil.reason).toBeNull();
   });
@@ -362,6 +367,7 @@ describe("banClassMember", () => {
 
     expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", "user-2", {
       ban: { reason: undefined },
+      onlyMembers: true,
     });
   });
 
@@ -409,5 +415,35 @@ describe("unbanClassMember", () => {
 
     await expect(unbanClassMember("class-1", "user-2")).rejects.toBeInstanceOf(ForbiddenError);
     expect(classMemberModel.unban).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaveClass", () => {
+  it("mengeluarkan pengguna yang login tanpa perlindungan admin", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(barisAnggota() as never);
+
+    await expect(leaveClass("class-1")).resolves.toBeNull();
+    expect(classMemberModel.removeMember).toHaveBeenCalledWith("class-1", pengguna.id);
+  });
+
+  it("melempar NotFoundError bila pengguna bukan anggota kelas", async () => {
+    vi.mocked(classMemberModel.removeMember).mockResolvedValue(null);
+
+    await expect(leaveClass("class-1")).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("meneruskan ConflictError untuk admin terakhir", async () => {
+    vi.mocked(classMemberModel.removeMember).mockRejectedValue(
+      new ConflictError("Kelas harus memiliki minimal satu admin."),
+    );
+
+    await expect(leaveClass("class-1")).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it("menolak pengguna yang belum login", async () => {
+    vi.mocked(requireAuth).mockRejectedValue(new UnauthorizedError());
+
+    await expect(leaveClass("class-1")).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(classMemberModel.removeMember).not.toHaveBeenCalled();
   });
 });

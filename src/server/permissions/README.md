@@ -28,15 +28,15 @@ export async function createSubclass(classId: string, masukan: unknown) {
 
 Bila lolos, fungsi mengembalikan `{ user, classData, role }`. Bila tidak, fungsi melempar galat dan `handle()` mengubahnya menjadi respons. Controller tidak perlu `try` dan `catch`.
 
-| Fungsi                                 | Siapa yang lolos                         | Dipakai untuk                        |
-| -------------------------------------- | ---------------------------------------- | ------------------------------------ |
-| `requireAuth()` (dari `@/server/auth`) | Siapa saja yang sudah login              | Profil, mengajukan kelas, gabung     |
-| `requireClassMember(classId)`          | Anggota kelas itu, atau superadmin       | Melihat isi kelas                    |
-| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, buat subkelas, kick, ban |
-| `requireSubclassAdmin(subclassId)`     | Admin kelas pemilik subkelas itu         | Ubah dan hapus subkelas, atur PJ     |
-| `requireSubclassMember(subclassId)`    | Anggota kelasnya, atau superadmin        | Melihat materi, jadwal, tugas        |
-| `requireSubclassManager(subclassId)`   | Admin kelasnya, atau PJ subkelas **itu** | Mengubah materi, jadwal, tugas       |
-| `requireSuperadmin()`                  | Superadmin                               | Pengajuan kelas, poster, hapus kelas |
+| Fungsi                                 | Siapa yang lolos                         | Dipakai untuk                                                                                                |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `requireAuth()` (dari `@/server/auth`) | Siapa saja yang sudah login              | Profil, mengajukan kelas, gabung                                                                             |
+| `requireClassMember(classId)`          | Anggota kelas itu, atau superadmin       | Melihat isi kelas                                                                                            |
+| `requireClassAdmin(classId)`           | Admin kelas itu                          | Atur kelas, buat subkelas, arsipkan kelas, kick dan ban anggota biasa (sasaran admin ditolak 403 oleh model) |
+| `requireSubclassAdmin(subclassId)`     | Admin kelas pemilik subkelas itu         | Ubah dan hapus subkelas, atur PJ                                                                             |
+| `requireSubclassMember(subclassId)`    | Anggota kelasnya, atau superadmin        | Melihat materi, jadwal, tugas                                                                                |
+| `requireSubclassManager(subclassId)`   | Admin kelasnya, atau PJ subkelas **itu** | Mengubah materi, jadwal, tugas                                                                               |
+| `requireSuperadmin()`                  | Superadmin                               | Pengajuan kelas, poster, hapus kelas                                                                         |
 
 Jawaban saat ditolak:
 

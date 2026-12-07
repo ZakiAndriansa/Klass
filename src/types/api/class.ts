@@ -13,13 +13,6 @@ export const createClassSchema = z.object({
     .min(3, "Nama kelas minimal 3 karakter.")
     .max(50, "Nama kelas maksimal 50 karakter."),
   isListed: z.boolean({ error: "isListed harus berupa boolean." }).optional(),
-  inviteCode: z
-    .string({ error: "Kode undangan harus berupa teks." })
-    .trim()
-    .min(4, "Kode undangan minimal 4 karakter.")
-    .max(32, "Kode undangan maksimal 32 karakter.")
-    .nullable()
-    .optional(),
   memberLimit: z
     .number({ error: "Batas anggota harus berupa angka." })
     .int("Batas anggota harus bilangan bulat.")
@@ -34,13 +27,21 @@ export type CreateClassInput = z.infer<typeof createClassSchema>;
  * SKEMA ZOD (PATCH /api/v1/classes/[classId])
  *
  * Berbeda dari `createClassSchema`, semua field opsional: yang tidak dikirim
- * tidak diubah. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+ * tidak diubah. `inviteCode` tidak bisa diketik; kirim `regenerateInviteCode: true`
+ * untuk mendapat kode baru. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
  *
  * Body kosong `{}` ditolak, sesuai aturan nomor 6 di `docs/api.md`: `PATCH` yang
  * tidak membawa satu field pun berarti kirimannya sendiri yang salah.
  */
 export const updateClassSchema = createClassSchema
   .partial()
+  .extend({
+    // Kode undangan dibuat server. Admin hanya bisa meminta kode baru, misalnya
+    // saat kode lama tersebar ke orang yang tidak diinginkan.
+    regenerateInviteCode: z
+      .literal(true, { error: "regenerateInviteCode hanya boleh bernilai true." })
+      .optional(),
+  })
   .refine((isi) => Object.keys(isi).length > 0, "Kirim minimal satu field untuk diubah.");
 export type UpdateClassInput = z.infer<typeof updateClassSchema>;
 

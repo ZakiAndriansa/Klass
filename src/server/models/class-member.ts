@@ -5,14 +5,18 @@ import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { classAdminInvites, classBans, classMembers, classes } from "@/server/db/schema/class";
 import { subclassPj, subclasses } from "@/server/db/schema/subclass";
-import { ConflictError } from "@/server/http/errors";
+import { ConflictError, ForbiddenError } from "@/server/http/errors";
 
+import { sameInviteCode } from "./invite-code";
 import { lockClass } from "./membership";
 import { paginate, type Pagination, type Transaction } from "./query";
 
 type Member = typeof classMembers.$inferSelect;
 type NewInvite = Pick<typeof classAdminInvites.$inferInsert, "classId" | "email" | "invitedBy">;
-type RemoveOptions = { ban?: { reason?: (typeof classBans.$inferInsert)["reason"] } };
+type RemoveOptions = {
+  ban?: { reason?: (typeof classBans.$inferInsert)["reason"] };
+  onlyMembers?: boolean;
+};
 
 const memberFilter = (classId: string, userId: string) =>
   and(eq(classMembers.classId, classId), eq(classMembers.userId, userId));
@@ -92,7 +96,7 @@ export const classMemberModel = {
       if (!kelas || kelas.status !== "active") return null;
       if (
         (inviteCode !== undefined || !kelas.isListed) &&
-        (!kelas.inviteCode || kelas.inviteCode !== inviteCode)
+        !sameInviteCode(kelas.inviteCode, inviteCode)
       ) {
         return null;
       }
@@ -124,11 +128,19 @@ export const classMemberModel = {
     });
   },
 
-  async removeMember(classId: string, userId: string, { ban }: RemoveOptions = {}) {
+  /**
+   * Mengeluarkan seseorang dari kelas, dan memblokirnya bila `ban` diisi.
+   * Dengan `onlyMembers`, sasaran yang admin ditolak 403: admin hanya boleh
+   * mengeluarkan anggota biasa. Keluar kelas sendiri memanggil tanpa opsi itu.
+   */
+  async removeMember(classId: string, userId: string, { ban, onlyMembers }: RemoveOptions = {}) {
     return db.transaction(async (transaksi) => {
       if (!(await lockClass(transaksi, classId))) return null;
       const anggota = await readMember(transaksi, classId, userId);
       if (!anggota) return null;
+      if (onlyMembers && anggota.role === "admin") {
+        throw new ForbiddenError("Admin tidak bisa mengeluarkan atau memblokir sesama admin.");
+      }
       await guardLastAdmin(transaksi, anggota);
 
       const subkelasDiKelas = transaksi

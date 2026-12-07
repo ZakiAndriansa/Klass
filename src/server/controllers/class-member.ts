@@ -98,7 +98,8 @@ export async function listClassMembers(
 export async function kickClassMember(classId: string, userId: string): Promise<null> {
   await requireClassAdmin(classId);
 
-  const anggota = await classMemberModel.removeMember(classId, userId);
+  // Admin hanya boleh mengeluarkan anggota biasa; sesama admin dan diri sendiri ditolak 403.
+  const anggota = await classMemberModel.removeMember(classId, userId, { onlyMembers: true });
   // Model mengembalikan null untuk sasaran yang bukan anggota kelas ini.
   if (!anggota) throw new NotFoundError("Anggota kelas tidak ditemukan.");
 
@@ -130,7 +131,10 @@ export async function banClassMember(classId: string, input: unknown): Promise<C
   await requireClassAdmin(classId);
 
   // `userId` diambil dari body karena sasarannya orang lain, bukan pengguna yang login.
-  const anggota = await classMemberModel.removeMember(classId, userId, { ban: { reason } });
+  const anggota = await classMemberModel.removeMember(classId, userId, {
+    ban: { reason },
+    onlyMembers: true,
+  });
   // Yang bisa diblokir hanya orang yang masih menjadi anggota kelas ini.
   if (!anggota) throw new NotFoundError("Anggota kelas tidak ditemukan.");
 
@@ -146,6 +150,20 @@ export async function unbanClassMember(classId: string, userId: string): Promise
 
   const berhasil = await classMemberModel.unban(classId, userId);
   if (!berhasil) throw new NotFoundError("Blokir anggota tidak ditemukan.");
+
+  return null;
+}
+
+/**
+ * Keluar dari kelas sendiri. Berlaku untuk anggota maupun admin, juga di kelas yang
+ * sudah diarsipkan. Admin terakhir ditolak `CONFLICT` karena kelas wajib punya admin.
+ * Jabatan PJ di subkelas kelas itu ikut dicabut.
+ */
+export async function leaveClass(classId: string): Promise<null> {
+  const user = await requireAuth();
+
+  const anggota = await classMemberModel.removeMember(classId, user.id);
+  if (!anggota) throw new NotFoundError("Kamu bukan anggota kelas ini.");
 
   return null;
 }

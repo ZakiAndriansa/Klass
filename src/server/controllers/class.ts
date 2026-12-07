@@ -36,15 +36,10 @@ function toClassDto(row: ClassRow): ClassDto {
 
 /**Mengajukan kelas baru */
 export async function createClass(input: unknown): Promise<ClassDto> {
-  const { name, isListed, inviteCode, memberLimit } = createClassSchema.parse(input);
+  const { name, isListed, memberLimit } = createClassSchema.parse(input);
   const user = await requireAuth();
-  const row = await classModel.create({
-    name,
-    createdBy: user.id,
-    isListed,
-    inviteCode,
-    memberLimit,
-  });
+  // Kode undangan dibuat model, tidak pernah dari body.
+  const row = await classModel.create({ name, createdBy: user.id, isListed, memberLimit });
   return toClassDto(row);
 }
 
@@ -152,7 +147,7 @@ export async function updateClassTheme(classId: string, input: unknown): Promise
   return toClassDto(row);
 }
 
-/**Mengubah nama, isListed, inviteCode, dan memberLimit kelas */
+/**Mengubah nama, isListed, dan memberLimit kelas, atau meminta kode undangan baru */
 export async function updateClass(classId: string, input: unknown): Promise<ClassDto> {
   // Body kosong `{}` sudah ditolak skema (400), jadi yang sampai ke sini
   // selalu membawa minimal satu field.
@@ -163,4 +158,56 @@ export async function updateClass(classId: string, input: unknown): Promise<Clas
   if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
 
   return toClassDto(row);
+}
+
+/**
+ * Mengarsipkan kelas. Isinya tetap bisa dibaca anggota, tetapi tidak bisa diubah lagi.
+ * Siapa yang boleh : Admin kelas tersebut. Arsip tidak bisa dibatalkan.
+ */
+export async function archiveClass(classId: string): Promise<ClassDto> {
+  await requireClassAdmin(classId);
+
+  const row = await classModel.archive(classId);
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**
+ * Menghapus kelas beserta seluruh isinya secara permanen.
+ * Siapa yang boleh : Superadmin.
+ */
+export async function deleteClass(classId: string): Promise<null> {
+  await requireSuperadmin();
+
+  const terhapus = await classModel.deletePermanently(classId);
+  if (!terhapus) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return null;
+}
+
+/**
+ * Mengembalikan tema kelas ke bawaan, untuk tema yang disalahgunakan.
+ * Siapa yang boleh : Superadmin. Berlaku juga untuk kelas yang diarsipkan.
+ */
+export async function resetClassTheme(classId: string): Promise<ClassDto> {
+  await requireSuperadmin();
+
+  const row = await classModel.updateSettings(classId, { style: null });
+  if (!row) throw new NotFoundError("Kelas tidak ditemukan.");
+
+  return toClassDto(row);
+}
+
+/**
+ * Membatalkan pengajuan kelas milik sendiri yang belum diputuskan.
+ * Siapa yang boleh : Pengaju kelas itu.
+ */
+export async function cancelClassRequest(requestId: string): Promise<null> {
+  const user = await requireAuth();
+
+  const batal = await classModel.cancelRequest(requestId, user.id);
+  if (!batal) throw new NotFoundError("Pengajuan kelas tidak ditemukan.");
+
+  return null;
 }

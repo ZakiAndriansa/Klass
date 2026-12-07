@@ -341,19 +341,19 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
 
 Mengajukan kelas baru. Kelas hasil pengajuan berstatus `pending`, jadi belum tampil di `GET /api/v1/classes` dan belum bisa dibuka lewat `GET /api/v1/classes/{classId}` sampai disetujui superadmin. Pengaju otomatis menjadi admin kelas itu setelah disetujui.
 
-| Hal                | Isi                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| Siapa yang boleh   | Pengguna yang sudah login                                                                              |
-| Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "inviteCode"?: "IF-A-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"`                                            |
-| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`, `CONFLICT` (kode undangan sudah dipakai kelas lain)                |
-| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                        |
+| Hal                | Isi                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Pengguna yang sudah login                                                                  |
+| Body               | `{ "name": "Informatika A 2025", "isListed"?: false, "memberLimit"?: 40 }`                 |
+| Respons berhasil   | 201, `data` berbentuk `ClassDto` dengan `status: "pending"` dan `inviteCode` buatan server |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                                                         |
+| Tipe               | `CreateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`            |
 
 Aturan body:
 
 1. `name` wajib, 3–50 karakter setelah spasi di tepi dibuang.
-2. `isListed` opsional, bawaan `true`. Bila `false`, `inviteCode` wajib diisi; tanpa itu dijawab `VALIDATION_ERROR`.
-3. `inviteCode` opsional, 4–32 karakter, boleh `null`. Bentuknya bebas, tidak dibuat server. `CONFLICT` bila sudah dipakai kelas lain.
+2. `isListed` opsional, bawaan `true`.
+3. `inviteCode` **dibuat server** untuk setiap kelas, berbentuk `XXXX-XXXX` (8 huruf dan angka acak, misalnya `K7QM-4XPT`). Kode dari body diabaikan. Admin bisa meminta kode baru lewat `PATCH /classes/{classId}`.
 4. `memberLimit` opsional, bilangan bulat 1 sampai 10.000, boleh `null` yang berarti tanpa batas.
 5. `createdBy` tidak pernah dibaca dari body; pemiliknya diambil dari sesi.
 
@@ -395,7 +395,7 @@ Antrian pengajuan kelas, berhalaman. Hanya superadmin.
       "name": "Informatika A 2025",
       "status": "pending",
       "isListed": false,
-      "inviteCode": "IF-A-2025",
+      "inviteCode": "K7QM-4XPT",
       "memberLimit": 40,
       "style": null,
       "rejectionReason": null,
@@ -429,6 +429,20 @@ Pengajuan kelas milik pengguna yang sedang login, berhalaman. Inilah yang dipaka
 `POST /api/v1/class-requests/{requestId}/approve`
 
 Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi admin kelas itu.
+
+`DELETE /api/v1/class-requests/{requestId}`
+
+Membatalkan pengajuan sendiri yang masih `pending`. Barisnya dihapus, jadi pengajuan itu tidak muncul lagi di `GET /class-requests/me`.
+
+| Hal                | Isi                                     |
+| ------------------ | --------------------------------------- |
+| Siapa yang boleh   | Pengaju kelas itu                       |
+| Body               | Tidak ada                               |
+| Respons berhasil   | 200 dengan `{ "data": null }`           |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                               |
+
+Pengajuan milik orang lain dijawab `NOT_FOUND`, sama seperti yang tidak ada. Pengajuan yang sudah disetujui atau ditolak dijawab `CONFLICT`.
 
 `POST /api/v1/class-requests/{requestId}/reject`
 
@@ -555,7 +569,7 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 | Hal                | Isi                                                                    |
 | ------------------ | ---------------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                   |
-| Body               | `{ "inviteCode"?: "IF-A-2025" }` — wajib berisi kode bila kelas privat |
+| Body               | `{ "inviteCode"?: "K7QM-4XPT" }` — wajib berisi kode bila kelas privat |
 | Respons berhasil   | 201, `data` berbentuk `MembershipDto`                                  |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`            |
 | Tipe               | `MembershipDto`, `JoinClassInput` di `src/types/api/class-member.ts`   |
@@ -571,7 +585,7 @@ Menggabungkan diri ke kelas. Bergabung tidak butuh persetujuan admin dan tidak d
 
 1. Body wajib ada, minimal `{}`. Body kosong atau bukan JSON dijawab `VALIDATION_ERROR`.
 2. Kelas yang belum `active` atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada.
-3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
+3. Kelas privat (`isListed: false`) wajib `inviteCode` yang cocok. Huruf besar dan kecil tidak dibedakan. Kode yang tidak dikirim atau salah dijawab `NOT_FOUND`, bukan `FORBIDDEN`, supaya keberadaan kelas tidak bocor. Kelas terdaftar pun harus mengirim kode yang benar bila ia mengirim `inviteCode` sama sekali.
 4. `CONFLICT` terjadi bila pengguna sudah menjadi anggota, diblokir dari kelas ini, atau kelas sudah penuh karena `memberLimit` tercapai.
 5. `userId` dan `role` tidak pernah dibaca dari body. Keduanya dari sesi dan ditetapkan server.
 
@@ -582,14 +596,28 @@ Gabung ke kelas **hanya dengan kode undangan**, tanpa `classId`. Ini cara utama 
 | Hal                | Isi                                                                        |
 | ------------------ | -------------------------------------------------------------------------- |
 | Siapa yang boleh   | Pengguna yang sudah login yang belum menjadi anggota                       |
-| Body               | `{ "inviteCode": "IF-A-2025" }`, wajib, 4 sampai 32 karakter               |
+| Body               | `{ "inviteCode": "K7QM-4XPT" }`, wajib, 4 sampai 32 karakter               |
 | Respons berhasil   | 201, `data` berbentuk `MembershipDto` (sama seperti di atas)               |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT`                |
 | Tipe               | `MembershipDto`, `JoinClassByCodeInput` di `src/types/api/class-member.ts` |
 
 1. `classId` di response dipakai frontend untuk membuka halaman kelas setelah bergabung.
-2. Kode yang salah, atau milik kelas yang belum aktif, dijawab `NOT_FOUND` dengan pesan "Kode undangan tidak ditemukan."
+2. Kode yang salah, atau milik kelas yang belum aktif, dijawab `NOT_FOUND` dengan pesan "Kode undangan tidak ditemukan." Huruf besar dan kecil tidak dibedakan, jadi `k7qm-4xpt` sama dengan `K7QM-4XPT`.
 3. `CONFLICT` sama seperti di atas: sudah menjadi anggota, diblokir, atau kelas penuh.
+
+`POST /api/v1/classes/{classId}/leave`
+
+Keluar dari kelas sendiri. Berlaku untuk anggota dan admin, juga di kelas yang sudah diarsipkan. Jabatan PJ di subkelas kelas itu ikut dicabut.
+
+| Hal                | Isi                                     |
+| ------------------ | --------------------------------------- |
+| Siapa yang boleh   | Anggota kelas itu                       |
+| Body               | Tidak ada                               |
+| Respons berhasil   | 200 dengan `{ "data": null }`           |
+| Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT` |
+| Tipe               | Tidak ada                               |
+
+`NOT_FOUND` bila pengguna bukan anggota kelas itu. `CONFLICT` bila ia admin terakhir; kelas wajib punya minimal satu admin, jadi admin terakhir harus diganti dulu lewat superadmin, atau kelasnya diarsipkan.
 
 `GET /api/v1/classes/{classId}/members`
 
@@ -623,23 +651,23 @@ Urutannya menurut `createdAt` lalu `userId`, jadi halaman stabil. `image: null` 
 
 `PATCH /api/v1/classes/{classId}`
 
-Mengubah nama, `isListed`, `inviteCode`, dan `memberLimit` kelas. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
+Mengubah nama, `isListed`, dan `memberLimit` kelas, atau meminta kode undangan baru. Tema tidak lewat sini, tetapi lewat `/classes/{classId}/theme`.
 
-| Hal                | Isi                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                        |
-| Body               | `{ "name"?: "Informatika B", "isListed"?: false, "inviteCode"?: "IF-B-2025", "memberLimit"?: 40 }` |
-| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                   |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)  |
-| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                    |
+| Hal                | Isi                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                           |
+| Body               | `{ "name"?: "Informatika B", "isListed"?: false, "memberLimit"?: 40, "regenerateInviteCode"?: true }` |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`                                                                      |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT` (kelas sudah diarsipkan)     |
+| Tipe               | `UpdateClassInput` (masukan), `ClassDto` (keluaran) di `src/types/api/class.ts`                       |
 
 ```json
 { "name": "Informatika B", "memberLimit": 40 }
 ```
 
 1. Semua field opsional. Field yang tidak dikirim tidak diubah. Body kosong `{}` ditolak `VALIDATION_ERROR` (400), jadi model tidak pernah dipanggil tanpa satu field pun.
-2. Bila dikirim, `name` 3–50 karakter dan `inviteCode` 4–32 karakter.
-3. `isListed: false` tanpa `inviteCode` yang tersimpan maupun yang dikirim dijawab `VALIDATION_ERROR`.
+2. Bila dikirim, `name` 3–50 karakter.
+3. `inviteCode` tidak bisa diketik sendiri. Kirim `regenerateInviteCode: true` untuk mengganti kode, misalnya bila kode lama sudah tersebar; kode lama langsung tidak berlaku. Nilai selain `true` dijawab `VALIDATION_ERROR`. Kelas lama yang belum punya kode otomatis mendapat kode saat dijadikan `isListed: false`.
 4. `memberLimit: null` berarti tanpa batas. Nilai yang lebih kecil dari jumlah anggota sekarang tidak ditolak saat disimpan, tetapi `join` berikutnya dijawab `CONFLICT` sampai jumlahnya turun.
 5. `createdBy` dan `status` tidak pernah dibaca dari body.
 
@@ -661,7 +689,7 @@ Mengeluarkan anggota dari kelas tanpa memblokirnya.
 | Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` |
 | Tipe               | Tidak ada                                            |
 
-`CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu; kelas wajib punya minimal satu admin. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+`FORBIDDEN` bila sasarannya admin, termasuk diri sendiri: admin hanya bisa mengeluarkan anggota biasa. Untuk keluar sendiri, pakai `POST /classes/{classId}/leave`. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
 
 `GET /api/v1/classes/{classId}/bans`
 
@@ -709,7 +737,7 @@ Mengeluarkan anggota sekaligus memblokirnya.
 ```
 
 1. `reason` opsional, maksimal 500 karakter. String kosong atau hanya spasi disimpan sebagai `null`, bukan string kosong.
-2. `CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
+2. `FORBIDDEN` bila sasarannya admin, termasuk diri sendiri. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
 3. Yang bisa diblokir hanya anggota. Orang yang sudah diblokir otomatis bukan anggota lagi, jadi memblokirnya sekali lagi dijawab `NOT_FOUND`.
 
 `DELETE /api/v1/classes/{classId}/bans/{userId}`
@@ -751,7 +779,47 @@ Mengatur warna, logo, background, dan banner kelas. Body berisi objek style itu 
 3. **Tema selalu dikirim lengkap.** Body menggantikan seluruh tema yang tersimpan, jadi isian yang tidak dikirim ikut terhapus. Contohnya, bila hanya `color` dan `textColor` yang dikirim, logo, background, dan banner lama hilang. Kirim kembali kelima isian setiap kali menyimpan formulir tema.
 4. Kontras `textColor` terhadap `color` minimal 4,5:1 menurut WCAG 2.1; di bawah itu dijawab `VALIDATION_ERROR` pada field `textColor`.
 
-Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `inviteCode`, dan `memberLimit`; ia tidak pernah menyentuh style.
+`DELETE /api/v1/classes/{classId}/theme`
+
+Mengembalikan tema kelas ke bawaan (`style: null`), untuk tema yang disalahgunakan. Berlaku juga untuk kelas yang diarsipkan.
+
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Superadmin                               |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto`         |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`   |
+
+Catatan keputusan: tema memakai URL sendiri `/classes/{classId}/theme`, bukan `PATCH /classes/{classId}`. `PATCH /classes/{classId}` tetap ada, tetapi hanya untuk nama, `isListed`, `memberLimit`, dan kode undangan baru; ia tidak pernah menyentuh style.
+
+### Arsip dan hapus kelas
+
+`POST /api/v1/classes/{classId}/archive`
+
+Mengarsipkan kelas, misalnya setelah semester selesai. Isi kelas tetap bisa dibaca anggota, tetapi semua perubahan dijawab `CONFLICT`. Arsip tidak bisa dibatalkan.
+
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                   |
+| Body               | Tidak ada                                                                     |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto` dengan `status: "archived"`                  |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (kelas sudah diarsipkan) |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                        |
+
+`DELETE /api/v1/classes/{classId}`
+
+Menghapus kelas beserta seluruh isinya (anggota, subkelas, materi, jadwal, tugas) secara permanen. Tidak bisa dibatalkan.
+
+| Hal                | Isi                                      |
+| ------------------ | ---------------------------------------- |
+| Siapa yang boleh   | Superadmin                               |
+| Body               | Tidak ada                                |
+| Respons berhasil   | 200 dengan `{ "data": null }`            |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                |
+
+Admin kelas tidak bisa menghapus kelas; ia hanya bisa mengarsipkannya.
 
 ### Subkelas (F7)
 

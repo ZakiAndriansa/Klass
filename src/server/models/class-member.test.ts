@@ -47,6 +47,52 @@ describe("classMemberModel", () => {
     expect(executedSql()).toEqual(["begin", expect.stringContaining("for update"), "commit"]);
   });
 
+  it("menerima kode undangan tanpa membedakan huruf besar dan kecil", async () => {
+    const privat = [...kelas];
+    privat[5] = 0;
+    privat[6] = "K7QM-4XPT";
+    queueResults(
+      writeResult,
+      readResult(privat),
+      readResult(),
+      readResult(),
+      writeResult,
+      readResult(member),
+      writeResult,
+    );
+
+    await expect(classMemberModel.join("kelas", "pengguna", "k7qm-4xpt")).resolves.toMatchObject({
+      role: "member",
+    });
+  });
+
+  it("menolak admin mengeluarkan sesama admin tanpa mengubah apa pun", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(admin), writeResult);
+
+    await expect(
+      classMemberModel.removeMember("kelas", "pengguna", { onlyMembers: true }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(executedSql().some((sql) => sql.startsWith("delete"))).toBe(false);
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("tetap mengizinkan admin keluar sendiri bila masih ada admin lain", async () => {
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      readResult(admin),
+      countResult(2),
+      writeResult,
+      writeResult,
+      writeResult,
+    );
+
+    await expect(classMemberModel.removeMember("kelas", "pengguna")).resolves.toMatchObject({
+      role: "admin",
+    });
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
   it("menambahkan anggota setelah mengunci kelas dan memeriksa ban", async () => {
     queueResults(
       writeResult,
