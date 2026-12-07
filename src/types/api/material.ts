@@ -3,6 +3,9 @@ import { z } from "zod";
 /** Ukuran maksimal foto materi: 5 MB. */
 export const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
+/** Batas seluruh body unggahan: foto ditambah ruang untuk judul dan pembatas formulir. */
+export const MAX_PHOTO_UPLOAD_BYTES = MAX_PHOTO_SIZE + 64 * 1024;
+
 /** Jenis foto yang boleh diunggah. Video dan berkas lain dikirim sebagai tautan (`linkUrl`). */
 export const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 

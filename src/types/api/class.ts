@@ -24,6 +24,7 @@ export const createClassSchema = z.object({
     .number({ error: "Batas anggota harus berupa angka." })
     .int("Batas anggota harus bilangan bulat.")
     .min(1, "Batas anggota minimal 1 orang.")
+    .max(10_000, "Batas anggota maksimal 10.000 orang.")
     .nullable()
     .optional(),
 });

@@ -72,11 +72,18 @@ export async function createMaterial(subclassId: string, bodyInput: unknown): Pr
  * Menambahkan materi berupa foto (multipart/form-data: `title` dan `file`).
  * Fotonya disimpan di tabel materi. Maksimal 5 MB, hanya JPG, PNG, WEBP, atau GIF.
  * Siapa yang boleh : Admin kelas atau PJ subkelas tersebut.
+ *
+ * Berbeda dari controller lain, izin diperiksa SEBELUM body dibaca: `bacaForm` baru
+ * dipanggil setelah lolos, supaya orang tanpa hak tidak bisa membuat server membaca
+ * unggahan besar.
  */
 export async function createPhotoMaterial(
   subclassId: string,
-  form: FormData,
+  bacaForm: () => Promise<FormData>,
 ): Promise<MaterialDto> {
+  const { user } = await requireSubclassManager(subclassId);
+  const form = await bacaForm();
+
   const judul = form.get("title");
   const input = createPhotoMaterialSchema.parse({
     title: typeof judul === "string" ? judul : undefined,
@@ -89,8 +96,6 @@ export async function createPhotoMaterial(
   if (!(ALLOWED_PHOTO_TYPES as readonly string[]).includes(foto.type)) {
     tolakFoto("Hanya foto JPG, PNG, WEBP, atau GIF. Video dan berkas lain kirim sebagai tautan.");
   }
-
-  const { user } = await requireSubclassManager(subclassId);
 
   const getline = await materialModel.create({
     subclassId,

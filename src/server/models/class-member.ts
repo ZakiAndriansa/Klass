@@ -278,20 +278,25 @@ export const classMemberModel = {
     });
   },
 
+  /**
+   * Mencabut undangan yang masih `pending`. Hasilnya `"revoked"` bila berhasil,
+   * `"decided"` bila undangannya ada tetapi sudah diterima atau dicabut, dan
+   * `"not_found"` bila undangannya tidak ada di kelas ini.
+   */
   async revokeAdminInvite(classId: string, id: string) {
-    return db.transaction(async (transaksi) => {
-      if (!(await lockClass(transaksi, classId))) return false;
-      const [hasil] = await transaksi
-        .update(classAdminInvites)
-        .set({ status: "revoked" })
-        .where(
-          and(
-            eq(classAdminInvites.classId, classId),
-            eq(classAdminInvites.id, id),
-            eq(classAdminInvites.status, "pending"),
-          ),
-        );
-      return hasil.affectedRows > 0;
+    return db.transaction(async (transaksi): Promise<"revoked" | "decided" | "not_found"> => {
+      if (!(await lockClass(transaksi, classId))) return "not_found";
+      const milikKelas = and(eq(classAdminInvites.classId, classId), eq(classAdminInvites.id, id));
+      const [undangan] = await transaksi
+        .select({ status: classAdminInvites.status })
+        .from(classAdminInvites)
+        .where(milikKelas)
+        .for("update");
+      if (!undangan) return "not_found";
+      if (undangan.status !== "pending") return "decided";
+
+      await transaksi.update(classAdminInvites).set({ status: "revoked" }).where(milikKelas);
+      return "revoked";
     });
   },
 };

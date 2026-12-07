@@ -1,5 +1,6 @@
 import { readJson, readForm, isMultipart, handle, ok } from "@/server/http";
 import { createMaterial, createPhotoMaterial, listMaterials } from "@/server/controllers/material";
+import { MAX_PHOTO_UPLOAD_BYTES } from "@/types/api/material";
 
 /**
  * POST api/v1/subclasses/[subclassId]/materials
@@ -10,7 +11,7 @@ export const POST = handle(async (req, ctx: { params: Promise<{ subclassId: stri
   const { subclassId } = await ctx.params;
 
   const data = isMultipart(req)
-    ? await createPhotoMaterial(subclassId, await readForm(req))
+    ? await createPhotoMaterial(subclassId, () => readForm(req, MAX_PHOTO_UPLOAD_BYTES))
     : await createMaterial(subclassId, await readJson(req));
   return ok(data, 201);
 });

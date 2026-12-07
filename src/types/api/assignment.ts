@@ -1,6 +1,17 @@
 import { z } from "zod";
 
-const isoDatetime = (pesan: string) => z.iso.datetime({ offset: true, error: pesan });
+/**
+ * Kolom `due_at` dan `remind_at` bertipe TIMESTAMP, yang hanya menampung tahun 1970
+ * sampai 19 Januari 2038. Di luar itu MySQL menolak dan hasilnya 500, jadi dicegah di sini.
+ */
+const BATAS_AWAL = Date.parse("1970-01-02T00:00:00Z");
+const BATAS_AKHIR = Date.parse("2038-01-01T00:00:00Z");
+
+const isoDatetime = (pesan: string) =>
+  z.iso.datetime({ offset: true, error: pesan }).refine((nilai) => {
+    const waktu = Date.parse(nilai);
+    return waktu >= BATAS_AWAL && waktu < BATAS_AKHIR;
+  }, "Tanggal harus di antara tahun 1970 dan 2037.");
 
 const toSeconds = (tanggal: string) => Math.floor(new Date(tanggal).getTime() / 1000);
 

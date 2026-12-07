@@ -538,11 +538,12 @@ describe("materi controller - listMaterialsByClass", () => {
 describe("materi controller - createPhotoMaterial", () => {
   const waktu = new Date("2026-12-06T03:00:00Z");
 
+  /** Pembaca formulir tiruan, seperti yang diberikan route ke controller. */
   function formulir(isi: { title?: string; file?: File | string }) {
     const form = new FormData();
     if (isi.title !== undefined) form.append("title", isi.title);
     if (isi.file !== undefined) form.append("file", isi.file);
-    return form;
+    return vi.fn(async () => form);
   }
 
   function foto(ukuran = 10, jenis = "image/png", nama = "papan-tulis.png") {
@@ -598,7 +599,7 @@ describe("materi controller - createPhotoMaterial", () => {
     ).resolves.toMatchObject({ fileSize: MAX_PHOTO_SIZE });
   });
 
-  it.each<[string, FormData]>([
+  it.each<[string, () => Promise<FormData>]>([
     ["tanpa field file", formulir({ title: "Foto" })],
     ["field file berisi teks", formulir({ title: "Foto", file: "bukan foto" })],
     ["foto kosong", formulir({ title: "Foto", file: foto(0) })],
@@ -606,9 +607,8 @@ describe("materi controller - createPhotoMaterial", () => {
     ["video", formulir({ title: "Video", file: foto(10, "video/mp4", "kuliah.mp4") })],
     ["PDF", formulir({ title: "Modul", file: foto(10, "application/pdf", "modul.pdf") })],
     ["SVG", formulir({ title: "Logo", file: foto(10, "image/svg+xml", "logo.svg") })],
-  ])("menolak %s sebelum memeriksa izin", async (_nama, form) => {
+  ])("menolak %s tanpa menyimpan apa pun", async (_nama, form) => {
     await expect(createPhotoMaterial("sub-1", form)).rejects.toThrow(ValidationError);
-    expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
@@ -619,12 +619,12 @@ describe("materi controller - createPhotoMaterial", () => {
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 
-  it("menolak bila pemanggil bukan admin kelas atau PJ subkelas", async () => {
+  it("menolak bukan pengelola subkelas SEBELUM membaca body unggahan", async () => {
     vi.mocked(requireSubclassManager).mockRejectedValue(new ForbiddenError());
+    const bacaForm = formulir({ title: "Foto", file: foto() });
 
-    await expect(
-      createPhotoMaterial("sub-1", formulir({ title: "Foto", file: foto() })),
-    ).rejects.toThrow(ForbiddenError);
+    await expect(createPhotoMaterial("sub-1", bacaForm)).rejects.toThrow(ForbiddenError);
+    expect(bacaForm).not.toHaveBeenCalled();
     expect(materialModel.create).not.toHaveBeenCalled();
   });
 });

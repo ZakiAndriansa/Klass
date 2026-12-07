@@ -197,6 +197,29 @@ describe("classMemberModel", () => {
     expect(executedSql().at(-1)).toBe("rollback");
   });
 
+  it("mencabut undangan yang masih pending", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(["pending"]), writeResult, writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe("revoked");
+    expect(executedSql()[3]).toContain("update `class_admin_invites`");
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("menjawab decided untuk undangan yang sudah diterima tanpa mengubahnya", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(["accepted"]), writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe("decided");
+    expect(executedSql().some((sql) => sql.startsWith("update"))).toBe(false);
+  });
+
+  it("menjawab not_found bila undangan tidak ada di kelas itu", async () => {
+    queueResults(writeResult, readResult(kelas), readResult(), writeResult);
+
+    await expect(classMemberModel.revokeAdminInvite("kelas", "undangan")).resolves.toBe(
+      "not_found",
+    );
+  });
+
   it("tidak memberi peran admin jika ID pengguna tidak cocok dengan akun pemilik email", async () => {
     const email = "uji@example.test";
     queueResults(writeResult, readResult(kelas), readResult(), writeResult);

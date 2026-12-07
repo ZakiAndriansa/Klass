@@ -54,3 +54,10 @@ export class ConflictError extends AppError {
     super(409, "CONFLICT", message);
   }
 }
+
+/** 413: body yang dikirim melebihi batas ukuran. */
+export class PayloadTooLargeError extends AppError {
+  constructor(message = "Data yang dikirim terlalu besar.") {
+    super(413, "PAYLOAD_TOO_LARGE", message);
+  }
+}

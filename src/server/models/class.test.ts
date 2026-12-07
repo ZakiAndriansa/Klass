@@ -203,7 +203,7 @@ describe("classModel", () => {
 
     expect(hasil).toMatchObject({ status: "rejected", rejectionReason: alasan });
     // cek isi update nya: status, alasan, terus id kelas
-    expect(query.mock.calls[2][1]).toEqual(["rejected", alasan, idKelas]);
+    expect(query.mock.calls[2][1]).toEqual(["rejected", alasan, null, idKelas]);
   });
 
   it("mengosongkan alasan penolakan bila tidak diisi", async () => {
@@ -217,7 +217,7 @@ describe("classModel", () => {
     await classModel.rejectRequest(idKelas);
 
     // kalau alasannya gak dikirim, yang disimpen null
-    expect(query.mock.calls[2][1]).toEqual(["rejected", null, idKelas]);
+    expect(query.mock.calls[2][1]).toEqual(["rejected", null, null, idKelas]);
   });
 
   it("menolak alasan penolakan lebih dari 500 karakter sebelum menjalankan SQL", async () => {

@@ -162,10 +162,11 @@ export const classModel = {
         return null;
       }
 
-      // ubah status jadi rejected sekalian simpan alasannya
+      // ubah status jadi rejected sekalian simpan alasannya. Kode undangan dilepas
+      // supaya bisa dipakai lagi, misalnya saat pengaju mengajukan ulang.
       await transaksi
         .update(classes)
-        .set({ status: "rejected", rejectionReason: rejectionReason })
+        .set({ status: "rejected", rejectionReason: rejectionReason, inviteCode: null })
         .where(eq(classes.id, id));
 
       return readClassById(transaksi, id);

@@ -62,14 +62,15 @@ Frontend bercabang berdasarkan `error.code` dan menampilkan `error.message` ke p
 
 ## Kode galat
 
-| Status | `code`             | Kapan                                                                                     |
-| ------ | ------------------ | ----------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR` | Data yang dikirim salah, termasuk body yang bukan JSON; `details` berisi galat per field  |
-| 401    | `UNAUTHORIZED`     | Belum login, atau sesinya sudah habis                                                     |
-| 403    | `FORBIDDEN`        | Sudah login tetapi perannya tidak cukup                                                   |
-| 404    | `NOT_FOUND`        | Data tidak ada, atau ada tetapi tidak boleh diketahui                                     |
-| 409    | `CONFLICT`         | Datanya benar, tetapi bertabrakan dengan keadaan sekarang, misalnya sudah menjadi anggota |
-| 500    | `INTERNAL_ERROR`   | Galat tak terduga di server                                                               |
+| Status | `code`              | Kapan                                                                                     |
+| ------ | ------------------- | ----------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`  | Data yang dikirim salah, termasuk body yang bukan JSON; `details` berisi galat per field  |
+| 401    | `UNAUTHORIZED`      | Belum login, atau sesinya sudah habis                                                     |
+| 403    | `FORBIDDEN`         | Sudah login tetapi perannya tidak cukup                                                   |
+| 404    | `NOT_FOUND`         | Data tidak ada, atau ada tetapi tidak boleh diketahui                                     |
+| 409    | `CONFLICT`          | Datanya benar, tetapi bertabrakan dengan keadaan sekarang, misalnya sudah menjadi anggota |
+| 413    | `PAYLOAD_TOO_LARGE` | Body terlalu besar: JSON lebih dari 100 KB, atau unggahan foto lebih dari sekitar 5 MB    |
+| 500    | `INTERNAL_ERROR`    | Galat tak terduga di server                                                               |
 
 Beda 400 dan 409: 400 berarti kirimannya sendiri yang salah (jam selesai sebelum jam mulai), jadi mengirim ulang data yang sama tidak akan pernah berhasil. 409 berarti kirimannya benar tetapi keadaannya tidak memungkinkan (kelas sudah penuh).
 
@@ -353,7 +354,7 @@ Aturan body:
 1. `name` wajib, 3–50 karakter setelah spasi di tepi dibuang.
 2. `isListed` opsional, bawaan `true`. Bila `false`, `inviteCode` wajib diisi; tanpa itu dijawab `VALIDATION_ERROR`.
 3. `inviteCode` opsional, 4–32 karakter, boleh `null`. Bentuknya bebas, tidak dibuat server. `CONFLICT` bila sudah dipakai kelas lain.
-4. `memberLimit` opsional, bilangan bulat minimal 1, boleh `null` yang berarti tanpa batas.
+4. `memberLimit` opsional, bilangan bulat 1 sampai 10.000, boleh `null` yang berarti tanpa batas.
 5. `createdBy` tidak pernah dibaca dari body; pemiliknya diambil dari sesi.
 
 `GET /api/v1/classes/{classId}`
@@ -431,7 +432,7 @@ Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi 
 
 `POST /api/v1/class-requests/{requestId}/reject`
 
-Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang.
+Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang. Kode undangannya ikut dilepas (`inviteCode` menjadi `null`), jadi kode yang sama bisa dipakai lagi saat mengajukan ulang.
 
 | Hal                | Isi                                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -499,7 +500,7 @@ Daftar undangan admin di satu kelas, berhalaman, termasuk yang sudah diterima da
 
 `DELETE /api/v1/classes/{classId}/admin-invites/{inviteId}`
 
-Mencabut undangan yang masih `pending`. Undangan yang sudah diterima tidak bisa dicabut. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
+Mencabut undangan yang masih `pending`. Undangan yang sudah diterima atau sudah dicabut dijawab `CONFLICT`. Seperti dua alamat di atas, kelasnya harus sudah `active`; selain itu dijawab `NOT_FOUND`.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -709,7 +710,7 @@ Mengeluarkan anggota sekaligus memblokirnya.
 
 1. `reason` opsional, maksimal 500 karakter. String kosong atau hanya spasi disimpan sebagai `null`, bukan string kosong.
 2. `CONFLICT` terjadi bila sasarannya admin terakhir di kelas itu. `NOT_FOUND` bila orang itu bukan anggota kelas ini.
-3. Blokir yang menunjuk orang yang sama di kelas yang sama hanya punya satu baris; memblokir ulang memperbarui alasannya.
+3. Yang bisa diblokir hanya anggota. Orang yang sudah diblokir otomatis bukan anggota lagi, jadi memblokirnya sekali lagi dijawab `NOT_FOUND`.
 
 `DELETE /api/v1/classes/{classId}/bans/{userId}`
 
@@ -905,8 +906,9 @@ Contoh `data` untuk materi foto:
 
 1. Materi tautan: `fileUrl`, `fileType`, `fileName`, dan `fileSize` bernilai `null`.
 2. `title` maksimal 150 karakter. `linkUrl` wajib http atau https, maksimal 2048 karakter.
-3. Foto lebih dari 5 MB, kosong, atau berjenis lain (termasuk video, PDF, dan SVG) dijawab `VALIDATION_ERROR` pada field `file`.
-4. Contoh unggah foto dari frontend: `const isi = new FormData(); isi.append("title", judul); isi.append("file", foto); fetch(url, { method: "POST", body: isi })`. Jangan mengisi header `Content-Type` sendiri; browser yang mengisinya.
+3. Foto lebih dari 5 MB, kosong, atau berjenis lain (termasuk video, PDF, dan SVG) dijawab `VALIDATION_ERROR` pada field `file`. Body unggahan yang jauh melebihi batas langsung dijawab `PAYLOAD_TOO_LARGE` tanpa dibaca sampai habis.
+4. Izin diperiksa sebelum body dibaca, jadi yang bukan admin atau PJ langsung mendapat `FORBIDDEN` walau fotonya belum terkirim penuh.
+5. Contoh unggah foto dari frontend: `const isi = new FormData(); isi.append("title", judul); isi.append("file", foto); fetch(url, { method: "POST", body: isi })`. Jangan mengisi header `Content-Type` sendiri; browser yang mengisinya.
 
 `GET /api/v1/subclasses/{subclassId}/materials/{materialId}/photo`
 
@@ -1064,7 +1066,7 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `POST /api/v1/subclasses/{subclassId}/assignments`
 
-Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. `createdBy` diambil dari sesi, tidak pernah dari body.
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. Semua tanggal harus di antara tahun 1970 dan 2037, karena kolomnya bertipe `TIMESTAMP`. `createdBy` diambil dari sesi, tidak pernah dari body.
 
 | Hal                | Isi                                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1076,7 +1078,7 @@ Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu.
 
 `PATCH /api/v1/subclasses/{subclassId}/assignments/{assignmentId}`
 
-Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan.
+Mengubah judul, deskripsi, tenggat, atau jadwal pengingat tugas di dalam subkelas tertentu dengan batas maksimal sama seperti POST. Minimal satu field harus dikirim. Mengubah `dueAt` saat tugas masih punya pengingat yang belum terkirim wajib menyertakan `reminderTimes` baru (kirim `[]` untuk menghapus pengingat yang belum terkirim); tanpa itu dijawab `CONFLICT`. Pengingat yang sudah terkirim (`sentAt` tidak `null`) tetap dipertahankan sebagai riwayat; batas 2 jadwal hanya berlaku untuk pengingat yang belum terkirim.
 
 | Hal                | Isi                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1227,7 +1229,7 @@ Aturan body:
 
 1. `title` wajib, 1–150 karakter setelah spasi di tepi dibuang.
 2. `imageUrl` wajib, tautan http atau https, maksimal 2048 karakter.
-3. `isActive` dan `sortOrder` opsional. Bila tidak dikirim, nilai awal database yang dipakai (`isActive: true`, `sortOrder: 0`), bukan tebakan controller.
+3. `isActive` dan `sortOrder` opsional; `sortOrder` bilangan bulat 0 sampai 1.000.000. Bila tidak dikirim, nilai awal database yang dipakai (`isActive: true`, `sortOrder: 0`), bukan tebakan controller.
 
 `PATCH /api/v1/posters/{posterId}`
 
@@ -1269,7 +1271,7 @@ Mengubah urutan tampilan semua poster sekaligus.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                              |
 | Tipe               | `ReorderPostersInput` di `src/types/api/poster.ts`                                        |
 
-1. `items` wajib berisi minimal satu baris, tiap baris `id` dan `sortOrder` bilangan bulat minimal 0.
+1. `items` wajib berisi minimal satu baris, tiap baris `id` dan `sortOrder` bilangan bulat 0 sampai 1.000.000.
 2. `VALIDATION_ERROR` bila satu poster muncul lebih dari sekali dalam satu kiriman; tidak ada baris yang ditulis karena pemeriksaan ini dilakukan sebelum transaksi dibuka.
 3. `NOT_FOUND` bila ada `id` yang tidak ada. Seluruh perubahan ditulis dalam satu transaksi, jadi tidak ada posisi yang berubah sebagian.
 
