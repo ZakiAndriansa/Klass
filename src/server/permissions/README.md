@@ -54,7 +54,7 @@ Hal yang sering keliru:
 1. **Peran berlaku per kelas.** Yang diperiksa selalu `classId` atau `subclassId` dari URL, bukan "peran pengguna".
 2. **Superadmin bukan admin kelas.** Superadmin boleh melihat isi kelas untuk moderasi, tetapi `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya.
 3. **PJ subkelas lain ditolak.** PJ Basis Data tidak boleh mengubah materi Jaringan, walaupun satu kelas.
-4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`.
+4. **Kelas yang diarsipkan hanya bisa dibaca.** `requireClassAdmin`, `requireSubclassAdmin`, dan `requireSubclassManager` menolaknya dengan 409. Untuk endpoint yang hanya membaca, pakai `requireClassAdmin(classId, { allowArchived: true })`. Status arsip juga diperiksa ulang oleh model di dalam transaksi, karena kelas bisa diarsipkan di antara pemeriksaan izin dan penyimpanan.
 5. **Yang di-ban** sudah bukan anggota, jadi diperlakukan sama dengan orang luar.
 
 ## Untuk halaman
@@ -102,7 +102,7 @@ Lapis 3 wajib ada di setiap controller yang membaca atau mengubah data, karena A
 ## Menambah aturan
 
 1. Tambahkan fungsinya di folder ini, beserta ujinya. Setiap fungsi `require...` diuji untuk: tanpa login, superadmin, admin kelas, PJ subkelas itu, PJ subkelas lain, anggota, dan orang luar.
-2. Fungsi izin membaca data lewat model, tidak mengimpor `db` (dijaga ESLint).
+2. Fungsi izin membaca data lewat model, tidak mengimpor `db` (dijaga ESLint). Kelas, peran, subkelas, dan PJ dibaca sekaligus lewat `accessModel` (`src/server/models/access.ts`), jadi satu pemeriksaan izin cukup satu query. Jangan menambah pemanggilan model terpisah per data.
 3. Perubahan di folder ini hanya berlaku setelah disetujui Zaki.
 
 Skill: `klass-izin`.

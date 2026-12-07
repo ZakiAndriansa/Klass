@@ -74,6 +74,10 @@ Frontend bercabang berdasarkan `error.code` dan menampilkan `error.message` ke p
 
 Beda 400 dan 409: 400 berarti kirimannya sendiri yang salah (jam selesai sebelum jam mulai), jadi mengirim ulang data yang sama tidak akan pernah berhasil. 409 berarti kirimannya benar tetapi keadaannya tidak memungkinkan (kelas sudah penuh).
 
+Pada sebagian besar endpoint, body dan query diperiksa sebelum login dan peran. Jadi kiriman yang salah dari pengguna yang belum login bisa dijawab 400, bukan 401. Frontend jangan mengandalkan 401 untuk mendeteksi sesi habis pada kiriman yang belum tentu valid; pakai `GET /session`.
+
+Kelas yang sudah diarsipkan bersifat baca saja. Aturan ini juga berlaku bila kelas diarsipkan tepat saat sebuah perubahan sedang disimpan: perubahan itu dijawab `CONFLICT` dan tidak tersimpan.
+
 ## Login dan peran
 
 Peran di Klass berlaku **per kelas**. Orang yang sama bisa admin di satu kelas dan anggota biasa di kelas lain. Karena itu ada dua pertanyaan terpisah:
@@ -324,7 +328,7 @@ Daftar kelas yang diikuti pengguna yang sedang login, berhalaman. Kelas yang mas
       "name": "Informatika A 2025",
       "status": "active",
       "isListed": true,
-      "inviteCode": null,
+      "inviteCode": "K7QM-4XPT",
       "memberLimit": null,
       "style": null,
       "rejectionReason": null,
@@ -371,6 +375,8 @@ Info satu kelas beserta peran pengguna di dalamnya.
 
 Kelas yang belum disetujui atau sudah ditolak selalu dijawab `NOT_FOUND`, sama seperti kelas yang tidak ada. Kelas terdaftar yang dibuka orang luar dijawab `FORBIDDEN`; kelas tidak terdaftar dijawab `NOT_FOUND` supaya keberadaannya tidak bocor.
 
+`inviteCode` ikut dikirim ke semua anggota, bukan hanya admin (keputusan 6 Desember). Frontend sebaiknya hanya menampilkannya kepada admin.
+
 ### Antrian pengajuan kelas (F3)
 
 Tipe: `ClassRequestDto`, `ClassRequestQuery`, `MyClassRequestQuery` di `src/types/api/class.ts`.
@@ -379,13 +385,13 @@ Tipe: `ClassRequestDto`, `ClassRequestQuery`, `MyClassRequestQuery` di `src/type
 
 Antrian pengajuan kelas, berhalaman. Hanya superadmin.
 
-| Hal                | Isi                                                                |
-| ------------------ | ------------------------------------------------------------------ |
-| Siapa yang boleh   | Superadmin                                                         |
-| Query              | `?page=1&limit=20`                                                 |
-| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`              |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                    |
-| Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts` |
+| Hal                | Isi                                                                    |
+| ------------------ | ---------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                             |
+| Query              | `?page=1&limit=20&status=pending`; `status` opsional, bawaan `pending` |
+| Respons berhasil   | 200, `data` berisi `ClassRequestDto[]` beserta `meta`                  |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `VALIDATION_ERROR`                        |
+| Tipe               | `ClassRequestDto`, `ClassRequestQuery` di `src/types/api/class.ts`     |
 
 ```json
 {
@@ -425,10 +431,19 @@ Pengajuan kelas milik pengguna yang sedang login, berhalaman. Inilah yang dipaka
 1. Tanpa `status`, semua pengajuan milik sendiri dikembalikan, termasuk yang sudah ditolak. Ini beda dari antrian superadmin yang bawaannya hanya `pending`: pengaju justru perlu melihat yang ditolak supaya bisa membaca `rejectionReason`.
 2. Pemilik disaring dari sesi (`createdBy`), tidak pernah dari query. Menyisipkan `createdBy` orang lain tidak berpengaruh.
 3. Bentuk barisnya sama dengan antrian superadmin, jadi satu tipe `ClassRequestDto` dipakai keduanya.
+4. `inviteCode` hanya terisi selama pengajuan masih `pending`; untuk status lain nilainya `null`. Kode kelas yang sudah aktif dibaca lewat `GET /classes`, yang hanya berisi kelas yang masih diikuti. Dengan begitu pengaju yang sudah keluar dari kelasnya tidak terus melihat kode terbaru.
 
 `POST /api/v1/class-requests/{requestId}/approve`
 
 Menyetujui pengajuan. Status kelas berubah menjadi `active` dan pengaju menjadi admin kelas itu.
+
+| Hal                | Isi                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Superadmin                                                                                                              |
+| Body               | Tidak ada                                                                                                               |
+| Respons berhasil   | 200, `data` berbentuk `ClassDto` dengan `status: "active"`                                                              |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (pengajuan sudah diputuskan, atau akun pengajunya sudah tidak ada) |
+| Tipe               | `ClassDto` di `src/types/api/class.ts`                                                                                  |
 
 `DELETE /api/v1/class-requests/{requestId}`
 
@@ -446,7 +461,7 @@ Pengajuan milik orang lain dijawab `NOT_FOUND`, sama seperti yang tidak ada. Pen
 
 `POST /api/v1/class-requests/{requestId}/reject`
 
-Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang. Kode undangannya ikut dilepas (`inviteCode` menjadi `null`), jadi kode yang sama bisa dipakai lagi saat mengajukan ulang.
+Menolak pengajuan. Status kelas berubah menjadi `rejected` dan alasannya disimpan di `rejectionReason`, supaya pengaju tahu apa yang harus diperbaiki sebelum mengajukan ulang. Kode undangannya ikut dilepas (`inviteCode` menjadi `null`); pengajuan ulang mendapat kode acak baru.
 
 | Hal                | Isi                                                                                                   |
 | ------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -526,7 +541,7 @@ Mencabut undangan yang masih `pending`. Undangan yang sudah diterima atau sudah 
 
 `GET /api/v1/admin-invites`
 
-Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` yang dikembalikan.
+Undangan admin yang ditujukan kepada pengguna yang sedang login, berhalaman. Hanya yang masih `pending` dan kelasnya masih `active` yang dikembalikan; undangan ke kelas yang sudah diarsipkan tidak bisa diterima, jadi tidak ditampilkan.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -560,7 +575,29 @@ Menerima undangan. Penerima langsung menjadi admin kelas itu, dan undangan berub
 
 ### Keanggotaan kelas (F4)
 
-Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput`, `JoinClassByCodeInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto` di `src/types/api/class.ts`.
+Tipe: `ClassMemberDto`, `MembershipDto`, `JoinClassInput`, `JoinClassByCodeInput` di `src/types/api/class-member.ts`; `UpdateClassInput`, `ClassDto`, `ListedClassDto`, `ListedClassQuery` di `src/types/api/class.ts`.
+
+`GET /api/v1/listed-classes`
+
+Daftar kelas terdaftar untuk halaman "cari kelas", berhalaman. Isinya hanya kelas yang `active` dan `isListed: true`, diurutkan menurut nama. Kelas dari daftar ini dimasuki lewat `POST /classes/{classId}/join` tanpa kode.
+
+| Hal                | Isi                                                                  |
+| ------------------ | -------------------------------------------------------------------- |
+| Siapa yang boleh   | Pengguna yang sudah login                                            |
+| Query              | `?page=1&limit=20&q=informatika`; `q` opsional, maksimal 50 karakter |
+| Respons berhasil   | 200, `data` berisi `ListedClassDto[]` beserta `meta`                 |
+| Galat yang mungkin | `UNAUTHORIZED`, `VALIDATION_ERROR`                                   |
+| Tipe               | `ListedClassDto`, `ListedClassQuery` di `src/types/api/class.ts`     |
+
+```json
+{
+  "data": [{ "id": "8f1c...", "name": "Informatika A 2025", "style": null }],
+  "meta": { "page": 1, "limit": 20, "total": 1 }
+}
+```
+
+1. `q` mencari bagian nama kelas, huruf besar dan kecil tidak dibedakan. `q` kosong berarti semua kelas terdaftar.
+2. Isinya sengaja ringkas: kode undangan dan batas anggota tidak ikut, karena pembacanya belum tentu anggota. Kelas yang sudah diikuti tetap muncul; frontend bisa mencocokkannya dengan `GET /classes`.
 
 `POST /api/v1/classes/{classId}/join`
 
@@ -617,7 +654,7 @@ Keluar dari kelas sendiri. Berlaku untuk anggota dan admin, juga di kelas yang s
 | Galat yang mungkin | `UNAUTHORIZED`, `NOT_FOUND`, `CONFLICT` |
 | Tipe               | Tidak ada                               |
 
-`NOT_FOUND` bila pengguna bukan anggota kelas itu. `CONFLICT` bila ia admin terakhir; kelas wajib punya minimal satu admin, jadi admin terakhir harus diganti dulu lewat superadmin, atau kelasnya diarsipkan.
+`NOT_FOUND` bila pengguna bukan anggota kelas itu. `CONFLICT` bila ia admin terakhir. Kelas wajib punya minimal satu admin, juga setelah diarsipkan, jadi superadmin harus mengundang admin lain lebih dulu.
 
 `GET /api/v1/classes/{classId}/members`
 
@@ -744,13 +781,13 @@ Mengeluarkan anggota sekaligus memblokirnya.
 
 Membuka blokir sehingga orang itu bisa bergabung lagi. Tidak mengembalikan keanggotaannya; ia harus `join` sendiri.
 
-| Hal                | Isi                                      |
-| ------------------ | ---------------------------------------- |
-| Siapa yang boleh   | Admin kelas                              |
-| Body               | Tidak ada                                |
-| Respons berhasil   | 200 dengan `{ "data": null }`            |
-| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND` |
-| Tipe               | Tidak ada                                |
+| Hal                | Isi                                                                           |
+| ------------------ | ----------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                   |
+| Body               | Tidak ada                                                                     |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                                 |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` (kelas sudah diarsipkan) |
+| Tipe               | Tidak ada                                                                     |
 
 Tidak ada URL untuk menaikkan anggota menjadi admin atau menurunkannya. Admin baru hanya lewat undangan (F3).
 
@@ -825,7 +862,7 @@ Admin kelas tidak bisa menghapus kelas; ia hanya bisa mengarsipkannya.
 
 `POST /api/v1/classes/{classId}/subclasses`
 
-Membuat subkelas baru di dalam kelas. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
+Membuat subkelas baru di dalam kelas. `name` wajib, 1 sampai 150 karakter setelah spasi di tepi dibuang. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
 
 | Hal                | Isi                                                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
@@ -850,7 +887,7 @@ Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
 
 `PATCH /api/v1/subclasses/{subclassId}`
 
-Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`.
+Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`. Aturan `name` dan `description` sama dengan saat membuat; `description: null` atau `""` mengosongkan deskripsi.
 
 | Hal                | Isi                                                                                      |
 | ------------------ | ---------------------------------------------------------------------------------------- |
@@ -862,7 +899,7 @@ Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body koson
 
 `DELETE /api/v1/subclasses/{subclassId}`
 
-Menghapus subkelas dari dalam kelas.
+Menghapus subkelas dari dalam kelas, beserta materi, jadwal, tugas, dan PJ-nya. Foto materi dihapus sedikit demi sedikit lebih dulu, jadi subkelas dengan banyak foto butuh waktu lebih lama, tetapi aksi lain di kelas itu tidak ikut tertahan.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -1134,7 +1171,7 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `POST /api/v1/subclasses/{subclassId}/assignments`
 
-Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. Semua tanggal harus di antara tahun 1970 dan 2037, karena kolomnya bertipe `TIMESTAMP`. `createdBy` diambil dari sesi, tidak pernah dari body.
+Membuat tugas baru beserta jadwal pengingat opsional di dalam subkelas tertentu. `title` dan `dueAt` (ISO 8601 UTC) wajib diisi. Setiap waktu di `reminderTimes` harus di masa depan dan sebelum `dueAt`. Batas maksimal judul adalah 150 karakter, deskripsi 250 karakter, dan `reminderTimes` maksimal 2 jadwal. Semua tanggal harus di antara tahun 1970 dan 2037, karena kolomnya bertipe `TIMESTAMP`. Pecahan detik dibuang sebelum divalidasi dan disimpan, jadi `10:00:00.600Z` menjadi `10:00:00.000Z`. `createdBy` diambil dari sesi, tidak pernah dari body.
 
 | Hal                | Isi                                                                                                                                                            |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1210,7 +1247,7 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 
 Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.
 
-`endpoint` wajib https dan harus berasal dari layanan push browser: `fcm.googleapis.com` (Chrome), `updates.push.services.mozilla.com` (Firefox), `web.push.apple.com` (Safari), atau `*.notify.windows.com` (Edge). Endpoint yang dibuat `pushManager.subscribe()` di browser selalu memenuhi syarat ini.
+`endpoint` wajib https dan harus berasal dari layanan push browser: `fcm.googleapis.com` (Chrome), `updates.push.services.mozilla.com` (Firefox), `web.push.apple.com` atau `*.push.apple.com` (Safari), atau `*.notify.windows.com` (Edge). Panjang `endpoint` maksimal 512 karakter. Endpoint yang dibuat `pushManager.subscribe()` di browser selalu memenuhi syarat ini.
 
 | Hal                | Isi                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------- |
@@ -1339,7 +1376,7 @@ Mengubah urutan tampilan semua poster sekaligus.
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                              |
 | Tipe               | `ReorderPostersInput` di `src/types/api/poster.ts`                                        |
 
-1. `items` wajib berisi minimal satu baris, tiap baris `id` dan `sortOrder` bilangan bulat 0 sampai 1.000.000.
+1. `items` wajib berisi 1 sampai 100 baris, tiap baris `id` dan `sortOrder` bilangan bulat 0 sampai 1.000.000.
 2. `VALIDATION_ERROR` bila satu poster muncul lebih dari sekali dalam satu kiriman; tidak ada baris yang ditulis karena pemeriksaan ini dilakukan sebelum transaksi dibuka.
 3. `NOT_FOUND` bila ada `id` yang tidak ada. Seluruh perubahan ditulis dalam satu transaksi, jadi tidak ada posisi yang berubah sebagian.
 

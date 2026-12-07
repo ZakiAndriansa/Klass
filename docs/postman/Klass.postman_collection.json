@@ -1,0 +1,2949 @@
+{
+  "info": {
+    "name": "Klass",
+    "description": "Semua endpoint API Klass (`/api/v1`) dengan data contoh untuk pengembangan.\n\nCara pakai:\n1. Jalankan `npm run dev` dan pastikan `npm run db:migrate` sudah dijalankan.\n2. Jalankan folder berurutan dari atas (Run collection), atau satu per satu.\n3. Login memakai akun contoh lewat `POST /dev/session`; cookie sesi disimpan Postman otomatis.\n4. Id yang dibuat (kelas, subkelas, materi, dan lainnya) disimpan otomatis ke variabel koleksi.\n\nHanya untuk pengembangan: `/dev/session` menjawab 404 di produksi. Kontrak lengkapnya di `docs/api.md`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Tenggat dan pengingat selalu di masa depan, dihitung ulang setiap permintaan.",
+          "const hari = 24 * 60 * 60 * 1000;",
+          "const jam = (ms) => new Date(Math.floor((Date.now() + ms) / 1000) * 1000).toISOString();",
+          "pm.collectionVariables.set(\"dueAt\", jam(7 * hari));",
+          "pm.collectionVariables.set(\"dueAtBaru\", jam(10 * hari));",
+          "pm.collectionVariables.set(\"remindAt1\", jam(5 * hari));",
+          "pm.collectionVariables.set(\"remindAt2\", jam(6 * hari));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "classId",
+      "value": ""
+    },
+    {
+      "key": "rejectClassId",
+      "value": ""
+    },
+    {
+      "key": "cancelClassId",
+      "value": ""
+    },
+    {
+      "key": "inviteCode",
+      "value": ""
+    },
+    {
+      "key": "inviteId",
+      "value": ""
+    },
+    {
+      "key": "cancelInviteId",
+      "value": ""
+    },
+    {
+      "key": "posterId",
+      "value": ""
+    },
+    {
+      "key": "posterId2",
+      "value": ""
+    },
+    {
+      "key": "subclassId",
+      "value": ""
+    },
+    {
+      "key": "materialId",
+      "value": ""
+    },
+    {
+      "key": "photoMaterialId",
+      "value": ""
+    },
+    {
+      "key": "scheduleId",
+      "value": ""
+    },
+    {
+      "key": "assignmentId",
+      "value": ""
+    },
+    {
+      "key": "pushEndpoint",
+      "value": "https://fcm.googleapis.com/fcm/send/contoh-endpoint-klass-postman"
+    },
+    {
+      "key": "dueAt",
+      "value": ""
+    },
+    {
+      "key": "dueAtBaru",
+      "value": ""
+    },
+    {
+      "key": "remindAt1",
+      "value": ""
+    },
+    {
+      "key": "remindAt2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Mulai",
+      "description": "Cek server, daftar akun contoh, lalu masuk sebagai admin kelas.",
+      "item": [
+        {
+          "name": "Cek kesehatan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "Daftar akun contoh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/dev/accounts",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "accounts"]
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai Admin Kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-admin-kelas`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-admin-kelas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sesi sekarang",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["session"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 Profil",
+      "description": "Profil pengguna yang sedang login (Admin Kelas).",
+      "item": [
+        {
+          "name": "Lihat profil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            }
+          }
+        },
+        {
+          "name": "Ubah profil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Admin Kelas Contoh\",\n  \"image\": \"https://i.pravatar.cc/150?u=klass\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Pengajuan kelas",
+      "description": "Admin Kelas mengajukan tiga kelas: satu disetujui, satu ditolak, satu dibatalkan.",
+      "item": [
+        {
+          "name": "Ajukan kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"classId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Informatika A 2025\",\n  \"isListed\": true,\n  \"memberLimit\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ajukan kelas (untuk ditolak)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"rejectClassId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kelas Percobaan Ditolak\",\n  \"isListed\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ajukan kelas (untuk dibatalkan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"cancelClassId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kelas Percobaan Batal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Riwayat pengajuan saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/class-requests/me?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["class-requests", "me"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Batalkan pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/class-requests/{{cancelClassId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["class-requests", "{{cancelClassId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Superadmin",
+      "description": "Menyetujui dan menolak pengajuan, mengundang admin, dan mengelola poster.",
+      "item": [
+        {
+          "name": "Masuk sebagai Superadmin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-superadmin`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-superadmin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Antrean pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/class-requests?page=1&limit=20&status=pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["class-requests"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Setujui pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"inviteCode\", isi.data.inviteCode);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/class-requests/{{classId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["class-requests", "{{classId}}", "approve"]
+            }
+          }
+        },
+        {
+          "name": "Tolak pengajuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/class-requests/{{rejectClassId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["class-requests", "{{rejectClassId}}", "reject"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Nama kelas kurang jelas, sertakan angkatan dan jurusan.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Undang admin kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"inviteId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/admin-invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "admin-invites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pengguna@klass.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Undang admin kelas (untuk dibatalkan)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"cancelInviteId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/admin-invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "admin-invites"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"calon.admin@klass.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar undangan admin kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/admin-invites?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "admin-invites"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Batalkan undangan admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/admin-invites/{{cancelInviteId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "admin-invites", "{{cancelInviteId}}"]
+            }
+          }
+        },
+        {
+          "name": "Daftar poster (semua)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posters?page=1&limit=20&status=all",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "all"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buat poster",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"posterId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posters",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Selamat datang di Klass\",\n  \"imageUrl\": \"https://picsum.photos/seed/klass1/1200/400\",\n  \"isActive\": true,\n  \"sortOrder\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Buat poster kedua",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"posterId2\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posters",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Jadwal UAS sudah keluar\",\n  \"imageUrl\": \"https://picsum.photos/seed/klass2/1200/400\",\n  \"isActive\": false,\n  \"sortOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ubah poster",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posters/{{posterId2}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters", "{{posterId2}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Jadwal UAS semester ganjil\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Urutkan poster",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/posters/reorder",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters", "reorder"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"id\": \"{{posterId2}}\",\n      \"sortOrder\": 0\n    },\n    {\n      \"id\": \"{{posterId}}\",\n      \"sortOrder\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar poster (aktif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posters?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Admin kelas",
+      "description": "Admin Kelas mengatur kelas yang sudah disetujui.",
+      "item": [
+        {
+          "name": "Masuk sebagai Admin Kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-admin-kelas`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-admin-kelas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Kelas saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}"]
+            }
+          }
+        },
+        {
+          "name": "Peran saya di kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/access",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "access"]
+            }
+          }
+        },
+        {
+          "name": "Ubah pengaturan kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"inviteCode\", isi.data.inviteCode);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Informatika A 2025\",\n  \"isListed\": true,\n  \"memberLimit\": 50,\n  \"regenerateInviteCode\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ubah tema kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/theme",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "theme"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"color\": \"#1e3a8a\",\n  \"textColor\": \"#ffffff\",\n  \"logoUrl\": \"https://picsum.photos/seed/logo/200\",\n  \"backgroundUrl\": null,\n  \"bannerUrl\": \"https://picsum.photos/seed/banner/1200/300\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cari kelas terdaftar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/listed-classes?page=1&limit=20&q=Informatika",
+              "host": ["{{baseUrl}}"],
+              "path": ["listed-classes"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "q",
+                  "value": "Informatika"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Bergabung ke kelas",
+      "description": "Tiga akun lain masuk ke kelas dengan tiga cara berbeda.",
+      "item": [
+        {
+          "name": "Masuk sebagai Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-pengguna`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-pengguna\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Undangan admin saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin-invites",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin-invites"]
+            }
+          }
+        },
+        {
+          "name": "Terima undangan admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin-invites/{{inviteId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin-invites", "{{inviteId}}", "accept"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": \"{{classId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-pj`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-pj\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Gabung dengan kode undangan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 201\", () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/join",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "join"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inviteCode\": \"{{inviteCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai Anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-anggota`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-anggota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Gabung ke kelas terdaftar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 201\", () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/join",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "join"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Peran saya di kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/access",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "access"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Subkelas dan PJ",
+      "description": "Admin Kelas membuat subkelas dan menunjuk PJ.",
+      "item": [
+        {
+          "name": "Masuk sebagai Admin Kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-admin-kelas`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-admin-kelas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/members?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "members"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buat subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"subclassId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/subclasses",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "subclasses"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Basis Data\",\n  \"description\": \"Kelas Basis Data semester 3\",\n  \"pjUserIds\": [\n    \"dev-pj\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/subclasses?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "subclasses"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ubah subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Basis Data, Senin dan Rabu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tunjuk PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 201\", () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/pj",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "pj"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"dev-anggota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/pj?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "pj"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lepas PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/pj/dev-anggota",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "pj", "dev-anggota"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Materi, jadwal, tugas (PJ)",
+      "description": "PJ mengisi subkelasnya.",
+      "item": [
+        {
+          "name": "Masuk sebagai PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-pj`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-pj\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tambah materi tautan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"materialId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Slide Pertemuan 1: Normalisasi\",\n  \"linkUrl\": \"https://example.com/slide-normalisasi.pdf\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tambah materi foto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"photoMaterialId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials"]
+            },
+            "description": "Pilih satu foto (JPEG, PNG, WebP, atau GIF) di field `file` sebelum mengirim.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Foto papan tulis pertemuan 1",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Daftar materi subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail materi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials/{{materialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials", "{{materialId}}"]
+            }
+          }
+        },
+        {
+          "name": "Lihat foto materi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials/{{photoMaterialId}}/photo",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials", "{{photoMaterialId}}", "photo"]
+            },
+            "description": "Hanya berhasil bila materi foto sudah dibuat."
+          }
+        },
+        {
+          "name": "Tambah jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"scheduleId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weekday\": 1,\n  \"startTime\": \"08:00\",\n  \"endTime\": \"09:40\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar jadwal subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}"]
+            }
+          }
+        },
+        {
+          "name": "Ubah jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weekday\": 3,\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:40\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Buat tugas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"assignmentId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/assignments",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "assignments"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tugas 1: ERD Perpustakaan\",\n  \"description\": \"Kumpulkan dalam bentuk PDF.\",\n  \"dueAt\": \"{{dueAt}}\",\n  \"reminderTimes\": [\"{{remindAt1}}\", \"{{remindAt2}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar tugas subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/assignments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "assignments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Detail tugas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/assignments/{{assignmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "assignments", "{{assignmentId}}"]
+            }
+          }
+        },
+        {
+          "name": "Ubah tugas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/assignments/{{assignmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "assignments", "{{assignmentId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tugas 1: ERD Perpustakaan (revisi)\",\n  \"dueAt\": \"{{dueAtBaru}}\",\n  \"reminderTimes\": [\"{{remindAt2}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Anggota",
+      "description": "Anggota biasa membaca isi kelas dan berlangganan notifikasi.",
+      "item": [
+        {
+          "name": "Masuk sebagai Anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-anggota`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-anggota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Materi semua subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/materials?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "materials"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Jadwal semua subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/schedules?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "schedules"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tugas semua subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/assignments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "assignments"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Coba tambah materi (ditolak 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 403\", () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials"]
+            },
+            "description": "Contoh penolakan: anggota biasa bukan PJ subkelas ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Materi dari anggota\",\n  \"linkUrl\": \"https://example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Langganan notifikasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 201\", () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/push-subscriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["push-subscriptions"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endpoint\": \"{{pushEndpoint}}\",\n  \"p256dh\": \"BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM\",\n  \"auth\": \"tBHItJI5svbpez7KI4CCXg\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar langganan saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/push-subscriptions?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["push-subscriptions"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Berhenti langganan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/push-subscriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["push-subscriptions"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endpoint\": \"{{pushEndpoint}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Moderasi anggota",
+      "description": "Admin Kelas memblokir, membuka blokir, dan mengeluarkan anggota.",
+      "item": [
+        {
+          "name": "Masuk sebagai Admin Kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-admin-kelas`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-admin-kelas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Blokir anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 201\", () => pm.response.to.have.status(201));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/bans",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "bans"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"dev-anggota\",\n  \"reason\": \"Mengirim spam di kelas.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar yang diblokir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/bans?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "bans"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buka blokir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/bans/dev-anggota",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "bans", "dev-anggota"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Hapus isi dan selesai",
+      "description": "Menghapus data contoh, keluar kelas, mengarsipkan, lalu menghapus kelas.",
+      "item": [
+        {
+          "name": "Masuk sebagai PJ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-pj`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-pj\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Hapus materi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/materials/{{materialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "materials", "{{materialId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus tugas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/assignments/{{assignmentId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "assignments", "{{assignmentId}}"]
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-pengguna`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-pengguna\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Keluar dari kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/leave",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "leave"]
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai Admin Kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-admin-kelas`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-admin-kelas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Keluarkan anggota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/members/dev-pj",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "members", "dev-pj"]
+            }
+          }
+        },
+        {
+          "name": "Hapus subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}"]
+            }
+          }
+        },
+        {
+          "name": "Arsipkan kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/archive",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "archive"]
+            }
+          }
+        },
+        {
+          "name": "Masuk sebagai Superadmin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dev/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["dev", "session"]
+            },
+            "description": "Memasang cookie sesi akun contoh `dev-superadmin`. Permintaan berikutnya memakai akun ini.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"dev-superadmin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reset tema kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/theme",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "theme"]
+            }
+          }
+        },
+        {
+          "name": "Hapus poster",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posters/{{posterId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters", "{{posterId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus poster kedua",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/posters/{{posterId2}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["posters", "{{posterId2}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus kelas yang ditolak",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{rejectClassId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{rejectClassId}}"]
+            }
+          }
+        },
+        {
+          "name": "Keluar (hapus sesi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["session"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
