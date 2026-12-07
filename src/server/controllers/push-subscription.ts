@@ -10,7 +10,9 @@ import {
   type PushSubscriptionDto,
 } from "@/types/api/push-subscription";
 
-type PushSubscriptionRow = Awaited<ReturnType<typeof pushSubscriptionModel.save>>;
+type PushSubscriptionRow = Awaited<
+  ReturnType<typeof pushSubscriptionModel.listByUser>
+>["rows"][number];
 
 // Kunci push (p256dh, auth) hanya untuk worker internal, tidak dikirim ke API.
 function toPushSubscriptionDto(row: PushSubscriptionRow): PushSubscriptionDto {
@@ -24,9 +26,12 @@ function toPushSubscriptionDto(row: PushSubscriptionRow): PushSubscriptionDto {
 
 /**
  * Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna.
+ * `isNew` menentukan status response: 201 untuk langganan baru, 200 bila endpoint sudah ada.
  * Siapa yang boleh: Pengguna yang sudah login.
  */
-export async function subscribePush(bodyInput: unknown): Promise<PushSubscriptionDto> {
+export async function subscribePush(
+  bodyInput: unknown,
+): Promise<{ data: PushSubscriptionDto; isNew: boolean }> {
   const input = subscribePushSchema.parse(bodyInput);
 
   const user = await requireAuth();
@@ -38,7 +43,7 @@ export async function subscribePush(bodyInput: unknown): Promise<PushSubscriptio
     auth: input.auth,
   });
 
-  return toPushSubscriptionDto(getline);
+  return { data: toPushSubscriptionDto(getline), isNew: getline.isNew };
 }
 
 /**

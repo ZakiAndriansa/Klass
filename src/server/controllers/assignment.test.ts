@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
 import {
@@ -61,6 +61,16 @@ const mockAksesPj = {
 
 const dueAt = new Date("2026-11-25T12:00:00.000Z");
 const remindAt = new Date("2026-11-24T12:00:00.000Z");
+
+// Waktu "sekarang" dikunci sebelum semua tanggal contoh, karena pengingat yang sudah
+// lewat ditolak. Tanpa ini tes akan gagal begitu tanggal contoh terlewati.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-20T00:00:00.000Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 describe("tugas controller - createAssignment", () => {
   beforeEach(() => {
@@ -254,6 +264,19 @@ describe("tugas controller - createAssignment", () => {
     expect(requireSubclassManager).not.toHaveBeenCalled();
     expect(assignmentModel.create).not.toHaveBeenCalled();
   });
+
+  it("menolak bila waktu pengingat sudah lewat (validasi Zod)", async () => {
+    await expect(
+      createAssignment("sub-1", {
+        title: "Makalah",
+        dueAt: dueAt.toISOString(),
+        reminderTimes: ["2026-11-19T12:00:00.000Z"],
+      }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(assignmentModel.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("tugas controller - updateAssignment", () => {
@@ -372,6 +395,15 @@ describe("tugas controller - updateAssignment", () => {
         dueAt: dueAt.toISOString(),
         reminderTimes: [dueAt.toISOString()],
       }),
+    ).rejects.toThrow(ZodError);
+
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+    expect(assignmentModel.update).not.toHaveBeenCalled();
+  });
+
+  it("menolak pengubahan bila waktu pengingat baru sudah lewat (validasi Zod)", async () => {
+    await expect(
+      updateAssignment("sub-1", "tugas-1", { reminderTimes: ["2026-11-19T12:00:00.000Z"] }),
     ).rejects.toThrow(ZodError);
 
     expect(requireSubclassManager).not.toHaveBeenCalled();

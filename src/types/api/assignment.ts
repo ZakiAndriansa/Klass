@@ -22,6 +22,23 @@ function validateReminderBeforeDue(
   }
 }
 
+/** Pengingat yang waktunya sudah lewat tidak akan pernah dikirim, jadi ditolak. */
+function validateReminderInFuture(
+  reminderTimes: readonly string[] | undefined,
+  ctx: z.RefinementCtx,
+) {
+  if (!reminderTimes?.length) return;
+
+  const sekarang = Date.now();
+  if (reminderTimes.some((remindAt) => new Date(remindAt).getTime() <= sekarang)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["reminderTimes"],
+      message: "Waktu pengingat harus di masa depan.",
+    });
+  }
+}
+
 /**
  * SKEMA ZOD (POST /api/v1/subclasses/[subclassId]/assignments)
  */
@@ -48,6 +65,7 @@ export const createAssignmentSchema = z
       .optional(),
   })
   .superRefine((data, ctx) => {
+    validateReminderInFuture(data.reminderTimes, ctx);
     validateReminderBeforeDue(data.dueAt, data.reminderTimes, ctx);
   });
 
@@ -83,6 +101,7 @@ export const updateAssignmentSchema = z
     message: "Kirim minimal satu field untuk diubah.",
   })
   .superRefine((data, ctx) => {
+    validateReminderInFuture(data.reminderTimes, ctx);
     if (!data.dueAt) return;
     validateReminderBeforeDue(data.dueAt, data.reminderTimes, ctx);
   });

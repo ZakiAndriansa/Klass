@@ -33,7 +33,7 @@ const mockUser = {
   isSuperadmin: false,
 } as unknown as AuthUser;
 
-const sampleEndpoint = "https://push.example.test/sub/abc123";
+const sampleEndpoint = "https://fcm.googleapis.com/fcm/send/abc123";
 
 describe("push subscription controller - subscribePush", () => {
   beforeEach(() => {
@@ -50,9 +50,10 @@ describe("push subscription controller - subscribePush", () => {
       p256dh: "kunci-p256dh",
       auth: "kunci-auth",
       createdAt: sekarang,
+      isNew: true,
     });
 
-    const hasil = await subscribePush({
+    const { data: hasil, isNew } = await subscribePush({
       userId: "user-palsu",
       endpoint: sampleEndpoint,
       p256dh: "kunci-p256dh",
@@ -74,6 +75,62 @@ describe("push subscription controller - subscribePush", () => {
     });
     expect(hasil).not.toHaveProperty("p256dh");
     expect(hasil).not.toHaveProperty("auth");
+    expect(isNew).toBe(true);
+  });
+
+  it("menandai isNew false bila endpoint sudah terdaftar milik pengguna yang sama", async () => {
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.save).mockResolvedValue({
+      id: "sub-push-1",
+      userId: "user-1",
+      endpoint: sampleEndpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+      createdAt: new Date(),
+      isNew: false,
+    });
+
+    const { isNew } = await subscribePush({
+      endpoint: sampleEndpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+    });
+
+    expect(isNew).toBe(false);
+  });
+
+  it.each([
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://web.push.apple.com/QGx1",
+    "https://wns2-sg2p.notify.windows.com/w/?token=abc",
+  ])("menerima endpoint layanan push resmi: %s", async (endpoint) => {
+    vi.mocked(requireAuth).mockResolvedValue(mockUser);
+    vi.mocked(pushSubscriptionModel.save).mockResolvedValue({
+      id: "sub-push-1",
+      userId: "user-1",
+      endpoint,
+      p256dh: "kunci-p256dh",
+      auth: "kunci-auth",
+      createdAt: new Date(),
+      isNew: true,
+    });
+
+    await expect(
+      subscribePush({ endpoint, p256dh: "kunci-p256dh", auth: "kunci-auth" }),
+    ).resolves.toMatchObject({ data: { endpoint } });
+  });
+
+  it.each([
+    "https://push.example.test/sub/abc123",
+    "https://fcm.googleapis.com.evil.test/fcm/send/abc",
+    "https://evilnotify.windows.com/w",
+    "https://127.0.0.1/push",
+  ])("menolak endpoint di luar layanan push resmi: %s", async (endpoint) => {
+    await expect(
+      subscribePush({ endpoint, p256dh: "kunci-p256dh", auth: "kunci-auth" }),
+    ).rejects.toThrow(ZodError);
+    expect(requireAuth).not.toHaveBeenCalled();
+    expect(pushSubscriptionModel.save).not.toHaveBeenCalled();
   });
 
   it("menolak pendaftaran bila pemanggil belum login", async () => {
