@@ -1,6 +1,7 @@
 import type { ClassRole } from "@/types/api/class-access";
 import type { ClassStatus, ClassStyle, MyClassDto } from "@/types/api/class";
 import type { ClassBanListItemDto } from "@/types/api/class-member";
+import type { ScheduleStatus } from "@/types/api/schedule";
 import type { SubclassPjItemDto } from "@/types/api/subclass";
 
 /**
@@ -51,7 +52,8 @@ export type SubkelasItem = {
   classId: string;
   name: string;
   description: string | null;
-  warna: WarnaKelas;
+  /** Kode hex warna subkelas dari backend (mis. `#3B82F6`). */
+  color: string;
   createdAt: string;
   updatedAt: string;
   pj: SubclassPjItemDto[];
@@ -64,7 +66,7 @@ export type MateriItem = {
   id: string;
   subclassId: string;
   subclassName: string;
-  warna: WarnaKelas;
+  color: string;
   uploadedBy: string | null;
   uploaderName: string;
   title: string;
@@ -85,11 +87,15 @@ export type JadwalItem = {
   id: string;
   subclassId: string;
   subclassName: string;
-  warna: WarnaKelas;
+  color: string;
   weekday: number;
+  /** `null` = rutin mingguan; `"YYYY-MM-DD"` = jadwal satu tanggal saja. */
+  date: string | null;
   hari: HariKelas;
   startTime: string;
   endTime: string;
+  status: ScheduleStatus;
+  note: string | null;
   pjNames: string[];
 };
 

@@ -2,14 +2,19 @@ import {
   apakahBaru,
   formatTanggal,
   formatTanggalJam,
+  formatTanggalSingkatYmd,
   inisial,
   jenisDariMateri,
   namaHari,
-  sesiBerikutnya,
   urlFotoMateri,
   warnaDariId,
   weekdayHariIni,
 } from "@/components/features/kelas/bantuan";
+import {
+  kunciYmd,
+  rentangGridBulan,
+  tanggalJakarta,
+} from "@/components/features/kelas/kalender-util";
 import type {
   AnggotaItem,
   BlokirItem,
@@ -25,11 +30,12 @@ import { getClass, listListedClasses } from "@/server/controllers/class";
 import { getMyClassAccess } from "@/server/controllers/class-access";
 import { listClassBans, listClassMembers } from "@/server/controllers/class-member";
 import { listMaterialsByClass } from "@/server/controllers/material";
-import { listSchedulesByClass } from "@/server/controllers/schedule";
+import { getScheduleCalendar, listSchedulesByClass } from "@/server/controllers/schedule";
 import { listPj, listSubclasses } from "@/server/controllers/subclass";
 import { forPage, requirePageLogin } from "@/server/permissions";
 import type { ClassAccessDto } from "@/types/api/class-access";
-import type { SubclassPjItemDto } from "@/types/api/subclass";
+import type { ScheduleOccurrenceDto } from "@/types/api/schedule";
+import { SUBCLASS_COLOR_PALETTE, type SubclassPjItemDto } from "@/types/api/subclass";
 
 export type PenggunaHalaman = {
   id: string;
@@ -53,10 +59,13 @@ export type KonteksKelasSiap = {
   subkelas: SubkelasItem[];
   materi: MateriItem[];
   jadwal: JadwalItem[];
+  pertemuanAwal: ScheduleOccurrenceDto[];
+  rentangKalenderAwal: { from: string; to: string };
   anggota: AnggotaItem[];
   tugas: TugasItem[];
   blokir: BlokirItem[];
   hariIni: HariKelas;
+  sekarangMs: number;
 };
 
 export type KonteksKelas = KonteksKelasPerluGabung | KonteksKelasSiap;
@@ -99,12 +108,18 @@ export async function muatKonteksKelas(
     };
   }
 
+  const sekarangMs = Date.now();
+  const hariIniYmd = tanggalJakarta(sekarangMs);
+  const hariIniKunci = kunciYmd(hariIniYmd);
+  const rentangKalenderAwal = rentangGridBulan(hariIniYmd.tahun, hariIniYmd.bulan);
+
   const [
     kelasDto,
     hasilSubkelas,
     hasilAnggota,
     hasilMateri,
     hasilJadwal,
+    pertemuanAwal,
     hasilTugas,
     hasilBlokir,
   ] = await forPage(() =>
@@ -114,6 +129,7 @@ export async function muatKonteksKelas(
       listClassMembers(classId, new URLSearchParams({ limit: "100" })),
       listMaterialsByClass(classId, { limit: 100 }),
       listSchedulesByClass(classId, { limit: 100 }),
+      getScheduleCalendar(classId, rentangKalenderAwal),
       listAssignmentsByClass(classId, { limit: 100 }),
       opsi.muatBlokir && akses.role === "admin"
         ? listClassBans(classId, new URLSearchParams({ limit: "100" }))
@@ -157,7 +173,7 @@ export async function muatKonteksKelas(
     classId: sub.classId,
     name: sub.name,
     description: sub.description,
-    warna: warnaDariId(sub.id),
+    color: sub.color,
     createdAt: sub.createdAt,
     updatedAt: sub.updatedAt,
     pj: petaPj.get(sub.id) ?? [],
@@ -195,14 +211,13 @@ export async function muatKonteksKelas(
     };
   });
 
-  const sekarangMs = Date.now();
   const materi: MateriItem[] = hasilMateri.data.map((item) => {
     const sub = petaSubkelas.get(item.subclassId);
     return {
       id: item.id,
       subclassId: item.subclassId,
       subclassName: sub?.name ?? "Subkelas",
-      warna: sub?.warna ?? warnaDariId(item.subclassId),
+      color: sub?.color ?? SUBCLASS_COLOR_PALETTE[0],
       uploadedBy: item.uploadedBy,
       uploaderName: item.uploadedBy
         ? (petaNamaPengguna.get(item.uploadedBy) ?? "Anggota kelas")
@@ -229,11 +244,14 @@ export async function muatKonteksKelas(
       id: item.id,
       subclassId: item.subclassId,
       subclassName: sub?.name ?? "Subkelas",
-      warna: sub?.warna ?? warnaDariId(item.subclassId),
+      color: sub?.color ?? SUBCLASS_COLOR_PALETTE[0],
       weekday: item.weekday,
+      date: item.date,
       hari: namaHari(item.weekday),
       startTime: item.startTime,
       endTime: item.endTime,
+      status: item.status,
+      note: item.note,
       pjNames: (sub?.pj ?? []).map((p) => p.name),
     };
   });
@@ -253,9 +271,11 @@ export async function muatKonteksKelas(
     };
   });
 
-  const sesiTerdekat = sesiBerikutnya(jadwal, hariIni, 1)[0];
-  const jadwalBerikutnya = sesiTerdekat
-    ? `${sesiTerdekat.hari}, ${sesiTerdekat.startTime} (${sesiTerdekat.subclassName})`
+  const pertemuanTerdekat = pertemuanAwal.find(
+    (occ) => !occ.cancelled && occ.date >= hariIniKunci,
+  );
+  const jadwalBerikutnya = pertemuanTerdekat
+    ? `${formatTanggalSingkatYmd(pertemuanTerdekat.date)} · ${pertemuanTerdekat.startTime} (${pertemuanTerdekat.subclassName})`
     : null;
 
   const kelas: KelasInfo = {
@@ -285,9 +305,12 @@ export async function muatKonteksKelas(
     subkelas,
     materi,
     jadwal,
+    pertemuanAwal,
+    rentangKalenderAwal,
     anggota,
     tugas,
     blokir: hasilBlokir.items,
     hariIni,
+    sekarangMs,
   };
 }

@@ -2,6 +2,7 @@ import {
   apakahBaru,
   formatTanggal,
   formatTanggalJam,
+  labelStatusJadwal,
   warnaDariId,
   weekdayHariIni,
 } from "@/components/features/kelas/bantuan";
@@ -26,9 +27,11 @@ import {
 import { checkHealth } from "@/server/controllers/health";
 import { listMaterialsByClass } from "@/server/controllers/material";
 import { listPosters } from "@/server/controllers/poster";
-import { listSchedulesByClass } from "@/server/controllers/schedule";
+import { getScheduleCalendar } from "@/server/controllers/schedule";
 import { listSubclasses } from "@/server/controllers/subclass";
+import { ringkasTeksTautan } from "@/lib/tautan-ringkas";
 import { forPage } from "@/server/permissions";
+import { addDays, weekdayOf } from "@/types/api/schedule";
 import type { ClassRequestDto } from "@/types/api/class";
 
 const LABEL_HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
@@ -95,21 +98,29 @@ export async function muatDataMeja(): Promise<MejaData> {
     ]),
   );
 
-  // Ambil jadwal, tugas, materi, dan subkelas dari maksimal 10 kelas pertama
+  // Ambil jadwal kalender minggu ini, tugas, materi, dan subkelas dari maksimal 10 kelas pertama
   // agar muat Meja tetap cepat dan ringan.
+  const seninIniKunci = addDays(kunciHariIni, -(hariIni - 1));
+  const mingguIniKunci = addDays(seninIniKunci, 6);
   const kelasAktif = hasilKelas.items.slice(0, 10);
 
   const detailPerKelas = await forPage(() =>
     Promise.all(
       kelasAktif.map(async (kelas) => {
-        const [subkelas, jadwal, tugas, materi] = await Promise.all([
+        const [subkelas, pertemuan, tugas, materi] = await Promise.all([
           listSubclasses(kelas.id, { limit: 100 }),
-          listSchedulesByClass(kelas.id, { limit: 50 }),
+          getScheduleCalendar(kelas.id, { from: seninIniKunci, to: mingguIniKunci }),
           listAssignmentsByClass(kelas.id, { limit: 50 }),
           listMaterialsByClass(kelas.id, { limit: 10 }),
         ]);
 
-        return { kelas, subkelas: subkelas.data, jadwal: jadwal.data, tugas: tugas.data, materi: materi.data };
+        return {
+          kelas,
+          subkelas: subkelas.data,
+          pertemuan,
+          tugas: tugas.data,
+          materi: materi.data,
+        };
       }),
     ),
   );
@@ -141,24 +152,32 @@ export async function muatDataMeja(): Promise<MejaData> {
     };
   });
 
-  for (const { kelas, subkelas, jadwal, tugas, materi } of detailPerKelas) {
+  for (const { kelas, subkelas, pertemuan, tugas, materi } of detailPerKelas) {
     const warna = warnaDariId(kelas.id);
     const namaSub = new Map(subkelas.map((s) => [s.id, s.name]));
 
-    for (const sesi of jadwal) {
-      const idx = sesi.weekday - 1;
+    for (const sesi of pertemuan) {
+      if (sesi.cancelled) continue;
+      const idx = weekdayOf(sesi.date) - 1;
       if (idx >= 0 && idx < 7) {
         jumlahPerHari[idx] += 1;
         if (!warnaPerHari[idx].includes(warna)) warnaPerHari[idx].push(warna);
       }
 
-      if (sesi.weekday === hariIni) {
-        const subName = namaSub.get(sesi.subclassId) ?? kelas.name;
+      if (sesi.date === kunciHariIni) {
+        const rincian = [
+          kelas.name,
+          `${sesi.startTime}–${sesi.endTime}`,
+          labelStatusJadwal[sesi.status],
+          sesi.note ? ringkasTeksTautan(sesi.note) : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
         agenda.push({
-          id: `sesi-${sesi.id}`,
+          id: `sesi-${sesi.scheduleId}-${sesi.originalDate}`,
           jam: sesi.startTime,
-          judul: subName,
-          keterangan: `${kelas.name} · ${sesi.startTime}–${sesi.endTime}`,
+          judul: sesi.subclassName,
+          keterangan: rincian,
           jenis: "sesi",
           warna,
           href: `/classes/${kelas.id}/schedule`,

@@ -10,7 +10,7 @@ import { RangkaKelasSesi } from "./rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Ringkasan kelas",
-  description: "Ringkasan status kelas, subkelas, jadwal terdekat, materi terbaru, tugas, dan anggota.",
+  description: "Kalender jadwal minggu ini, tugas minggu ini beserta tenggat, subkelas, dan materi terbaru.",
 };
 
 /**
@@ -52,13 +52,13 @@ async function IsiKelas({ params }: { params: Promise<{ classId: string }> }) {
       <RingkasanKelas
         kelas={konteks.kelas}
         akses={konteks.akses}
-        isSuperadmin={konteks.pengguna.isSuperadmin}
         subkelas={konteks.subkelas}
         materi={konteks.materi}
-        jadwal={konteks.jadwal}
+        pertemuanAwal={konteks.pertemuanAwal}
+        rentangKalenderAwal={konteks.rentangKalenderAwal}
         anggota={konteks.anggota}
         tugas={konteks.tugas}
-        hariIni={konteks.hariIni}
+        sekarangMs={konteks.sekarangMs}
       />
     </RangkaKelasSesi>
   );
