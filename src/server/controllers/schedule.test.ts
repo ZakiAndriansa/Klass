@@ -17,10 +17,14 @@ import {
 import {
   createSchedule,
   deleteSchedule,
+  deleteScheduleException,
   getSchedule,
+  getScheduleCalendar,
+  listScheduleExceptions,
   listSchedules,
   listSchedulesByClass,
   updateSchedule,
+  upsertScheduleException,
 } from "@/server/controllers/schedule";
 
 // Mocking model Fadlan
@@ -32,6 +36,10 @@ vi.mock("@/server/models/schedule", () => ({
     findById: vi.fn(),
     listBySubclass: vi.fn(),
     listByClass: vi.fn(),
+    listExceptions: vi.fn(),
+    upsertException: vi.fn(),
+    removeException: vi.fn(),
+    listCalendar: vi.fn(),
   },
 }));
 
@@ -69,6 +77,7 @@ describe("jadwal controller - createSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00:00",
       endTime: "09:30:00",
       status: "offline",
@@ -87,6 +96,7 @@ describe("jadwal controller - createSchedule", () => {
     expect(scheduleModel.create).toHaveBeenCalledWith({
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00",
       endTime: "09:30",
       status: "offline",
@@ -96,6 +106,7 @@ describe("jadwal controller - createSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00",
       endTime: "09:30",
       status: "offline",
@@ -187,6 +198,7 @@ describe("jadwal controller - createSchedule", () => {
       id: "jad-2",
       subclassId: "sub-1",
       weekday: 3,
+      date: null,
       startTime: "13:00:00",
       endTime: "14:40:00",
       status: "hybrid",
@@ -254,6 +266,7 @@ describe("jadwal controller - updateSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00:00",
       endTime: "10:00:00",
       status: "offline",
@@ -276,6 +289,7 @@ describe("jadwal controller - updateSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00:00",
       endTime: "09:30:00",
       status: "online",
@@ -387,6 +401,7 @@ describe("jadwal controller - listSchedules", () => {
           id: "jad-1",
           subclassId: "sub-1",
           weekday: 2,
+          date: null,
           startTime: "08:00",
           endTime: "09:30",
           status: "offline",
@@ -408,6 +423,7 @@ describe("jadwal controller - listSchedules", () => {
           id: "jad-1",
           subclassId: "sub-1",
           weekday: 2,
+          date: null,
           startTime: "08:00",
           endTime: "09:30",
           status: "offline",
@@ -448,6 +464,7 @@ describe("jadwal controller - getSchedule", () => {
       id: "jad-1",
       subclassId: "sub-1",
       weekday: 2,
+      date: null,
       startTime: "08:00:00",
       endTime: "09:30:00",
       status: "offline",
@@ -496,6 +513,7 @@ describe("jadwal controller - listSchedulesByClass", () => {
           id: "jad-1",
           subclassId: "sub-1",
           weekday: 2,
+          date: null,
           startTime: "08:00:00",
           endTime: "09:30:00",
           status: "offline",
@@ -530,5 +548,189 @@ describe("jadwal controller - listSchedulesByClass", () => {
     await expect(listSchedulesByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
     expect(requireClassMember).not.toHaveBeenCalled();
     expect(scheduleModel.listByClass).not.toHaveBeenCalled();
+  });
+});
+
+describe("jadwal controller - jadwal satu tanggal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("meneruskan tanggal dan hari yang dihitung dari tanggal ke model", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.create).mockResolvedValue({
+      id: "jad-uts",
+      subclassId: "sub-1",
+      weekday: 4,
+      date: "2026-12-10",
+      startTime: "08:00:00",
+      endTime: "10:00:00",
+      status: "offline",
+      note: null,
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await createSchedule("sub-1", {
+      date: "2026-12-10",
+      startTime: "08:00",
+      endTime: "10:00",
+    });
+
+    expect(scheduleModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ weekday: 4, date: "2026-12-10" }),
+    );
+    expect(hasil).toMatchObject({ weekday: 4, date: "2026-12-10" });
+  });
+});
+
+describe("jadwal controller - pengecualian per tanggal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const sekarang = new Date();
+  const barisPengecualian = {
+    id: "pgc-1",
+    scheduleId: "jad-1",
+    originalDate: "2026-12-08",
+    cancelled: false,
+    date: "2026-12-09",
+    startTime: "13:00:00",
+    endTime: "15:00:00",
+    status: "online" as const,
+    note: "Pindah karena dosen dinas",
+    createdAt: sekarang,
+    updatedAt: sekarang,
+  };
+
+  it("memindah satu pertemuan dan mengembalikan jam tanpa detik", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.upsertException).mockResolvedValue(barisPengecualian);
+
+    const hasil = await upsertScheduleException("sub-1", "jad-1", "2026-12-08", {
+      date: "2026-12-09",
+      startTime: "13:00",
+      endTime: "15:00",
+      status: "online",
+      note: "Pindah karena dosen dinas",
+    });
+
+    expect(scheduleModel.upsertException).toHaveBeenCalledWith("sub-1", "jad-1", "2026-12-08", {
+      cancelled: false,
+      date: "2026-12-09",
+      startTime: "13:00",
+      endTime: "15:00",
+      status: "online",
+      note: "Pindah karena dosen dinas",
+    });
+    expect(hasil).toEqual({
+      ...barisPengecualian,
+      startTime: "13:00",
+      endTime: "15:00",
+      createdAt: sekarang.toISOString(),
+      updatedAt: sekarang.toISOString(),
+    });
+  });
+
+  it("menolak tanggal di URL yang bukan tanggal sebelum memeriksa izin", async () => {
+    await expect(
+      upsertScheduleException("sub-1", "jad-1", "besok", { cancelled: true }),
+    ).rejects.toThrow(ZodError);
+    expect(requireSubclassManager).not.toHaveBeenCalled();
+  });
+
+  it("menolak anggota biasa yang bukan PJ", async () => {
+    vi.mocked(requireSubclassManager).mockRejectedValue(new ForbiddenError("Bukan pengelola."));
+
+    await expect(
+      upsertScheduleException("sub-1", "jad-1", "2026-12-08", { cancelled: true }),
+    ).rejects.toThrow(ForbiddenError);
+    expect(scheduleModel.upsertException).not.toHaveBeenCalled();
+  });
+
+  it("mengembalikan 404 bila jadwal atau pengecualiannya tidak ada", async () => {
+    vi.mocked(requireSubclassManager).mockResolvedValue(mockAksesPj);
+    vi.mocked(requireSubclassMember).mockResolvedValue(mockAksesPj);
+    vi.mocked(scheduleModel.upsertException).mockResolvedValue(null);
+    vi.mocked(scheduleModel.removeException).mockResolvedValue(false);
+    vi.mocked(scheduleModel.listExceptions).mockResolvedValue(null);
+
+    await expect(
+      upsertScheduleException("sub-1", "jad-palsu", "2026-12-08", { cancelled: true }),
+    ).rejects.toThrow(NotFoundError);
+    await expect(deleteScheduleException("sub-1", "jad-1", "2026-12-08")).rejects.toThrow(
+      "Pengecualian jadwal tidak ditemukan.",
+    );
+    await expect(listScheduleExceptions("sub-1", "jad-palsu")).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("jadwal controller - kalender kelas", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("mengembalikan pertemuan per tanggal dengan hari dan jam tanpa detik", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue(
+      mockAksesPj as unknown as Awaited<ReturnType<typeof requireClassMember>>,
+    );
+    vi.mocked(scheduleModel.listCalendar).mockResolvedValue([
+      {
+        scheduleId: "jad-1",
+        subclassId: "sub-1",
+        subclassName: "Basis Data",
+        subclassColor: "#3B82F6",
+        repeat: "weekly",
+        date: "2026-12-09",
+        originalDate: "2026-12-08",
+        startTime: "13:00:00",
+        endTime: "15:00:00",
+        status: "online",
+        note: null,
+        isException: true,
+        cancelled: false,
+      },
+    ]);
+
+    const hasil = await getScheduleCalendar("kelas-abc", { from: "2026-12-07", to: "2026-12-13" });
+
+    expect(scheduleModel.listCalendar).toHaveBeenCalledWith(
+      "kelas-abc",
+      "2026-12-07",
+      "2026-12-13",
+      undefined,
+    );
+    expect(hasil).toEqual([
+      expect.objectContaining({
+        date: "2026-12-09",
+        weekday: 3,
+        startTime: "13:00",
+        endTime: "15:00",
+      }),
+    ]);
+  });
+
+  it("menolak rentang lebih dari 62 hari tanpa memanggil model", async () => {
+    await expect(
+      getScheduleCalendar("kelas-abc", { from: "2026-12-01", to: "2027-03-01" }),
+    ).rejects.toThrow(ZodError);
+    expect(scheduleModel.listCalendar).not.toHaveBeenCalled();
+  });
+
+  it("mengembalikan 404 bila subkelas yang diminta bukan milik kelas", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue(
+      mockAksesPj as unknown as Awaited<ReturnType<typeof requireClassMember>>,
+    );
+    vi.mocked(scheduleModel.listCalendar).mockResolvedValue(null);
+
+    await expect(
+      getScheduleCalendar("kelas-abc", {
+        from: "2026-12-07",
+        to: "2026-12-13",
+        subclassId: "sub-lain",
+      }),
+    ).rejects.toThrow("Subkelas tidak ditemukan.");
   });
 });
