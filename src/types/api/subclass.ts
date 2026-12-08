@@ -1,6 +1,28 @@
 import { z } from "zod";
 
 /**
+ * Warna bawaan subkelas, dipakai bergiliran bila warna tidak dikirim saat membuat subkelas.
+ * Frontend boleh menampilkannya sebagai pilihan cepat; pengguna tetap boleh memakai kode hex lain.
+ */
+export const SUBCLASS_COLOR_PALETTE = [
+  "#3B82F6",
+  "#EF4444",
+  "#22C55E",
+  "#F97316",
+  "#8B5CF6",
+  "#14B8A6",
+  "#EC4899",
+  "#EAB308",
+] as const;
+
+/** Kode hex 6 digit seperti #3b82f6. Disimpan dengan huruf besar (#3B82F6). */
+const colorSchema = z
+  .string({ error: "Warna subkelas harus berupa teks." })
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, "Warna subkelas harus kode hex 6 digit, contoh #3B82F6.")
+  .transform((nilai) => nilai.toUpperCase());
+
+/**
  * SKEMA ZOD (POST /api/v1/classes/[classId]/subclasses)
  */
 export const createSubclassSchema = z.object({
@@ -16,6 +38,8 @@ export const createSubclassSchema = z.object({
     .transform((val) => (val === "" ? null : val))
     .nullable()
     .optional(),
+  // Tidak dikirim: diambil bergiliran dari SUBCLASS_COLOR_PALETTE.
+  color: colorSchema.optional(),
   pjUserIds: z
     .array(
       z
@@ -49,6 +73,7 @@ export const updateSubclassSchema = z
       .transform((val) => (val === "" ? null : val))
       .nullable()
       .optional(),
+    color: colorSchema.optional(),
   })
   .refine((isi) => Object.values(isi).some((nilai) => nilai !== undefined), {
     message: "Kirim minimal satu field untuk diubah.",
@@ -81,6 +106,8 @@ export type SubclassDto = {
   classId: string;
   name: string;
   description: string | null;
+  /** Warna penanda subkelas, kode hex huruf besar seperti #3B82F6. */
+  color: string;
   createdAt: string;
   updatedAt: string;
 };

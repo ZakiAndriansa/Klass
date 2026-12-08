@@ -6,11 +6,15 @@ import { users } from "@/server/db/schema/auth";
 import { classMembers } from "@/server/db/schema/class";
 import { materials, subclassPj, subclasses } from "@/server/db/schema/subclass";
 import { ConflictError } from "@/server/http/errors";
+import { SUBCLASS_COLOR_PALETTE } from "@/types/api/subclass";
 
 import { lockEditableClass, lockSubclassForContent } from "./membership";
 import { paginate, isDuplicateEntry, type Pagination, type Transaction } from "./query";
 
-type NewSubclass = Pick<typeof subclasses.$inferInsert, "classId" | "name" | "description">;
+type NewSubclass = Pick<
+  typeof subclasses.$inferInsert,
+  "classId" | "name" | "description" | "color"
+>;
 // Yang boleh diubah setelah subkelas dibuat. `description: null` mengosongkan deskripsi.
 type SubclassChanges = Partial<Omit<NewSubclass, "classId">>;
 type Pj = typeof subclassPj.$inferSelect;
@@ -84,15 +88,22 @@ export const subclassModel = {
     );
   },
 
+  /** Tanpa `color`, warna diambil bergiliran dari palet menurut jumlah subkelas di kelas itu. */
   async create(
-    { classId, name, description }: NewSubclass,
+    { classId, name, description, color }: NewSubclass,
     pjUserIds: readonly Pj["userId"][] = [],
   ) {
     return db.transaction(async (transaksi) => {
       if (!(await lockEditableClass(transaksi, classId))) return null;
+      const warna =
+        color ??
+        SUBCLASS_COLOR_PALETTE[
+          (await transaksi.$count(subclasses, eq(subclasses.classId, classId))) %
+            SUBCLASS_COLOR_PALETTE.length
+        ];
       const [hasil] = await transaksi
         .insert(subclasses)
-        .values({ classId, name, description })
+        .values({ classId, name, description, color: warna })
         .$returningId();
       if (!hasil) throw new Error("ID subkelas yang baru dibuat tidak tersedia.");
 
@@ -105,11 +116,11 @@ export const subclassModel = {
     });
   },
 
-  // Mengubah nama, deskripsi, atau keduanya. Yang tidak dikirim tidak disentuh.
-  async update(classId: string, subclassId: string, { name, description }: SubclassChanges) {
+  // Mengubah nama, deskripsi, warna, atau gabungannya. Yang tidak dikirim tidak disentuh.
+  async update(classId: string, subclassId: string, { name, description, color }: SubclassChanges) {
     return db.transaction(async (transaksi) => {
       if (!(await lockEditableClass(transaksi, classId))) return null;
-      const perubahan = { name, description };
+      const perubahan = { name, description, color };
       if (Object.values(perubahan).some((nilai) => nilai !== undefined)) {
         await transaksi
           .update(subclasses)

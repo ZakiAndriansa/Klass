@@ -28,7 +28,7 @@ const kelas = [
   sampleTime,
   sampleTime,
 ];
-const subkelas = ["sub", "kelas", "Basis Data", null, sampleTime, sampleTime];
+const subkelas = ["sub", "kelas", "Basis Data", null, "#3B82F6", sampleTime, sampleTime];
 
 describe("accessModel", () => {
   beforeEach(resetMysqlMock);

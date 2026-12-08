@@ -74,6 +74,7 @@ function sebagai(
             classId: "kelas-a",
             name: "Basis Data",
             description: null,
+            color: "#3B82F6",
             createdAt: waktu,
             updatedAt: waktu,
           },
