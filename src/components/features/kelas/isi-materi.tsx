@@ -15,11 +15,13 @@ import {
 
 import { Dialog } from "@/components/shared/dialog";
 import { FieldError } from "@/components/shared/form";
+import { ChipTautan } from "@/components/shared/tautan-ringkas";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
 import { bolehKelolaSubkelas, type AksesKelas } from "@/lib/akses-kelas";
+import { kenaliTautan } from "@/lib/tautan-ringkas";
 
-import { formatUkuranBerkas } from "./bantuan";
+import { formatUkuranBerkas, gayaWarnaSubkelas } from "./bantuan";
 import { IkonMateri, labelJenisMateri } from "./ikon-materi";
 import type { KelasInfo, MateriItem } from "./tipe";
 
@@ -70,9 +72,12 @@ export function IsiMateri({
     <div className="kelas-isi-materi">
       <article className="kelas-artikel">
         <div className="kelas-artikel__atas">
-          <Link className="kelas-crumb" href={`/classes/${kelas.id}/materials`}>
+          <Link
+            className="kelas-crumb"
+            href={`/classes/${kelas.id}/materials?subkelas=${materi.subclassId}`}
+          >
             <ArrowLeft size={15} aria-hidden="true" />
-            Semua materi
+            Kembali ke {materi.subclassName}
           </Link>
 
           {bolehHapus ? (
@@ -92,7 +97,8 @@ export function IsiMateri({
 
         <div className="kelas-artikel__labelbaris">
           <span
-            className={`kelas-materi-ikon kelas-materi-ikon--besar kelas-pita--${materi.warna}`}
+            className="kelas-materi-ikon kelas-materi-ikon--besar kelas-pita--subkelas"
+            style={gayaWarnaSubkelas(materi.color)}
           >
             <IkonMateri jenis={materi.jenis} size={22} />
           </span>
@@ -154,21 +160,33 @@ export function IsiMateri({
 
         {materi.linkUrl ? (
           <section className="kelas-artikel__bagian" aria-label="Tautan materi">
-            <div className="kelas-tautan-kartu">
-              <div className="kelas-tautan-kartu__isi">
-                <span className="kelas-eyebrow">Tautan eksternal</span>
-                <p className="kelas-tautan-kartu__url">{materi.linkUrl}</p>
-              </div>
-              <a
-                href={materi.linkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn--primary btn--sm"
-              >
-                Buka tautan
-                <ExternalLink size={14} aria-hidden="true" />
-              </a>
-            </div>
+            {(() => {
+              const infoTautan = kenaliTautan(materi.linkUrl);
+              return (
+                <div className="kelas-tautan-kartu">
+                  <div className="kelas-tautan-kartu__isi">
+                    <span className="kelas-eyebrow">Tautan eksternal</span>
+                    {infoTautan ? (
+                      <div className="kelas-tautan-kartu__chip">
+                        <ChipTautan info={infoTautan} />
+                      </div>
+                    ) : null}
+                    <p className="kelas-tautan-kartu__url">{materi.linkUrl}</p>
+                  </div>
+                  <a
+                    href={materi.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--primary btn--sm"
+                  >
+                    {infoTautan && infoTautan.kode !== "web"
+                      ? `Buka di ${infoTautan.label}`
+                      : "Buka tautan"}
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                </div>
+              );
+            })()}
           </section>
         ) : null}
 
@@ -218,7 +236,8 @@ export function IsiMateri({
                 <li key={item.id}>
                   <Link href={`/classes/${kelas.id}/materials/${item.id}`}>
                     <span
-                      className={`kelas-materi-ikon kelas-materi-ikon--kecil kelas-pita--${item.warna}`}
+                      className="kelas-materi-ikon kelas-materi-ikon--kecil kelas-pita--subkelas"
+                      style={gayaWarnaSubkelas(item.color)}
                     >
                       <IkonMateri jenis={item.jenis} size={14} />
                     </span>

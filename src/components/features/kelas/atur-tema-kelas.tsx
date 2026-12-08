@@ -74,14 +74,18 @@ export function AturTemaKelas({ kelas }: { kelas: KelasInfo }) {
   );
 }
 
-function FormTemaKelas({
+export function FormTemaKelas({
   kelas,
   saatSelesai,
   saatBatal,
+  modeInline = false,
+  nonaktif = false,
 }: {
   kelas: KelasInfo;
   saatSelesai: (pesan: string) => void;
-  saatBatal: () => void;
+  saatBatal?: () => void;
+  modeInline?: boolean;
+  nonaktif?: boolean;
 }) {
   const router = useRouter();
   const awal: ClassStyle | null = kelas.style;
@@ -106,7 +110,7 @@ function FormTemaKelas({
 
   async function simpan(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!kontrasLolos) return;
+    if (!kontrasLolos || nonaktif) return;
 
     setMenyimpan(true);
     setGalat(null);
@@ -203,6 +207,7 @@ function FormTemaKelas({
             key={preset.nama}
             type="button"
             className="kelas-tema-preset__chip"
+            disabled={nonaktif}
             onClick={() => {
               setColor(preset.color);
               setTextColor(preset.textColor);
@@ -228,6 +233,7 @@ function FormTemaKelas({
               type="color"
               aria-label="Pilih warna aksen"
               className="kelas-tema-swatch"
+              disabled={nonaktif}
               value={HEX_REGEX.test(color) ? color : "#F5C542"}
               onChange={(e) => setColor(e.target.value.toUpperCase())}
             />
@@ -235,6 +241,7 @@ function FormTemaKelas({
               id="tema-color"
               value={color}
               maxLength={7}
+              disabled={nonaktif}
               onChange={(e) => setColor(e.target.value.toUpperCase())}
             />
           </div>
@@ -248,6 +255,7 @@ function FormTemaKelas({
               type="color"
               aria-label="Pilih warna teks aksen"
               className="kelas-tema-swatch"
+              disabled={nonaktif}
               value={HEX_REGEX.test(textColor) ? textColor : "#1C1917"}
               onChange={(e) => setTextColor(e.target.value.toUpperCase())}
             />
@@ -255,6 +263,7 @@ function FormTemaKelas({
               id="tema-text-color"
               value={textColor}
               maxLength={7}
+              disabled={nonaktif}
               onChange={(e) => setTextColor(e.target.value.toUpperCase())}
             />
           </div>
@@ -262,7 +271,7 @@ function FormTemaKelas({
         </Field>
       </div>
 
-      {!kontrasLolos && HEX_REGEX.test(color) ? (
+      {!kontrasLolos && HEX_REGEX.test(color) && !nonaktif ? (
         <div className="kelas-aksi-baris">
           <TombolKertas
             variant="ghost"
@@ -283,6 +292,7 @@ function FormTemaKelas({
           inputMode="url"
           placeholder="https://…"
           value={logoUrl}
+          disabled={nonaktif}
           onChange={(e) => setLogoUrl(e.target.value)}
         />
         {salahLogo ? (
@@ -300,6 +310,7 @@ function FormTemaKelas({
           inputMode="url"
           placeholder="https://…"
           value={bannerUrl}
+          disabled={nonaktif}
           onChange={(e) => setBannerUrl(e.target.value)}
         />
         {salahBanner ? (
@@ -317,6 +328,7 @@ function FormTemaKelas({
           inputMode="url"
           placeholder="https://…"
           value={backgroundUrl}
+          disabled={nonaktif}
           onChange={(e) => setBackgroundUrl(e.target.value)}
         />
         {salahBg ? (
@@ -330,20 +342,24 @@ function FormTemaKelas({
 
       {galat ? <FieldError>{galat}</FieldError> : null}
 
-      <div className="modal__footer kelas-dialog-form__aksi">
-        <TombolKertas variant="secondary" size="sm" onClick={saatBatal}>
-          Batal
-        </TombolKertas>
-        <TombolKertas
-          type="submit"
-          variant="primary"
-          size="sm"
-          sedangMemproses={menyimpan}
-          disabled={!kontrasLolos}
-        >
-          Simpan tema
-        </TombolKertas>
-      </div>
+      {!nonaktif ? (
+        <div className={modeInline ? "kelas-setelan-aksi" : "modal__footer kelas-dialog-form__aksi"}>
+          {!modeInline && saatBatal ? (
+            <TombolKertas variant="secondary" size="sm" onClick={saatBatal}>
+              Batal
+            </TombolKertas>
+          ) : null}
+          <TombolKertas
+            type="submit"
+            variant="primary"
+            size="sm"
+            sedangMemproses={menyimpan}
+            disabled={!kontrasLolos}
+          >
+            Simpan tema
+          </TombolKertas>
+        </div>
+      ) : null}
     </form>
   );
 }

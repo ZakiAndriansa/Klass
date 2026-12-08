@@ -26,7 +26,7 @@ export default function HalamanAnggota({ params }: { params: Promise<{ classId: 
 
 async function IsiAnggota({ params }: { params: Promise<{ classId: string }> }) {
   const { classId } = await params;
-  const konteks = await muatKonteksKelas(classId, { muatBlokir: true });
+  const konteks = await muatKonteksKelas(classId);
 
   if (konteks.status === "perlu-gabung") {
     return (
@@ -58,8 +58,6 @@ async function IsiAnggota({ params }: { params: Promise<{ classId: string }> }) 
       <DaftarAnggota
         classId={konteks.kelas.id}
         anggota={konteks.anggota}
-        subkelas={konteks.subkelas}
-        blokir={konteks.blokir}
         kodeUndangan={konteks.kelas.inviteCode}
         memberLimit={konteks.kelas.memberLimit}
         akses={konteks.akses}
