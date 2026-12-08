@@ -75,6 +75,10 @@
       "value": ""
     },
     {
+      "key": "onceScheduleId",
+      "value": ""
+    },
+    {
       "key": "assignmentId",
       "value": ""
     },
@@ -1509,7 +1513,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Basis Data\",\n  \"description\": \"Kelas Basis Data semester 3\",\n  \"pjUserIds\": [\n    \"dev-pj\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Basis Data\",\n  \"description\": \"Kelas Basis Data semester 3\",\n  \"color\": \"#3B82F6\",\n  \"pjUserIds\": [\n    \"dev-pj\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1575,7 +1579,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Basis Data, Senin dan Rabu\"\n}",
+              "raw": "{\n  \"description\": \"Basis Data, Senin dan Rabu\",\n  \"color\": \"#22C55E\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1982,6 +1986,7 @@
               "host": ["{{baseUrl}}"],
               "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}"]
             },
+            "description": "Mengubah jadwal untuk SEMUA minggu. Untuk satu tanggal saja, pakai pengecualian di bawah.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"weekday\": 3,\n  \"startTime\": \"10:00\",\n  \"endTime\": \"11:40\",\n  \"status\": \"online\",\n  \"note\": null\n}",
@@ -1991,6 +1996,228 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "Tambah jadwal satu tanggal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "const isi = pm.response.json();",
+                  "if (isi.data) pm.collectionVariables.set(\"onceScheduleId\", isi.data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules"]
+            },
+            "description": "Jadwal yang hanya ada pada tanggal itu. `weekday` diisi otomatis dari `date`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2027-01-08\",\n  \"startTime\": \"13:00\",\n  \"endTime\": \"15:00\",\n  \"status\": \"offline\",\n  \"note\": \"Kuis 1 di Lab Basis Data\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Pindah satu pertemuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}/exceptions/2027-01-06",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "subclasses",
+                "{{subclassId}}",
+                "schedules",
+                "{{scheduleId}}",
+                "exceptions",
+                "2027-01-06"
+              ]
+            },
+            "description": "Pertemuan Rabu 6 Januari 2027 dipindah ke Kamis 7 Januari. Rabu minggu lain tidak berubah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2027-01-07\",\n  \"startTime\": \"13:00\",\n  \"endTime\": \"14:40\",\n  \"status\": \"online\",\n  \"note\": \"Pindah ke Kamis karena dosen dinas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tiadakan satu pertemuan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}/exceptions/2027-01-13",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "subclasses",
+                "{{subclassId}}",
+                "schedules",
+                "{{scheduleId}}",
+                "exceptions",
+                "2027-01-13"
+              ]
+            },
+            "description": "Pertemuan Rabu 13 Januari 2027 ditiadakan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cancelled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Daftar pengecualian jadwal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}/exceptions?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}", "exceptions"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Kalender subkelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/schedules/calendar?from=2027-01-04&to=2027-01-17&subclassId={{subclassId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "schedules", "calendar"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2027-01-04"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-17"
+                },
+                {
+                  "key": "subclassId",
+                  "value": "{{subclassId}}"
+                }
+              ]
+            },
+            "description": "Pertemuan per tanggal, pengecualian sudah diterapkan. Rentang maksimal 62 hari."
+          }
+        },
+        {
+          "name": "Batalkan peniadaan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}/exceptions/2027-01-13",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "subclasses",
+                "{{subclassId}}",
+                "schedules",
+                "{{scheduleId}}",
+                "exceptions",
+                "2027-01-13"
+              ]
+            },
+            "description": "Pertemuan 13 Januari kembali mengikuti jadwal mingguan."
           }
         },
         {
@@ -2218,6 +2445,37 @@
                 {
                   "key": "limit",
                   "value": "20"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Kalender jadwal kelas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/classes/{{classId}}/schedules/calendar?from=2027-01-04&to=2027-01-17",
+              "host": ["{{baseUrl}}"],
+              "path": ["classes", "{{classId}}", "schedules", "calendar"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2027-01-04"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-17"
                 }
               ]
             }
@@ -2601,6 +2859,27 @@
               "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{scheduleId}}",
               "host": ["{{baseUrl}}"],
               "path": ["subclasses", "{{subclassId}}", "schedules", "{{scheduleId}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus jadwal satu tanggal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test(\"Status 200\", () => pm.response.to.have.status(200));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/subclasses/{{subclassId}}/schedules/{{onceScheduleId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["subclasses", "{{subclassId}}", "schedules", "{{onceScheduleId}}"]
             }
           }
         },
