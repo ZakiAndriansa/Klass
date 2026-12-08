@@ -2,8 +2,10 @@ import { relations, sql } from "drizzle-orm";
 
 import {
   bigint,
+  boolean,
   check,
   customType,
+  date,
   index,
   int,
   mysqlEnum,
@@ -44,12 +46,19 @@ export const subclasses = mysqlTable(
     // Penjelasan singkat subkelas. Boleh kosong.
     description: text("description"),
 
+    // Warna penanda subkelas, kode hex huruf besar seperti #3B82F6.
+    color: varchar("color", { length: 7 }).notNull().default("#3B82F6"),
+
     createdAt: timestamp("created_at").notNull().defaultNow(),
 
     updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
   },
   // Daftar subkelas satu kelas, urut nama.
-  (table) => [index("subclasses_class_name_idx").on(table.classId, table.name)],
+  (table) => [
+    index("subclasses_class_name_idx").on(table.classId, table.name),
+
+    check("subclasses_color_check", sql`REGEXP_LIKE(${table.color}, '^#[0-9A-F]{6}$', 'c')`),
+  ],
 );
 
 export const subclassesRelations = relations(subclasses, ({ one, many }) => ({
@@ -174,7 +183,11 @@ export const schedules = mysqlTable(
         onDelete: "cascade",
       }),
 
+    // 1 (Senin) sampai 7 (Minggu). Untuk jadwal satu tanggal, diisi otomatis dari `date`.
     weekday: int("weekday").notNull(),
+
+    // Kosong: jadwal berulang tiap minggu. Terisi: jadwal hanya pada tanggal itu.
+    date: date("date", { mode: "string" }),
 
     startTime: time("start_time").notNull(),
 
@@ -200,10 +213,81 @@ export const schedules = mysqlTable(
   ],
 );
 
-export const schedulesRelations = relations(schedules, ({ one }) => ({
+export const schedulesRelations = relations(schedules, ({ one, many }) => ({
   subclass: one(subclasses, {
     fields: [schedules.subclassId],
     references: [subclasses.id],
+  }),
+  exceptions: many(scheduleExceptions),
+}));
+
+/**
+ * Pengecualian satu pertemuan dari jadwal mingguan: dipindah ke tanggal atau jam lain,
+ * atau ditiadakan. Pertemuan minggu lain tidak ikut berubah.
+ *
+ * `originalDate` adalah tanggal pertemuan aslinya (harinya sama dengan `weekday` jadwal).
+ * Bila `cancelled` false, kolom `date`, `startTime`, `endTime`, dan `status` wajib terisi
+ * dan menjadi isi pertemuan pengganti. Bila `cancelled` true, kolom itu dikosongkan.
+ */
+export const scheduleExceptions = mysqlTable(
+  "schedule_exceptions",
+  {
+    id: varchar("id", { length: 36 })
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+
+    scheduleId: varchar("schedule_id", { length: 36 })
+      .notNull()
+      .references(() => schedules.id, {
+        onDelete: "cascade",
+      }),
+
+    originalDate: date("original_date", { mode: "string" }).notNull(),
+
+    cancelled: boolean("cancelled").notNull().default(false),
+
+    date: date("date", { mode: "string" }),
+
+    startTime: time("start_time"),
+
+    endTime: time("end_time"),
+
+    status: mysqlEnum("status", ["offline", "online", "hybrid"]),
+
+    note: text("note"),
+
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+
+    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+  },
+  (table) => [
+    // Satu pertemuan hanya punya satu pengecualian.
+    uniqueIndex("schedule_exceptions_schedule_original_unique").on(
+      table.scheduleId,
+      table.originalDate,
+    ),
+
+    // Kalender mencari pertemuan pengganti menurut tanggal barunya.
+    index("schedule_exceptions_date_idx").on(table.date),
+
+    check(
+      "schedule_exceptions_fields_check",
+      sql`${table.cancelled} OR (${table.date} IS NOT NULL AND ${table.startTime} IS NOT NULL AND ${table.endTime} IS NOT NULL AND ${table.status} IS NOT NULL)`,
+    ),
+
+    check(
+      "schedule_exceptions_time_check",
+      sql`${table.startTime} IS NULL OR ${table.endTime} IS NULL OR ${table.endTime} > ${table.startTime}`,
+    ),
+
+    check("schedule_exceptions_note_length_check", sql`CHAR_LENGTH(${table.note}) <= 250`),
+  ],
+);
+
+export const scheduleExceptionsRelations = relations(scheduleExceptions, ({ one }) => ({
+  schedule: one(schedules, {
+    fields: [scheduleExceptions.scheduleId],
+    references: [schedules.id],
   }),
 }));
 
