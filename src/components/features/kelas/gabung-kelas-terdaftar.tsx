@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Archive, ArrowLeft, Globe, UserPlus } from "lucide-react";
 
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 import { FieldError } from "@/components/shared/form";
-import { Navbar, type PenggunaNavbar } from "@/components/shared/navbar";
+import type { PenggunaNavbar } from "@/components/shared/navbar";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
 import type { MembershipDto } from "@/types/api/class-member";
@@ -22,11 +23,13 @@ export function GabungKelasTerdaftar({
   namaKelas,
   terkunci,
   pengguna,
+  isSuperadmin = false,
 }: {
   classId: string;
   namaKelas: string | null;
   terkunci: boolean;
   pengguna: PenggunaNavbar;
+  isSuperadmin?: boolean;
 }) {
   const router = useRouter();
   const [memproses, setMemproses] = useState(false);
@@ -55,13 +58,7 @@ export function GabungKelasTerdaftar({
 
   return (
     <div className="kelas-page kelas-aksen--kuning">
-      <Navbar
-        className="navbar--dash"
-        merek="Klass"
-        merekHref="/dashboard"
-        aksi={{ label: "Meja", href: "/dashboard" }}
-        pengguna={pengguna}
-      />
+      <NavbarAplikasi aktif="kelas" isSuperadmin={isSuperadmin} pengguna={pengguna} />
 
       <main className="kelas-main">
         <div className="kelas-main__inner container">

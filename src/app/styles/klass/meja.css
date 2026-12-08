@@ -1316,10 +1316,16 @@
 }
 
 .ds .meja-strip__alasan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   flex-basis: 100%;
+  min-width: 0;
   margin: 0;
   font-size: var(--ds-text-xs);
   color: var(--ds-color-error);
+  overflow-wrap: anywhere;
 }
 
 .ds .meja-undangan {
@@ -1497,7 +1503,7 @@
 .ds .loket-poster-baris__url {
   display: block;
   overflow: hidden;
-  margin-top: 2px;
+  margin-top: var(--ds-space-1);
   font-family: var(--ds-font-mono);
   font-size: var(--ds-text-xs);
   text-overflow: ellipsis;

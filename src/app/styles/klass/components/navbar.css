@@ -200,3 +200,108 @@
 .ds .navbar__drawer-link.is-active {
   background-color: var(--ds-color-primary);
 }
+
+/* Menu cepat `+ Gabung / Ajukan` di sudut kanan navbar area aplikasi. */
+.ds .navbar__cepat {
+  position: relative;
+}
+
+.ds .navbar__cepat-pemicu {
+  border-radius: var(--ds-radius-pill);
+  white-space: nowrap;
+}
+
+.ds .navbar__cepat-label-pendek {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ds .navbar__cepat-label-panjang {
+    display: none;
+  }
+
+  .ds .navbar__cepat-label-pendek {
+    display: inline;
+  }
+}
+
+.ds .navbar__cepat-menu {
+  position: absolute;
+  top: calc(100% + var(--ds-space-2));
+  right: 0;
+  z-index: var(--ds-z-dropdown);
+  width: min(300px, calc(100vw - var(--ds-space-8)));
+  padding: var(--ds-space-2);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-folder);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+
+.ds .navbar__cepat-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  width: 100%;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  text-align: left;
+  text-decoration: none;
+  color: var(--ds-color-ink);
+  background-color: transparent;
+  border: var(--ds-border-thin) solid transparent;
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    border-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .navbar__cepat-item:hover,
+.ds .navbar__cepat-item:focus-visible {
+  background-color: var(--ds-color-warning-soft);
+  border-color: var(--ds-color-border-ink);
+}
+
+.ds .navbar__cepat-ikon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  margin-top: 1px;
+  background-color: var(--ds-color-folder-bg);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-color-ink);
+}
+
+.ds .navbar__cepat-teks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds .navbar__cepat-judul {
+  font-size: var(--ds-text-sm);
+  font-weight: 700;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+}
+
+.ds .navbar__cepat-ket {
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .navbar__cepat-garis {
+  height: 0;
+  margin: var(--ds-space-1) var(--ds-space-2);
+  border: 0;
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+}

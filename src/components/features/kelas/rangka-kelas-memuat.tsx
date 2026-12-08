@@ -1,4 +1,4 @@
-import { Navbar } from "@/components/shared/navbar";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 
 /**
  * Rangka kelas yang tampil selagi `params` dan data kelas dimuat.
@@ -9,12 +9,7 @@ import { Navbar } from "@/components/shared/navbar";
 export function RangkaKelasMemuat() {
   return (
     <div className="kelas-page" aria-busy="true">
-      <Navbar
-        className="navbar--dash"
-        merek="Klass"
-        merekHref="/dashboard"
-        aksi={{ label: "Meja", href: "/dashboard" }}
-      />
+      <NavbarAplikasi aktif="kelas" />
 
       <header className="kelas-hero kelas-hero--memuat" aria-hidden="true">
         <div className="kelas-hero__inner container">

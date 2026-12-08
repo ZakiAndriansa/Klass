@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Compass } from "lucide-react";
 
-import { Navbar } from "@/components/shared/navbar";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 
 export const metadata: Metadata = {
   title: "Tidak punya izin",
@@ -21,12 +21,7 @@ export const metadata: Metadata = {
 export default function HalamanTanpaIzin() {
   return (
     <>
-      <Navbar
-        className="navbar--dash"
-        merek="Klass"
-        merekHref="/dashboard"
-        aksi={{ label: "Ke Meja", href: "/dashboard" }}
-      />
+      <NavbarAplikasi />
 
       <main className="halaman-404">
         <div className="container">
