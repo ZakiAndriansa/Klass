@@ -864,13 +864,15 @@ Admin kelas tidak bisa menghapus kelas; ia hanya bisa mengarsipkannya.
 
 Membuat subkelas baru di dalam kelas. `name` wajib, 1 sampai 150 karakter setelah spasi di tepi dibuang. `description` bersifat opsional (maksimal 125 karakter); jika kosong atau hanya spasi akan disimpan sebagai `null`. `pjUserIds` boleh tidak dikirim; isinya paling banyak 2 ID pengguna, dan semuanya harus sudah menjadi anggota kelas itu.
 
-| Hal                | Isi                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                                                          |
-| Body               | `{ "name": "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "pjUserIds"?: ["user-id-1"] }` |
-| Respons berhasil   | 201 dengan `data: SubclassDto`                                                                                       |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                             |
-| Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                  |
+`color` adalah warna penanda subkelas berupa kode hex 6 digit (`#3B82F6`; huruf kecil diterima dan disimpan sebagai huruf besar). Boleh tidak dikirim: server memilih bergiliran dari palet `SUBCLASS_COLOR_PALETTE` di `src/types/api/subclass.ts` menurut jumlah subkelas di kelas itu. Subkelas lama mendapat warna dari palet yang sama saat migrasi `0007` dijalankan.
+
+| Hal                | Isi                                                                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                                                               |
+| Body               | `{ "name": "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "color"?: "#3B82F6", "pjUserIds"?: ["user-id-1"] }` |
+| Respons berhasil   | 201 dengan `data: SubclassDto`                                                                                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                  |
+| Tipe               | `SubclassDto`, `CreateSubclassInput` di `src/types/api/subclass.ts`                                                                       |
 
 Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
 
@@ -880,6 +882,7 @@ Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
   "classId": "8f1c...",
   "name": "Basis Data",
   "description": "Kuliah Selasa pagi",
+  "color": "#3B82F6",
   "createdAt": "2026-11-20T03:00:00.000Z",
   "updatedAt": "2026-11-20T03:00:00.000Z"
 }
@@ -887,15 +890,15 @@ Contoh `data` (`SubclassDto`), sama untuk semua endpoint subkelas:
 
 `PATCH /api/v1/subclasses/{subclassId}`
 
-Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`. Aturan `name` dan `description` sama dengan saat membuat; `description: null` atau `""` mengosongkan deskripsi.
+Mengubah isi suatu subkelas di dalam kelas. Kirim minimal satu field; body kosong `{}` dijawab `VALIDATION_ERROR`. Aturan `name`, `description`, dan `color` sama dengan saat membuat; `description: null` atau `""` mengosongkan deskripsi. `color` tidak bisa dikosongkan.
 
-| Hal                | Isi                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas                                                                              |
-| Body               | `{ "name"?: "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)" }` |
-| Respons berhasil   | 200 dengan `data: SubclassDto`                                                           |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                 |
-| Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                      |
+| Hal                | Isi                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas                                                                                                   |
+| Body               | `{ "name"?: "Nama Subkelas", "description"?: "Deskripsi opsional (maks 125 karakter)", "color"?: "#22C55E" }` |
+| Respons berhasil   | 200 dengan `data: SubclassDto`                                                                                |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                      |
+| Tipe               | `SubclassDto`, `UpdateSubclassInput` di `src/types/api/subclass.ts`                                           |
 
 `DELETE /api/v1/subclasses/{subclassId}`
 
@@ -1081,6 +1084,15 @@ Mengambil daftar materi dari semua subkelas di dalam satu kelas (berhalaman, que
 
 `startTime` dan `endTime` selalu memakai format `HH:MM` (24 jam, dua digit, misalnya `"08:00"`), baik pada kiriman body maupun pada respons `ScheduleDto`. Format satu digit seperti `"8:00"` atau dengan detik seperti `"08:00:00"` ditolak dengan `VALIDATION_ERROR`.
 
+Ada dua jenis jadwal, dibedakan oleh field `date`:
+
+| Jenis        | `date`         | Arti                                                                                            |
+| ------------ | -------------- | ----------------------------------------------------------------------------------------------- |
+| Mingguan     | `null`         | Berulang setiap minggu pada `weekday` (1 Senin sampai 7 Minggu)                                 |
+| Satu tanggal | `"YYYY-MM-DD"` | Hanya ada pada tanggal itu, misalnya kuis atau kelas pengganti. `weekday` diisi dari tanggalnya |
+
+Satu pertemuan dari jadwal mingguan bisa dipindah, diubah jamnya, atau ditiadakan tanpa mengubah minggu lain lewat **pengecualian** (`.../exceptions/{originalDate}`, di bawah). Untuk menampilkan jadwal per tanggal, pakai `GET /api/v1/classes/{classId}/schedules/calendar`; pengecualian sudah diterapkan di sana. Panduan untuk frontend ada di `docs/panduan-frontend-jadwal.md`.
+
 Dua field keterangan berlaku di semua endpoint jadwal:
 
 | Field    | Nilai                                    | Keterangan                                                                                                                  |
@@ -1090,15 +1102,15 @@ Dua field keterangan berlaku di semua endpoint jadwal:
 
 `POST /api/v1/subclasses/{subclassId}/schedules`
 
-Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai `1` (Senin) sampai `7` (Minggu), `startTime` dan `endTime` berformat `HH:MM`, dan `endTime` harus setelah `startTime` pada hari yang sama.
+Menambahkan jadwal baru di dalam subkelas tertentu. Untuk jadwal mingguan kirim `weekday` (`1` Senin sampai `7` Minggu). Untuk jadwal satu tanggal kirim `date` (`YYYY-MM-DD`); `weekday` boleh tidak dikirim, dan bila dikirim harus sama dengan hari pada tanggal itu. Salah satu dari `weekday` atau `date` wajib. `startTime` dan `endTime` berformat `HH:MM`, dan `endTime` harus setelah `startTime` pada hari yang sama.
 
-| Hal                | Isi                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                     |
-| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40", "status"?: "hybrid", "note"?: "Ruang C.302" }` |
-| Respons berhasil   | 201 dengan `data: ScheduleDto`                                                                            |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                  |
-| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`                                       |
+| Hal                | Isi                                                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                                                                                   |
+| Body               | `{ "weekday": 1, "startTime": "08:00", "endTime": "09:40", "status"?: "hybrid", "note"?: "Ruang C.302" }`, atau `{ "date": "2027-01-08", "startTime": "13:00", "endTime": "15:00" }` untuk satu tanggal |
+| Respons berhasil   | 201 dengan `data: ScheduleDto`                                                                                                                                                                          |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                                                                                |
+| Tipe               | `ScheduleDto`, `CreateScheduleInput` di `src/types/api/schedule.ts`                                                                                                                                     |
 
 ```json
 {
@@ -1106,6 +1118,7 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
     "id": "8f1c...",
     "subclassId": "3a7e...",
     "weekday": 1,
+    "date": null,
     "startTime": "08:00",
     "endTime": "09:40",
     "status": "hybrid",
@@ -1118,19 +1131,21 @@ Menambahkan jadwal mingguan baru di dalam subkelas tertentu. `weekday` bernilai 
 
 `PATCH /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
 
-Mengubah hari, jam, status, atau catatan jadwal di dalam subkelas tertentu. Minimal satu field harus dikirim. Field yang tidak dikirim tidak berubah; kirim `"note": null` untuk menghapus catatan.
+Mengubah jadwal untuk **semua** pertemuannya. Minimal satu field harus dikirim. Field yang tidak dikirim tidak berubah; kirim `"note": null` untuk menghapus catatan.
 
-| Hal                | Isi                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                               |
-| Body               | `{ "weekday"?: 2, "startTime"?: "10:00", "endTime"?: "11:40", "status"?: "online", "note"?: null }` |
-| Respons berhasil   | 200 dengan `data: ScheduleDto`                                                                      |
-| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                            |
-| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`                                 |
+Jenis jadwal tidak bisa berganti. Jadwal mingguan menolak `date` (pakai pengecualian untuk memindah satu pertemuan, atau buat jadwal satu tanggal baru). Jadwal satu tanggal dipindah lewat `date`, bukan `weekday`. Mengganti `weekday` jadwal mingguan **menghapus semua pengecualiannya**, karena tanggal pertemuan lamanya tidak berlaku lagi.
+
+| Hal                | Isi                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                      |
+| Body               | `{ "weekday"?: 2, "date"?: "2027-01-09", "startTime"?: "10:00", "endTime"?: "11:40", "status"?: "online", "note"?: null }` |
+| Respons berhasil   | 200 dengan `data: ScheduleDto`                                                                                             |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                   |
+| Tipe               | `ScheduleDto`, `UpdateScheduleInput` di `src/types/api/schedule.ts`                                                        |
 
 `DELETE /api/v1/subclasses/{subclassId}/schedules/{scheduleId}`
 
-Menghapus jadwal dari dalam subkelas tertentu.
+Menghapus jadwal dari dalam subkelas tertentu, beserta semua pengecualiannya.
 
 | Hal                | Isi                                                  |
 | ------------------ | ---------------------------------------------------- |
@@ -1175,6 +1190,124 @@ Mengambil daftar jadwal dari semua subkelas di dalam satu kelas (berhalaman, que
 | Respons berhasil   | 200 dengan `{ "data": ScheduleDto[], "meta": ListMeta }`                 |
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
 | Tipe               | `ScheduleDto` (`src/types/api/schedule.ts`), `ListMeta` (`common.ts`)    |
+
+`PUT /api/v1/subclasses/{subclassId}/schedules/{scheduleId}/exceptions/{originalDate}`
+
+Memindah, mengubah, atau meniadakan **satu** pertemuan jadwal mingguan, yaitu pertemuan pada `originalDate` (`YYYY-MM-DD`). Pertemuan minggu lain tidak berubah. Bila pertemuan itu sudah punya pengecualian, isinya diganti (satu pertemuan hanya punya satu pengecualian).
+
+1. Meniadakan: kirim `{ "cancelled": true }`. Field lain diabaikan.
+2. Memindah atau mengubah: `date` (tanggal pengganti), `startTime`, dan `endTime` wajib. `date` boleh sama dengan `originalDate` bila hanya jam atau status yang berubah. `status` dan `note` yang tidak dikirim diambil dari jadwal mingguannya saat itu; `"note": null` berarti pertemuan ini tanpa catatan.
+
+Ditolak dengan `VALIDATION_ERROR` bila `originalDate` bukan tanggal yang benar, harinya bukan `weekday` jadwal (misalnya jadwal Rabu tetapi tanggalnya Senin), atau jadwalnya jenis satu tanggal.
+
+| Hal                | Isi                                                                                                                                                |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                                                                                              |
+| Body               | `{ "cancelled": true }` atau `{ "date": "2027-01-07", "startTime": "13:00", "endTime": "14:40", "status"?: "online", "note"?: "Pindah ke Kamis" }` |
+| Respons berhasil   | 200 dengan `data: ScheduleExceptionDto`                                                                                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND`                                                                           |
+| Tipe               | `ScheduleExceptionDto`, `UpsertScheduleExceptionInput` di `src/types/api/schedule.ts`                                                              |
+
+```json
+{
+  "data": {
+    "id": "d758...",
+    "scheduleId": "c59e...",
+    "originalDate": "2027-01-06",
+    "cancelled": false,
+    "date": "2027-01-07",
+    "startTime": "13:00",
+    "endTime": "14:40",
+    "status": "online",
+    "note": "Pindah ke Kamis karena dosen dinas",
+    "createdAt": "2026-12-08T01:52:24.000Z",
+    "updatedAt": "2026-12-08T01:52:24.000Z"
+  }
+}
+```
+
+Untuk pengecualian yang meniadakan pertemuan, `date`, `startTime`, `endTime`, `status`, dan `note` bernilai `null`.
+
+`DELETE /api/v1/subclasses/{subclassId}/schedules/{scheduleId}/exceptions/{originalDate}`
+
+Menghapus pengecualian, sehingga pertemuan pada `originalDate` kembali mengikuti jadwal mingguannya.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas tersebut                                    |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": null }`                                            |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`, `NOT_FOUND` |
+| Tipe               | Tidak ada                                                                |
+
+`GET /api/v1/subclasses/{subclassId}/schedules/{scheduleId}/exceptions`
+
+Mengambil daftar pengecualian satu jadwal mingguan (berhalaman, query opsional `?page=1&limit=20`, maks `limit` 100), urut `originalDate`.
+
+| Hal                | Isi                                                                      |
+| ------------------ | ------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan) |
+| Body               | Tidak ada                                                                |
+| Respons berhasil   | 200 dengan `{ "data": ScheduleExceptionDto[], "meta": ListMeta }`        |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`             |
+| Tipe               | `ScheduleExceptionDto` (`src/types/api/schedule.ts`)                     |
+
+`GET /api/v1/classes/{classId}/schedules/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&subclassId=`
+
+Mengambil pertemuan nyata per tanggal antara `from` dan `to` (keduanya ikut, paling panjang 62 hari). Jadwal mingguan sudah dijabarkan ke setiap tanggalnya, jadwal satu tanggal ikut bila tanggalnya di dalam rentang, dan pengecualian sudah diterapkan:
+
+1. Pertemuan yang dipindah muncul di tanggal barunya (`date`), dengan `originalDate` berisi tanggal aslinya dan `isException: true`.
+2. Pertemuan yang ditiadakan tetap muncul di tanggal aslinya dengan `cancelled: true`, supaya bisa ditandai "Tidak ada kelas".
+3. Pertemuan dari luar rentang yang dipindah ke dalam rentang ikut muncul; yang dipindah ke luar rentang tidak muncul.
+
+Urutan: tanggal, lalu jam mulai, lalu nama subkelas. Tidak berhalaman, karena rentangnya sudah dibatasi. `subclassId` opsional untuk membatasi ke satu subkelas; subkelas dari kelas lain dijawab `NOT_FOUND`.
+
+| Hal                | Isi                                                                             |
+| ------------------ | ------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)        |
+| Body               | Tidak ada                                                                       |
+| Respons berhasil   | 200 dengan `data: ScheduleOccurrenceDto[]`                                      |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                    |
+| Tipe               | `ScheduleOccurrenceDto`, `ScheduleCalendarQuery` di `src/types/api/schedule.ts` |
+
+```json
+{
+  "data": [
+    {
+      "scheduleId": "c59e...",
+      "subclassId": "352f...",
+      "subclassName": "Basis Data",
+      "subclassColor": "#22C55E",
+      "repeat": "weekly",
+      "date": "2027-01-07",
+      "originalDate": "2027-01-06",
+      "weekday": 4,
+      "startTime": "13:00",
+      "endTime": "14:40",
+      "status": "online",
+      "note": "Pindah ke Kamis karena dosen dinas",
+      "isException": true,
+      "cancelled": false
+    },
+    {
+      "scheduleId": "1d3e...",
+      "subclassId": "352f...",
+      "subclassName": "Basis Data",
+      "subclassColor": "#22C55E",
+      "repeat": "once",
+      "date": "2027-01-08",
+      "originalDate": "2027-01-08",
+      "weekday": 5,
+      "startTime": "13:00",
+      "endTime": "15:00",
+      "status": "offline",
+      "note": "Kuis 1 di Lab Basis Data",
+      "isException": false,
+      "cancelled": false
+    }
+  ]
+}
+```
 
 ### Tugas dan pengingat (F10)
 

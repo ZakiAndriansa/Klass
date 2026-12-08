@@ -50,6 +50,13 @@
       "when": 1796639247882,
       "tag": "0006_jadwal_status_catatan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796692701324,
+      "tag": "0007_warna_subkelas_jadwal_tanggal",
+      "breakpoints": true
     }
   ]
 }

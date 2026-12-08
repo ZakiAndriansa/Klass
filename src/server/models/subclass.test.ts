@@ -33,7 +33,7 @@ const kelas = [
   sampleTime,
 ];
 // Urutan kolom mengikuti definisi tabel: id, class_id, name, description, created_at, updated_at.
-const subkelas = ["subkelas", "kelas", "Basis Data", null, sampleTime, sampleTime];
+const subkelas = ["subkelas", "kelas", "Basis Data", null, "#3B82F6", sampleTime, sampleTime];
 // Putaran hapus foto materi saat subkelas dihapus: tidak ada foto, atau subkelasnya sudah tidak ada.
 const tanpaFoto = [writeResult, readResult(["active"]), noChange, writeResult];
 const subkelasHilang = [writeResult, readResult(), writeResult];
@@ -42,6 +42,7 @@ const subkelasBerdeskripsi = [
   "kelas",
   "Basis Data",
   "Materi dan tugas Basis Data semester 3.",
+  "#EF4444",
   sampleTime,
   sampleTime,
 ];
@@ -112,7 +113,14 @@ describe("subclassModel", () => {
   });
 
   it("membatalkan pembuatan subkelas jika PJ awal berasal dari luar kelas", async () => {
-    queueResults(writeResult, readResult(kelas), writeResult, countResult(0), writeResult);
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      countResult(0), // Jumlah subkelas untuk memilih warna
+      writeResult,
+      countResult(0),
+      writeResult,
+    );
 
     await expect(
       subclassModel.create({ classId: "kelas", name: "Basis Data" }, ["pengguna-luar"]),
@@ -124,6 +132,7 @@ describe("subclassModel", () => {
     queueResults(
       writeResult, // Mulai transaksi
       readResult(kelas), // Kelas dikunci
+      countResult(1), // Jumlah subkelas untuk memilih warna
       writeResult, // INSERT
       readResult(subkelasBerdeskripsi), // Baca hasilnya
       writeResult, // Commit
@@ -148,11 +157,18 @@ describe("subclassModel", () => {
   });
 
   it("membuat subkelas tanpa deskripsi, sehingga deskripsinya kosong", async () => {
-    queueResults(writeResult, readResult(kelas), writeResult, readResult(subkelas), writeResult);
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      countResult(0),
+      writeResult,
+      readResult(subkelas),
+      writeResult,
+    );
 
     const hasil = await subclassModel.create({ classId: "kelas", name: "Basis Data" });
 
-    expect(hasil).toMatchObject({ id: "subkelas", description: null });
+    expect(hasil).toMatchObject({ id: "subkelas", description: null, color: "#3B82F6" });
   });
 
   it("mengubah nama dan deskripsi sekaligus", async () => {

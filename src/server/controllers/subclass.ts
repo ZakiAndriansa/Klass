@@ -27,6 +27,7 @@ function toSubclassDto(baris: SubclassRow): SubclassDto {
     classId: baris.classId,
     name: baris.name,
     description: baris.description,
+    color: baris.color,
     createdAt: baris.createdAt.toISOString(),
     updatedAt: baris.updatedAt.toISOString(),
   };
@@ -46,6 +47,7 @@ export async function createSubclass(classId: string, bodyInput: unknown): Promi
       classId,
       name: input.name,
       description: input.description ?? null,
+      color: input.color,
     },
     input.pjUserIds,
   );
@@ -69,6 +71,7 @@ export async function updateSubclass(subclassId: string, bodyInput: unknown): Pr
   const getline = await subclassModel.update(oldSubclass.classId, subclassId, {
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
+    ...(input.color !== undefined ? { color: input.color } : {}),
   });
 
   if (!getline) {

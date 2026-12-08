@@ -19,7 +19,19 @@ import {
 vi.mock("mysql2/promise", async () => (await import("./testing/mysql")).driver);
 vi.mock("@/env", () => ({ env: { DATABASE_URL: "mysql://localhost/klass_test" } }));
 
-const jadwal = ["jadwal", "subkelas", 2, "08:00:00", "09:30:00", sampleTime, sampleTime];
+// Urutan kolom: id, subclass_id, weekday, date, start_time, end_time, status, note, created_at, updated_at.
+const jadwal = [
+  "jadwal",
+  "subkelas",
+  2,
+  null,
+  "08:00:00",
+  "09:30:00",
+  "offline",
+  null,
+  sampleTime,
+  sampleTime,
+];
 
 const kelasAktif = readResult(["active"]);
 
@@ -39,7 +51,7 @@ describe("scheduleModel", () => {
 
   it("mengubah jam tanpa mengganti hari dan mengembalikan baris yang sudah diubah", async () => {
     const sebelum = [...jadwal];
-    sebelum[4] = "09:00:00";
+    sebelum[5] = "09:00:00";
     queueResults(
       writeResult,
       kelasAktif,
@@ -136,5 +148,123 @@ describe("scheduleModel", () => {
       status: 409,
     });
     expect(executedSql().at(-1)).toBe("rollback");
+  });
+});
+
+describe("scheduleModel - jadwal satu tanggal dan pengecualian", () => {
+  beforeEach(resetMysqlMock);
+
+  // Jadwal satu tanggal: Selasa 8 Desember 2026.
+  const jadwalSatuTanggal = [...jadwal];
+  jadwalSatuTanggal[3] = "2026-12-08";
+
+  // Pengecualian yang tersimpan: pertemuan Selasa 8 Desember dipindah ke Rabu 9 Desember.
+  const pengecualian = [
+    "pgc-1",
+    "jadwal",
+    "2026-12-08",
+    0,
+    "2026-12-09",
+    "13:00:00",
+    "15:00:00",
+    "offline",
+    null,
+    sampleTime,
+    sampleTime,
+  ];
+
+  it("menolak pengecualian untuk jadwal satu tanggal", async () => {
+    queueResults(writeResult, kelasAktif, readResult(jadwalSatuTanggal), writeResult);
+
+    await expect(
+      scheduleModel.upsertException("subkelas", "jadwal", "2026-12-08", { cancelled: true }),
+    ).rejects.toThrow("Pengecualian hanya untuk jadwal mingguan");
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("menolak tanggal pertemuan yang harinya bukan hari jadwal", async () => {
+    queueResults(writeResult, kelasAktif, readResult(jadwal), writeResult);
+
+    // Jadwal hari Selasa, 7 Desember 2026 hari Senin.
+    await expect(
+      scheduleModel.upsertException("subkelas", "jadwal", "2026-12-07", { cancelled: true }),
+    ).rejects.toThrow("harinya berbeda");
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("memindah satu pertemuan dengan status dan catatan dari jadwalnya bila tidak dikirim", async () => {
+    queueResults(
+      writeResult,
+      kelasAktif,
+      readResult(jadwal),
+      writeResult,
+      readResult(pengecualian),
+      writeResult,
+    );
+
+    await expect(
+      scheduleModel.upsertException("subkelas", "jadwal", "2026-12-08", {
+        cancelled: false,
+        date: "2026-12-09",
+        startTime: "13:00",
+        endTime: "15:00",
+      }),
+    ).resolves.toMatchObject({ originalDate: "2026-12-08", date: "2026-12-09", cancelled: false });
+
+    const [perintahSimpan, isiSimpan] = query.mock.calls[3];
+    expect(perintahSimpan.sql).toContain("on duplicate key update");
+    expect(isiSimpan).toEqual(expect.arrayContaining(["2026-12-08", "2026-12-09", "offline"]));
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("menolak mengubah jadwal mingguan menjadi jadwal satu tanggal", async () => {
+    queueResults(writeResult, kelasAktif, readResult(jadwal), writeResult);
+
+    await expect(
+      scheduleModel.update("subkelas", "jadwal", { date: "2026-12-08" }),
+    ).rejects.toThrow("Jadwal mingguan tidak bisa diubah menjadi jadwal satu tanggal");
+  });
+
+  it("menghapus pengecualian lama saat hari jadwal mingguan diganti", async () => {
+    const sesudah = [...jadwal];
+    sesudah[2] = 3;
+    queueResults(
+      writeResult,
+      kelasAktif,
+      readResult(jadwal),
+      writeResult,
+      writeResult,
+      readResult(sesudah),
+      writeResult,
+    );
+
+    await expect(scheduleModel.update("subkelas", "jadwal", { weekday: 3 })).resolves.toMatchObject(
+      { weekday: 3 },
+    );
+    expect(executedSql()[3]).toContain("delete from `schedule_exceptions`");
+  });
+
+  it("mengisi hari dari tanggal baru saat jadwal satu tanggal dipindah", async () => {
+    queueResults(
+      writeResult,
+      kelasAktif,
+      readResult(jadwalSatuTanggal),
+      writeResult,
+      readResult(jadwalSatuTanggal),
+      writeResult,
+    );
+
+    await scheduleModel.update("subkelas", "jadwal", { date: "2026-12-10" });
+    // 10 Desember 2026 hari Kamis (4).
+    expect(query.mock.calls[3][1]).toEqual(expect.arrayContaining([4, "2026-12-10"]));
+    expect(executedSql().join(" ")).not.toContain("schedule_exceptions");
+  });
+
+  it("mengembalikan null bila subkelas yang diminta kalender tidak ada di kelas", async () => {
+    queueResults(readResult());
+
+    await expect(
+      scheduleModel.listCalendar("kelas", "2026-12-07", "2026-12-13", "subkelas-lain"),
+    ).resolves.toBeNull();
   });
 });

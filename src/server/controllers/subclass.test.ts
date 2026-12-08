@@ -68,6 +68,7 @@ const mockAksesSubkelas = {
     classId: "kelas-abc",
     name: "DPBO",
     description: "Ini kelas DPBO",
+    color: "#3B82F6",
     createdAt: new Date("2026-11-20T03:00:00Z"),
     updatedAt: new Date("2026-11-20T03:00:00Z"),
   },
@@ -87,6 +88,7 @@ describe("subkelas controller - createSubclass", () => {
       classId: "kelas-abc",
       name: "Algoritma & Pemrograman",
       description: null,
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -109,6 +111,7 @@ describe("subkelas controller - createSubclass", () => {
       classId: "kelas-abc",
       name: "Algoritma & Pemrograman",
       description: null,
+      color: "#3B82F6",
       createdAt: sekarang.toISOString(),
       updatedAt: sekarang.toISOString(),
     });
@@ -123,6 +126,7 @@ describe("subkelas controller - createSubclass", () => {
       classId: "kelas-abc",
       name: "Basis Data",
       description: "Kelas praktikum semester 3",
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -154,6 +158,7 @@ describe("subkelas controller - createSubclass", () => {
       classId: "kelas-abc",
       name: "Jaringan Komputer",
       description: null,
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -235,6 +240,7 @@ describe("subkelas controller - createSubclass", () => {
       classId: "kelas-abc",
       name: "Basis Data",
       description: "Kelas praktikum semester 3",
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -294,6 +300,7 @@ describe("subkelas controller - updateSubclass", () => {
       classId: "kelas-abc",
       name: "PPW",
       description: "Ini kelas PPW",
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -309,6 +316,24 @@ describe("subkelas controller - updateSubclass", () => {
     expect(hasil.description).toBe("Ini kelas PPW");
   });
 
+  it("mengubah warna subkelas dan menyimpannya dengan huruf besar", async () => {
+    const sekarang = new Date();
+    vi.mocked(subclassModel.update).mockResolvedValue({
+      id: "sub-1",
+      classId: "kelas-abc",
+      name: "PPW",
+      description: null,
+      color: "#22C55E",
+      createdAt: sekarang,
+      updatedAt: sekarang,
+    });
+
+    const hasil = await updateSubclass("sub-1", { color: "#22c55e" });
+
+    expect(subclassModel.update).toHaveBeenCalledWith("kelas-abc", "sub-1", { color: "#22C55E" });
+    expect(hasil.color).toBe("#22C55E");
+  });
+
   it("berhasil mengubah hanya deskripsi tanpa mengirim nama", async () => {
     const sekarang = new Date();
     vi.mocked(subclassModel.update).mockResolvedValue({
@@ -316,6 +341,7 @@ describe("subkelas controller - updateSubclass", () => {
       classId: "kelas-abc",
       name: "DPBO",
       description: "Deskripsi Baru",
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -335,6 +361,7 @@ describe("subkelas controller - updateSubclass", () => {
       classId: "kelas-abc",
       name: "DPBO Lanjut",
       description: "Deskripsi Lama",
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -354,6 +381,7 @@ describe("subkelas controller - updateSubclass", () => {
       classId: "kelas-abc",
       name: "DPBO",
       description: null,
+      color: "#3B82F6",
       createdAt: sekarang,
       updatedAt: sekarang,
     });
@@ -615,6 +643,7 @@ describe("subkelas controller - listSubclasses", () => {
           classId: "kelas-abc",
           name: "Basis Data",
           description: "Materi SQL",
+          color: "#3B82F6",
           createdAt: sekarang,
           updatedAt: sekarang,
         },
@@ -636,6 +665,7 @@ describe("subkelas controller - listSubclasses", () => {
           classId: "kelas-abc",
           name: "Basis Data",
           description: "Materi SQL",
+          color: "#3B82F6",
           createdAt: sekarang.toISOString(),
           updatedAt: sekarang.toISOString(),
         },
