@@ -1,6 +1,6 @@
 # src/server/auth
 
-**Pemilik:** Zaki · **Reviewer wajib:** Zaki · **Status:** akun contoh aktif; login Google tersambung dan aktif setelah kredensialnya diisi
+**Pemilik:** Zaki · **Reviewer wajib:** Zaki · **Status:** akun contoh aktif; login Google aktif (proyek Google Cloud "Klass", mode Testing)
 
 Login dengan Better Auth (F1): konfigurasi, pembaca sesi, dan akun contoh untuk pengembangan.
 
@@ -74,20 +74,34 @@ Tabel lain yang butuh pengguna merujuk ke `users.id` (varchar 36). Tidak ada tab
 | URL `/api/auth/...`                               | Ada (`src/app/api/auth/[...all]/route.ts`)              |
 | Tombol Google di `/login` tersambung              | Ada. Tanpa kredensial, tombolnya menampilkan pesan      |
 | Sesi dan keluar yang berlaku di produksi          | Ada (`/api/v1/session`)                                 |
-| Kredensial Google Cloud di `.env`                 | Belum (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)      |
+| Kredensial Google Cloud                           | Ada, di `.env` masing-masing (minta ke Zaki)            |
 | `BETTER_AUTH_SECRET` di `.env`                    | Belum. Tidak perlu saat pengembangan, wajib di produksi |
-| Dicoba dengan akun Google sungguhan               | Belum, menunggu kredensial                              |
+| Dicoba dengan akun Google sungguhan               | Tombol sampai halaman Google sudah diuji di localhost   |
 
-## Mengaktifkan login Google
+## Login Google
 
-Dikerjakan sekali oleh Zaki. Yang sudah diuji baru sampai "tombol membuka halaman Google dengan alamat kembali yang benar"; masuk dengan akun Google sungguhan belum dicoba.
+Sudah disiapkan Zaki di Google Cloud Console, proyek "Klass" (ID `klass-517212`), menu "Google Auth Platform".
 
-1. Buka Google Cloud Console, pilih atau buat proyek, lalu masuk ke "APIs & Services" dan "Credentials".
-2. Buat "OAuth client ID" berjenis "Web application".
-3. Di "Authorized redirect URIs", isi `http://localhost:3000/api/auth/callback/google`. Untuk produksi, tambahkan alamat yang sama dengan domain aslinya.
-4. Salin Client ID dan Client secret ke `.env` sebagai `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`. Jangan pernah menaruhnya di `.env.example` atau di commit.
-5. Untuk produksi, isi juga `BETTER_AUTH_SECRET` (minimal 32 huruf acak) dan `NEXT_PUBLIC_APP_URL` dengan alamat aslinya.
-6. Matikan lalu jalankan ulang `npm run dev`.
+| Pengaturan                    | Isi                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------- |
+| Jenis client                  | Web application, nama "Klass Web"                                                |
+| Authorized JavaScript origins | `http://localhost:3000`, `https://beta.klass.my.id`, `https://klass.my.id`       |
+| Authorized redirect URIs      | origin yang sama ditambah `/api/auth/callback/google`                            |
+| Audience                      | External, status Testing                                                         |
+| Test users                    | Enam akun anggota tim. Akun di luar daftar ini ditolak Google ("akses diblokir") |
+
+Cara memakainya di laptop:
+
+1. Minta `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` ke Zaki lewat chat pribadi, lalu isi di `.env`. Jangan pernah menaruhnya di `.env.example`, commit, atau grup.
+2. Jalankan aplikasi di port 3000 (`npm run dev`). Port lain ditolak Google karena tidak terdaftar.
+3. Buka `/login`, klik tombol Google, pilih akun yang terdaftar sebagai test user.
+
+Di server (`beta.klass.my.id` dan `klass.my.id`), isi juga:
+
+1. `NEXT_PUBLIC_APP_URL` dengan alamat server itu, misalnya `https://beta.klass.my.id`, tanpa garis miring di akhir.
+2. `BETTER_AUTH_SECRET` berisi minimal 32 huruf acak (`openssl rand -base64 32`), berbeda untuk tiap server.
+
+Menambah anggota yang boleh masuk: Google Auth Platform, menu "Audience", "Test users", "Add users". Bila nanti terbuka untuk umum, tekan "Publish app" di menu yang sama (Google bisa meminta verifikasi).
 
 Akun baru dibuat otomatis saat seseorang pertama kali masuk dengan Google, jadi "daftar" dan "masuk" memakai tombol yang sama.
 
