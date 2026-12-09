@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { FieldError } from "@/components/shared/form";
+import { TeksDenganTautan } from "@/components/shared/tautan-ringkas";
 import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
@@ -308,7 +309,7 @@ export function PapanProgress({
                     />
 
                     <label className="papan-form__label" htmlFor="deskripsi-tugas-baru">
-                      Deskripsi (opsional, maks 250 karakter)
+                      Deskripsi / Tautan (opsional, maks 250 karakter)
                     </label>
                     <input
                       id="deskripsi-tugas-baru"
@@ -316,7 +317,7 @@ export function PapanProgress({
                       maxLength={250}
                       value={deskripsiBaru}
                       onChange={(e) => setDeskripsiBaru(e.target.value)}
-                      placeholder="Catatan singkat tugas…"
+                      placeholder="Catatan singkat atau tautan (Drive, Forms, GitHub)…"
                     />
 
                     {galatForm ? <FieldError>{galatForm}</FieldError> : null}
@@ -362,7 +363,7 @@ export function PapanProgress({
                         {bolehHapus ? (
                           <button
                             type="button"
-                            className="papan-kartu__hapus"
+                            className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
                             disabled={menghapusId === itemTugas.id}
                             onClick={() => void hapusTugas(itemTugas)}
                             aria-label={`Hapus tugas ${itemTugas.title}`}
@@ -374,7 +375,9 @@ export function PapanProgress({
 
                       <h3 className="papan-kartu__judul">{itemTugas.title}</h3>
                       {itemTugas.description ? (
-                        <p className="papan-kartu__deskripsi">{itemTugas.description}</p>
+                        <p className="papan-kartu__deskripsi">
+                          <TeksDenganTautan teks={itemTugas.description} />
+                        </p>
                       ) : null}
 
                       <div className="papan-kartu__meta">

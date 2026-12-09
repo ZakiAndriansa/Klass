@@ -6,7 +6,7 @@ import { DaftarKelas } from "@/components/features/kelas/daftar-kelas";
 import { warnaDariId } from "@/components/features/kelas/bantuan";
 import type { KelasSayaItem } from "@/components/features/kelas/tipe";
 import { KartuUndanganAdminSaya } from "@/components/features/meja/aksi-meja";
-import { Navbar } from "@/components/shared/navbar";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 import { listMyAdminInvites } from "@/server/controllers/admin-invite";
 import { listListedClasses, listMyClasses } from "@/server/controllers/class";
 import { getMySession } from "@/server/controllers/session";
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 export default function HalamanDaftarKelas() {
   return (
     <div className="kelas-page kelas-aksen--kuning">
-      <Suspense fallback={<Navbar className="navbar--dash" merek="Klass" merekHref="/dashboard" />}>
+      <Suspense fallback={<NavbarAplikasi aktif="kelas" />}>
         <NavbarDaftarKelas />
       </Suspense>
 
@@ -127,11 +127,9 @@ async function NavbarDaftarKelas() {
   const pengguna = await getMySession();
 
   return (
-    <Navbar
-      className="navbar--dash"
-      merek="Klass"
-      merekHref="/dashboard"
-      aksi={{ label: "Meja", href: "/dashboard" }}
+    <NavbarAplikasi
+      aktif="kelas"
+      isSuperadmin={pengguna?.isSuperadmin ?? false}
       pengguna={pengguna ? { name: pengguna.name, image: pengguna.image } : null}
     />
   );

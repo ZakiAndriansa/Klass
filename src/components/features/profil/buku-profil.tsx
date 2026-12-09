@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, ClipboardCheck, Clock, FileText, Layers, Users } from "lucide-react";
 
+import { labelStatusJadwal } from "@/components/features/kelas/bantuan";
 import { AvatarPengguna } from "@/components/shared/avatar-pengguna";
 import { Lencana } from "@/components/shared/lencana";
 import { TombolKeluar } from "@/components/shared/tombol-keluar";
@@ -294,7 +295,9 @@ export function BukuProfil({
                         <span className="profil-jadwal__kelas">{item.kelas}</span>
                         <span className="profil-jadwal__ruang">
                           <Layers size={10} strokeWidth={2.4} aria-hidden="true" />
-                          {item.subkelas}
+                          {[item.subkelas, labelStatusJadwal[item.status], item.catatan]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </li>
                     ))}

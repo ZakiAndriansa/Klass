@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Ban, Search, ShieldCheck, ShieldOff, UserMinus, Users, X } from "lucide-react";
+import { Ban, Search, Settings, UserMinus, Users, X } from "lucide-react";
 
 import { AvatarPengguna } from "@/components/shared/avatar-pengguna";
 import { Dialog } from "@/components/shared/dialog";
@@ -13,28 +14,21 @@ import { api, ApiError } from "@/lib/api-client";
 import { hakKelas, type AksesKelas } from "@/lib/akses-kelas";
 import { cn } from "@/lib/utils";
 import type { ClassBanDto } from "@/types/api/class-member";
-import type { SubclassPjDto } from "@/types/api/subclass";
 
-import { formatTanggal, pesanField } from "./bantuan";
-import type { AnggotaItem, BlokirItem, PeranAnggota, SubkelasItem } from "./tipe";
+import { pesanField } from "./bantuan";
+import type { AnggotaItem, PeranAnggota } from "./tipe";
 
 const filterPeran: (PeranAnggota | "Semua")[] = ["Semua", "Admin kelas", "PJ", "Anggota"];
 
 /**
  * Daftar anggota kelas dengan pencarian, filter peran, dan (khusus admin kelas)
- * pengelolaan PJ subkelas, keluarkan (kick), blokir (ban), dan daftar blokir.
+ * moderasi cepat: keluarkan (kick) atau blokir (ban) anggota aktif.
  *
- * Aturan keamanan server yang ikut dicerminkan di tampilan:
- * - Admin hanya bisa mengeluarkan/memblokir anggota biasa (`role === "member"`),
- *   tidak bisa menyasar sesama admin atau diri sendiri.
- * - Daftar blokir tetap dapat dibaca admin walau kelas diarsipkan, tetapi tombol
- *   ubah/buka blokir disembunyikan saat `hak.terkunci`.
+ * Penugasan PJ per mata kuliah dan daftar blokir dipusatkan di halaman Pengaturan kelas.
  */
 export function DaftarAnggota({
   classId,
   anggota,
-  subkelas,
-  blokir,
   kodeUndangan,
   memberLimit,
   akses,
@@ -42,8 +36,6 @@ export function DaftarAnggota({
 }: {
   classId: string;
   anggota: AnggotaItem[];
-  subkelas: SubkelasItem[];
-  blokir: BlokirItem[];
   kodeUndangan: string | null;
   memberLimit: number | null;
   akses: AksesKelas;
@@ -55,10 +47,8 @@ export function DaftarAnggota({
 
   const [cari, setCari] = useState("");
   const [peran, setPeran] = useState<(typeof filterPeran)[number]>("Semua");
-  const [kelolaPjTarget, setKelolaPjTarget] = useState<AnggotaItem | null>(null);
   const [kickTarget, setKickTarget] = useState<AnggotaItem | null>(null);
   const [banTarget, setBanTarget] = useState<AnggotaItem | null>(null);
-  const [unbanUserId, setUnbanUserId] = useState<string | null>(null);
   const [memprosesKick, setMemprosesKick] = useState(false);
   const [galatKick, setGalatKick] = useState<string | null>(null);
 
@@ -97,22 +87,6 @@ export function DaftarAnggota({
       );
     } finally {
       setMemprosesKick(false);
-    }
-  }
-
-  async function bukaBlokir(item: BlokirItem) {
-    setUnbanUserId(item.userId);
-    try {
-      await api<null>(`/classes/${classId}/bans/${item.userId}`, { method: "DELETE" });
-      router.refresh();
-      tampilkan(`Blokir untuk ${item.name} dibuka.`, "sukses");
-    } catch (kesalahan) {
-      tampilkan(
-        kesalahan instanceof ApiError ? kesalahan.message : "Gagal membuka blokir.",
-        "error",
-      );
-    } finally {
-      setUnbanUserId(null);
     }
   }
 
@@ -184,6 +158,16 @@ export function DaftarAnggota({
             </button>
           ))}
         </div>
+
+        {adalahAdmin ? (
+          <Link
+            className="btn btn--secondary btn--sm kelas-toolbar__kanan"
+            href={`/classes/${classId}/settings#pj`}
+          >
+            <Settings size={14} aria-hidden="true" />
+            Atur PJ & blokir
+          </Link>
+        ) : null}
       </div>
 
       {hasil.length > 0 ? (
@@ -221,42 +205,27 @@ export function DaftarAnggota({
 
                   <p className="kelas-anggota-kartu__gabung">Bergabung {item.bergabung}</p>
 
-                  {hak.bolehAturKelas ? (
+                  {bolehModerasi ? (
                     <div className="kelas-anggota-kartu__aksi">
-                      {subkelas.length > 0 ? (
-                        <TombolKertas
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setKelolaPjTarget(item)}
-                        >
-                          <ShieldCheck size={13} aria-hidden="true" />
-                          Atur PJ
-                        </TombolKertas>
-                      ) : null}
-
-                      {bolehModerasi ? (
-                        <>
-                          <TombolKertas
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setGalatKick(null);
-                              setKickTarget(item);
-                            }}
-                          >
-                            <UserMinus size={13} aria-hidden="true" />
-                            Keluarkan
-                          </TombolKertas>
-                          <TombolKertas
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setBanTarget(item)}
-                          >
-                            <Ban size={13} aria-hidden="true" />
-                            Blokir
-                          </TombolKertas>
-                        </>
-                      ) : null}
+                      <TombolKertas
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setGalatKick(null);
+                          setKickTarget(item);
+                        }}
+                      >
+                        <UserMinus size={13} aria-hidden="true" />
+                        Keluarkan
+                      </TombolKertas>
+                      <TombolKertas
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setBanTarget(item)}
+                      >
+                        <Ban size={13} aria-hidden="true" />
+                        Blokir
+                      </TombolKertas>
                     </div>
                   ) : null}
                 </div>
@@ -281,65 +250,6 @@ export function DaftarAnggota({
           </TombolKertas>
         </div>
       )}
-
-      {adalahAdmin ? (
-        <section className="kelas-panel kelas-blokir-panel" aria-labelledby="judul-daftar-blokir">
-          <div className="kelas-panel__kepala">
-            <h2 id="judul-daftar-blokir" className="kelas-panel__judul">
-              <Ban size={18} aria-hidden="true" />
-              Daftar blokir
-            </h2>
-            <span className="kelas-panel__catatan">{blokir.length} akun diblokir</span>
-          </div>
-
-          {blokir.length > 0 ? (
-            <ul className="kelas-blokir-daftar">
-              {blokir.map((item) => (
-                <li key={item.userId} className="kelas-blokir-baris">
-                  <div className="kelas-blokir-baris__teks">
-                    <strong>{item.name}</strong>
-                    <span className="kelas-blokir-baris__meta">
-                      Diblokir {formatTanggal(item.createdAt)}
-                      {item.reason ? ` · Alasan: ${item.reason}` : ""}
-                    </span>
-                  </div>
-
-                  {hak.bolehAturKelas ? (
-                    <TombolKertas
-                      variant="secondary"
-                      size="sm"
-                      sedangMemproses={unbanUserId === item.userId}
-                      onClick={() => void bukaBlokir(item)}
-                    >
-                      <ShieldOff size={13} aria-hidden="true" />
-                      Buka blokir
-                    </TombolKertas>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="kelas-panel__catatan">
-              Tidak ada akun yang diblokir di kelas ini.
-            </p>
-          )}
-        </section>
-      ) : null}
-
-      <Dialog
-        terbuka={Boolean(kelolaPjTarget)}
-        saatTutup={() => setKelolaPjTarget(null)}
-        judul={kelolaPjTarget ? `Atur PJ — ${kelolaPjTarget.name}` : "Atur PJ"}
-      >
-        {kelolaPjTarget ? (
-          <PanelKelolaPj
-            anggota={kelolaPjTarget}
-            subkelas={subkelas}
-            saatTutup={() => setKelolaPjTarget(null)}
-            saatBerubah={(pesan) => tampilkan(pesan, "sukses")}
-          />
-        ) : null}
-      </Dialog>
 
       <Dialog
         terbuka={Boolean(kickTarget)}
@@ -394,99 +304,6 @@ export function DaftarAnggota({
   );
 }
 
-function PanelKelolaPj({
-  anggota,
-  subkelas,
-  saatTutup,
-  saatBerubah,
-}: {
-  anggota: AnggotaItem;
-  subkelas: SubkelasItem[];
-  saatTutup: () => void;
-  saatBerubah: (pesan: string) => void;
-}) {
-  const router = useRouter();
-  const [prosesSubId, setProsesSubId] = useState<string | null>(null);
-  const [galat, setGalat] = useState<string | null>(null);
-  const [statusPj, setStatusPj] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      subkelas.map((sub) => [sub.id, sub.pj.some((p) => p.userId === anggota.userId)]),
-    ),
-  );
-
-  async function ubahPj(sub: SubkelasItem) {
-    const sedangPj = Boolean(statusPj[sub.id]);
-    setProsesSubId(sub.id);
-    setGalat(null);
-
-    try {
-      if (sedangPj) {
-        await api<null>(`/subclasses/${sub.id}/pj/${anggota.userId}`, { method: "DELETE" });
-        setStatusPj((lama) => ({ ...lama, [sub.id]: false }));
-        router.refresh();
-        saatBerubah(`Jabatan PJ ${anggota.name} di ${sub.name} dicabut.`);
-      } else {
-        await api<SubclassPjDto>(`/subclasses/${sub.id}/pj`, {
-          method: "POST",
-          body: JSON.stringify({ userId: anggota.userId }),
-        });
-        setStatusPj((lama) => ({ ...lama, [sub.id]: true }));
-        router.refresh();
-        saatBerubah(`${anggota.name} ditunjuk sebagai PJ ${sub.name}.`);
-      }
-    } catch (kesalahan) {
-      setGalat(
-        kesalahan instanceof ApiError ? kesalahan.message : "Gagal memperbarui jabatan PJ.",
-      );
-    } finally {
-      setProsesSubId(null);
-    }
-  }
-
-  return (
-    <div className="kelas-dialog-form">
-      <p className="kelas-dialog-teks">
-        Pilih subkelas yang akan dipegang <strong>{anggota.name}</strong> sebagai PJ (maksimal 2 PJ
-        per subkelas).
-      </p>
-
-      <ul className="kelas-pj-daftar">
-        {subkelas.map((sub) => {
-          const aktif = Boolean(statusPj[sub.id]);
-          const jumlahPjSekarang = sub.pj.length;
-
-          return (
-            <li key={sub.id} className="kelas-pj-baris">
-              <div>
-                <strong>{sub.name}</strong>
-                <span className="kelas-blokir-baris__meta">
-                  {jumlahPjSekarang}/2 PJ terisi
-                </span>
-              </div>
-              <TombolKertas
-                variant={aktif ? "danger" : "primary"}
-                size="sm"
-                sedangMemproses={prosesSubId === sub.id}
-                onClick={() => void ubahPj(sub)}
-              >
-                {aktif ? "Cabut PJ" : "Jadikan PJ"}
-              </TombolKertas>
-            </li>
-          );
-        })}
-      </ul>
-
-      {galat ? <FieldError>{galat}</FieldError> : null}
-
-      <div className="modal__footer kelas-dialog-form__aksi">
-        <TombolKertas variant="secondary" size="sm" onClick={saatTutup}>
-          Selesai
-        </TombolKertas>
-      </div>
-    </div>
-  );
-}
-
 function FormBlokirAnggota({
   classId,
   target,
@@ -537,7 +354,7 @@ function FormBlokirAnggota({
     <form className="kelas-dialog-form" onSubmit={kirim}>
       <p className="kelas-dialog-teks">
         <strong>{target.name}</strong> akan dikeluarkan sekaligus diblokir sehingga tidak bisa
-        bergabung lagi sampai blokir dibuka.
+        bergabung lagi sampai blokir dibuka di halaman Pengaturan kelas.
       </p>
 
       <Field salah={Boolean(salahAlasan)}>

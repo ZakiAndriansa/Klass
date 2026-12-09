@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -16,13 +17,9 @@ import { TautanTombolKertas } from "@/components/shared/tombol-kertas";
  * - menekan Escape menutup drawer;
  * - menu otomatis tertutup bila layar dilebarkan ke >= 768px.
  *
- * `item` boleh kosong. Halaman kelas dan dedikasi memakai navbar tanpa tab
- * tengah karena navigasinya ada di hero halaman, jadi header cukup menampilkan
- * logo, tombol Meja, dan identitas pengguna.
- *
- * `aksi` sengaja hanya tautan biasa. Mengakhiri sesi bukan urusan navbar:
- * keluar hanya bisa dilakukan dari buku profil, supaya tidak ada tombol
- * berbahaya yang menempel di setiap halaman.
+ * `aksi` hanya tautan biasa (misalnya "Masuk" di halaman publik). Untuk area
+ * setelah login, gunakan `NavbarAplikasi` agar tab navigasi global dan menu
+ * cepat `+ Gabung / Ajukan` tetap konsisten di semua halaman.
  *
  * `pengguna` diisi Server Component dari `getMySession()`. Bila ada, navbar
  * menampilkan avatar dan tautan ke `/profile`; bila tidak, hanya tombol masuk.
@@ -31,7 +28,7 @@ import { TautanTombolKertas } from "@/components/shared/tombol-kertas";
  *
  * `Client Component` karena butuh state. Jangan taruh pengambilan data di sini.
  */
-type ItemNavigasi = {
+export type ItemNavigasi = {
   label: string;
   href: string;
   /** Tandai tab yang sedang dibuka. */
@@ -50,8 +47,10 @@ type NavbarProps = {
   merekHref?: string;
   /** Tautan tengah. Kosongkan bila navigasi sudah ada di tempat lain. */
   item?: ItemNavigasi[];
-  /** Tombol di kanan, misalnya "Ajukan kelas" atau "Meja". Selalu tautan biasa. */
+  /** Tombol di kanan, misalnya "Masuk" di landing. Selalu tautan biasa. */
   aksi?: { label: string; href: string };
+  /** Slot aksi tambahan di kanan (misalnya menu cepat `+ Gabung / Ajukan`). */
+  aksiTambahan?: React.ReactNode;
   /** Identitas pengguna yang sedang login. Kosong berarti belum masuk. */
   pengguna?: PenggunaNavbar | null;
   /** Tandai halaman profil sedang dibuka. */
@@ -59,11 +58,56 @@ type NavbarProps = {
   className?: string;
 };
 
+function TautanNavbar({
+  href,
+  className,
+  aktif,
+  onClick,
+  ariaLabel,
+  children,
+}: {
+  href: string;
+  className?: string;
+  aktif?: boolean;
+  onClick?: () => void;
+  ariaLabel?: string;
+  children: React.ReactNode;
+}) {
+  const internal = href.startsWith("/");
+
+  if (internal) {
+    return (
+      <Link
+        href={href}
+        className={className}
+        aria-current={aktif ? "page" : undefined}
+        aria-label={ariaLabel}
+        onClick={onClick}
+      >
+        {children}
+      </Link>
+    );
+  }
+
+  return (
+    <a
+      href={href}
+      className={className}
+      aria-current={aktif ? "page" : undefined}
+      aria-label={ariaLabel}
+      onClick={onClick}
+    >
+      {children}
+    </a>
+  );
+}
+
 export function Navbar({
   merek = "Klass",
   merekHref = "#top",
   item = [],
   aksi,
+  aksiTambahan,
   pengguna,
   profilAktif = false,
   className,
@@ -95,36 +139,38 @@ export function Navbar({
   return (
     <header className={cn("navbar", className)}>
       <div className="navbar__inner container">
-        <a href={merekHref} className="navbar__brand" aria-label={`${merek} Beranda`}>
+        <TautanNavbar href={merekHref} className="navbar__brand" ariaLabel={`${merek} Beranda`}>
           <LambangKlass className="navbar__logo" />
           <span className="navbar__brand-text">{merek}</span>
-        </a>
+        </TautanNavbar>
 
         {adaMenu ? (
           <nav className="navbar__nav" aria-label="Navigasi utama">
             {item.map((tautan) => (
-              <a
+              <TautanNavbar
                 key={tautan.label}
                 href={tautan.href}
                 className={cn("navbar__tab", tautan.aktif && "is-active")}
-                aria-current={tautan.aktif ? "page" : undefined}
+                aktif={tautan.aktif}
               >
                 {tautan.label}
-              </a>
+              </TautanNavbar>
             ))}
           </nav>
         ) : null}
 
         <div className="navbar__actions">
+          {aksiTambahan}
+
           {pengguna ? (
-            <a
+            <Link
               href="/profile"
               className={cn("navbar__profil", profilAktif && "is-active")}
               aria-current={profilAktif ? "page" : undefined}
             >
               <AvatarPengguna nama={pengguna.name} image={pengguna.image} ukuran={30} />
               <span className="navbar__profil-nama">{pengguna.name}</span>
-            </a>
+            </Link>
           ) : null}
 
           {aksi ? (
@@ -171,15 +217,15 @@ export function Navbar({
         <div ref={panelRef} className="navbar__drawer" id="navbar-drawer" hidden={!terbuka}>
           <nav className="navbar__drawer-nav" aria-label="Navigasi seluler">
             {item.map((tautan) => (
-              <a
+              <TautanNavbar
                 key={tautan.label}
                 href={tautan.href}
                 className={cn("navbar__drawer-link", tautan.aktif && "is-active")}
-                aria-current={tautan.aktif ? "page" : undefined}
+                aktif={tautan.aktif}
                 onClick={() => setTerbuka(false)}
               >
                 {tautan.label}
-              </a>
+              </TautanNavbar>
             ))}
           </nav>
         </div>

@@ -14,9 +14,11 @@ import {
   Toggle,
 } from "@/components/shared/form";
 import { Lencana } from "@/components/shared/lencana";
+import { ChipTautan } from "@/components/shared/tautan-ringkas";
 import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
+import { kenaliTautan } from "@/lib/tautan-ringkas";
 import type { PosterDto } from "@/types/api/poster";
 
 function pesanField(details: unknown, field: string): string | null {
@@ -144,7 +146,13 @@ export function KelolaPosterLoket({ poster }: { poster: PosterDto[] }) {
                     {item.isActive ? "Aktif" : "Nonaktif"}
                   </Lencana>
                 </div>
-                <span className="loket-poster-baris__url">{item.imageUrl}</span>
+                {kenaliTautan(item.imageUrl) ? (
+                  <div className="loket-poster-baris__url">
+                    <ChipTautan url={item.imageUrl} interaktif />
+                  </div>
+                ) : (
+                  <span className="loket-poster-baris__url">{item.imageUrl}</span>
+                )}
               </div>
 
               <div className="loket-poster-baris__aksi">

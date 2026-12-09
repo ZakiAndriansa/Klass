@@ -48,18 +48,22 @@ async function IsiJadwal({ params }: { params: Promise<{ classId: string }> }) {
     >
       <header className="kelas-halaman__kepala">
         <p className="kelas-eyebrow">Jadwal</p>
-        <h2 className="kelas-halaman__judul">Jadwal mingguan</h2>
+        <h2 className="kelas-halaman__judul">Kalender &amp; jadwal mingguan</h2>
         <p className="kelas-halaman__deskripsi">
-          Sesi tetap kelas ini beserta PJ yang mendampingi tiap subkelas. Pilih hari untuk
-          mempersempit daftar.
+          Pilih tanggal di kalender untuk melihat sesi dan tenggat hari itu, atau beralih ke
+          tampilan seminggu penuh. PJ dan admin kelas bisa langsung menambah, menggandakan, atau
+          mengubah status sesi.
         </p>
       </header>
 
       <JadwalKelas
-        jadwal={konteks.jadwal}
+        classId={konteks.kelas.id}
+        pertemuanAwal={konteks.pertemuanAwal}
+        rentangKalenderAwal={konteks.rentangKalenderAwal}
         subkelas={konteks.subkelas}
+        tugas={konteks.tugas}
         akses={konteks.akses}
-        hariIni={konteks.hariIni}
+        sekarangMs={konteks.sekarangMs}
       />
     </RangkaKelasSesi>
   );

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Loket } from "@/components/features/meja/loket";
 import { Meja } from "@/components/features/meja/meja";
-import { Navbar } from "@/components/shared/navbar";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 import { requirePageLogin } from "@/server/permissions";
 
 import { muatDataLoket, muatDataMeja } from "./muat-dashboard";
@@ -39,15 +39,9 @@ async function IsiMeja() {
 
   return (
     <>
-      <Navbar
-        merek="Klass"
-        merekHref="/dashboard"
-        item={[
-          { label: pengguna.isSuperadmin ? "Loket" : "Meja", href: "/dashboard", aktif: true },
-          { label: "Kelas", href: "/classes" },
-          { label: "Profil", href: "/profile" },
-        ]}
-        aksi={{ label: "Beranda", href: "/" }}
+      <NavbarAplikasi
+        aktif="meja"
+        isSuperadmin={pengguna.isSuperadmin}
         pengguna={{ name: pengguna.name, image: pengguna.image ?? null }}
       />
 
@@ -61,7 +55,7 @@ async function IsiMeja() {
 function MejaMemuat() {
   return (
     <>
-      <Navbar merek="Klass" merekHref="/dashboard" />
+      <NavbarAplikasi aktif="meja" />
       <main className="meja-halaman">
         <div className="container">
           <div className="meja meja--memuat" aria-hidden="true">

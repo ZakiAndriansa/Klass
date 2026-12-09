@@ -8,6 +8,7 @@ import { ArrowRight, Check, Mail, Plus, X } from "lucide-react";
 import { Dialog } from "@/components/shared/dialog";
 import { FieldError } from "@/components/shared/form";
 import { Lencana } from "@/components/shared/lencana";
+import { TeksDenganTautan } from "@/components/shared/tautan-ringkas";
 import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
@@ -124,7 +125,9 @@ export function StripPengajuanSaya({ item }: { item: ClassRequestDto[] }) {
               </div>
 
               {baris.status === "rejected" && baris.rejectionReason ? (
-                <p className="meja-strip__alasan">Alasan: {baris.rejectionReason}</p>
+                <p className="meja-strip__alasan">
+                  Alasan: <TeksDenganTautan teks={baris.rejectionReason} />
+                </p>
               ) : null}
 
               {baris.status === "pending" ? (

@@ -67,6 +67,20 @@
   background-color: var(--ds-color-marker-green);
 }
 
+.ds .kelas-pita--subkelas {
+  background-color: var(--warna-subkelas, var(--ds-color-primary));
+}
+
+.ds .kelas-materi-ikon.kelas-pita--subkelas {
+  background-color: color-mix(
+    in srgb,
+    var(--warna-subkelas, var(--ds-color-primary)) 24%,
+    var(--ds-color-paper-surface)
+  );
+  border-color: var(--ds-color-border-ink);
+  color: var(--ds-color-ink);
+}
+
 .ds .kelas-titik--kuning {
   background-color: var(--ds-color-primary);
 }
@@ -401,6 +415,10 @@
   box-shadow: var(--ds-shadow-focus);
 }
 
+.ds .kelas-nav__tautan--kanan {
+  margin-left: auto;
+}
+
 .ds .kelas-nav__jumlah {
   display: inline-flex;
   align-items: center;
@@ -683,6 +701,10 @@
   margin-bottom: var(--ds-space-4);
 }
 
+.ds .kelas-toolbar__kanan {
+  margin-left: auto;
+}
+
 .ds .kelas-cari {
   position: relative;
   flex: 1 1 280px;
@@ -800,20 +822,34 @@
   align-items: center;
   gap: var(--ds-space-2);
   margin-left: auto;
+}
+
+.ds .kelas-filter-jenis label {
   font-family: var(--ds-font-mono);
   font-size: var(--ds-text-xs);
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: var(--ds-tracking-wide);
+  color: var(--ds-color-ink-muted);
+  white-space: nowrap;
+}
+
+.ds .kelas-filter-jenis .kelas-pilih {
+  width: auto;
+  min-width: 164px;
 }
 
 .ds .kelas-pilih,
 .ds .kelas-input {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-sans);
   font-size: var(--ds-text-sm);
+  line-height: 1.4;
+  color: var(--ds-color-ink);
   background-color: var(--ds-color-paper-surface);
-  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
   border-radius: var(--ds-radius-sm);
   box-shadow: var(--ds-shadow-well);
 }
@@ -823,9 +859,10 @@
 }
 
 .ds .kelas-pilih--kecil {
-  min-height: 34px;
-  padding: 4px var(--ds-space-2);
+  min-height: 36px;
+  padding: 5px var(--ds-space-2);
   font-size: var(--ds-text-xs);
+  border-width: var(--ds-border-base);
 }
 
 .ds .kelas-hasil-baris {
@@ -1336,6 +1373,13 @@
   border-radius: var(--ds-radius-pill);
 }
 
+.ds .kelas-sesi-dekat__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
 .ds .kelas-sesi-dekat__waktu {
   margin: 0;
   font-family: var(--ds-font-mono);
@@ -1358,6 +1402,7 @@
   margin: 0;
   font-size: var(--ds-text-xs);
   color: var(--ds-color-ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .ds .kelas-materi-daftar {
@@ -1755,6 +1800,44 @@
   line-height: var(--ds-leading-snug);
 }
 
+.ds .kelas-jadwal-baris__catatan {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  margin: var(--ds-space-1) 0;
+  font-size: var(--ds-text-sm);
+  font-weight: 600;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-jadwal-baris__catatan--tautan {
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin: var(--ds-space-2) 0;
+}
+
+.ds .kelas-jadwal-baris__catatan-isi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.ds .kelas-jadwal-baris__catatan > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-jadwal-baris__catatan--tautan > svg {
+  margin-top: 0;
+  color: var(--ds-color-ink-secondary);
+}
+
 .ds .kelas-jadwal-baris__meta {
   display: flex;
   flex-wrap: wrap;
@@ -1767,6 +1850,46 @@
 
 .ds .kelas-jadwal-baris__meta span {
   margin-inline: 2px;
+}
+
+.ds .kelas-jadwal-status-pilih {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-jadwal-status-pilih__opsi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ds-space-1);
+  min-height: 40px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-color-ink-secondary);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-jadwal-status-pilih__opsi:hover {
+  background-color: var(--ds-color-paper-well);
+}
+
+.ds .kelas-jadwal-status-pilih__opsi.is-active {
+  background-color: var(--ds-color-primary);
+  color: var(--ds-color-ink);
+  box-shadow: inset 0 2px 0 var(--ds-color-highlight-specular), 0 1px 0 var(--ds-color-border-ink);
+  transform: translateY(1px);
 }
 
 /* --------------------------------------------------------------------------
@@ -1820,6 +1943,7 @@
   font-size: var(--ds-text-xl);
   font-weight: 800;
   line-height: var(--ds-leading-snug);
+  overflow-wrap: anywhere;
 }
 
 .ds .kelas-materi-kartu__ringkasan {
@@ -1827,6 +1951,7 @@
   font-size: var(--ds-text-sm);
   line-height: var(--ds-leading-body);
   color: var(--ds-color-ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .ds .kelas-materi-kartu__meta {
@@ -2544,10 +2669,16 @@
 }
 
 .ds .papan-kartu__deskripsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   margin: 0;
-  font-size: 11px;
-  line-height: var(--ds-leading-body);
+  min-width: 0;
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
   color: var(--ds-color-ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .ds .papan-kartu__meta {
@@ -3167,46 +3298,92 @@
 }
 
 .ds .kelas-mapel__deskripsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   margin: 0;
+  min-width: 0;
   font-size: var(--ds-text-sm);
   line-height: var(--ds-leading-snug);
   color: var(--ds-color-ink-secondary);
+  overflow-wrap: anywhere;
 }
 
 .ds .kelas-mapel__aksi {
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-1);
+  gap: var(--ds-space-2);
 }
 
 .ds .kelas-ikon-tombol {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   color: var(--ds-color-ink-secondary);
   background-color: var(--ds-color-paper-surface);
-  border: var(--ds-border-base) solid var(--ds-color-border-subtle);
-  border-radius: var(--ds-radius-xs);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
   cursor: pointer;
   transition:
     color var(--ds-duration-fast) var(--ds-ease-standard),
     border-color var(--ds-duration-fast) var(--ds-ease-standard),
-    background-color var(--ds-duration-fast) var(--ds-ease-standard);
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-press),
+    box-shadow var(--ds-duration-fast) var(--ds-ease-press);
 }
 
 .ds .kelas-ikon-tombol:hover {
   color: var(--ds-color-ink);
   border-color: var(--ds-color-border-ink);
   background-color: var(--ds-color-paper-well);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-ikon-tombol:active {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-folder-bg);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-ikon-tombol:focus-visible {
+  outline: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  outline-offset: 2px;
+  background-color: var(--ds-color-warning-soft);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-ikon-tombol--bahaya {
+  color: var(--ds-color-error);
+  border-color: var(--ds-color-error);
+  box-shadow: 0 2px 0 var(--ds-color-error);
 }
 
 .ds .kelas-ikon-tombol--bahaya:hover {
   color: var(--ds-color-error);
   border-color: var(--ds-color-error);
   background-color: var(--ds-color-error-soft);
+  box-shadow: 0 3px 0 var(--ds-color-error);
+}
+
+.ds .kelas-ikon-tombol--bahaya:active {
+  color: var(--ds-color-error);
+  background-color: var(--ds-color-error-soft);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--ds-color-error);
+}
+
+.ds .kelas-ikon-tombol--bahaya:focus-visible {
+  outline: var(--ds-border-thick) solid var(--ds-color-error);
+  outline-offset: 2px;
+  background-color: var(--ds-color-error-soft);
+  box-shadow: 0 2px 0 var(--ds-color-error);
 }
 
 .ds .kelas-pilih-pj {
@@ -3234,6 +3411,7 @@
 
 .ds .kelas-materi-kartu__tautan-utama {
   display: block;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -3302,12 +3480,17 @@
   flex: 1 1 240px;
 }
 
+.ds .kelas-tautan-kartu__chip {
+  margin-top: var(--ds-space-2);
+}
+
 .ds .kelas-tautan-kartu__url {
-  margin: var(--ds-space-1) 0 0;
+  margin: var(--ds-space-2) 0 0;
   font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-sm);
-  word-break: break-all;
-  color: var(--ds-color-ink);
+  font-size: var(--ds-text-xs);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  color: var(--ds-color-ink-muted);
 }
 
 .ds .kelas-anggota-kartu__aksi {
@@ -3537,4 +3720,1575 @@
   border: var(--ds-border-base) solid var(--ds-color-border-ink);
   border-radius: var(--ds-radius-xs);
   cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Makeover Ringkasan Kelas — Aksi Hero, Kalender Minggu Ini, & Tugas Minggu Ini
+   -------------------------------------------------------------------------- */
+
+.ds .kelas-hero__aksi {
+  margin-top: var(--ds-space-4);
+}
+
+.ds .kelas-panel__judul-grup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-lencana--mini {
+  min-height: 18px;
+  padding: 0 6px;
+  font-size: 10px;
+  border-width: var(--ds-border-thin);
+}
+
+.ds .kelas-lencana--bahaya {
+  color: var(--ds-color-error);
+  background-color: var(--ds-color-error-soft);
+  border-color: var(--ds-color-error);
+}
+
+/* Kalender 1/4 kiri (mini kalender bulanan) + 3/4 kanan (jadwal tanggal dipilih) */
+.ds .kelas-kal-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--ds-space-5);
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .ds .kelas-kal-split {
+    grid-template-columns: minmax(256px, 1fr) minmax(0, 3fr);
+    gap: var(--ds-space-6);
+  }
+}
+
+.ds .kelas-kal-mini {
+  padding: var(--ds-space-3);
+  background-color: var(--ds-color-paper-bg);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-kal-mini__kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+
+.ds .kelas-kal-mini__bulan {
+  font-size: var(--ds-text-sm);
+  font-weight: 800;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-kal-mini__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+
+.ds .kelas-kal-mini__hari-ini {
+  height: 28px;
+  padding: 0 var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-warning-soft);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+}
+
+.ds .kelas-kal-mini__hari-ini:hover {
+  background-color: var(--ds-color-primary);
+}
+
+.ds .kelas-kal-mini__hari {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: var(--ds-space-1);
+  text-align: center;
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-kal-mini__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.ds .kelas-kal-mini__sel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 2px;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 600;
+  color: var(--ds-color-ink);
+  background-color: transparent;
+  border: var(--ds-border-thin) solid transparent;
+  border-radius: var(--ds-radius-xs);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    border-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-press);
+}
+
+.ds .kelas-kal-mini__sel:hover {
+  background-color: var(--ds-color-paper-well);
+  border-color: var(--ds-color-border-ink);
+}
+
+.ds .kelas-kal-mini__sel:focus-visible {
+  outline: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.ds .kelas-kal-mini__sel.is-luar {
+  color: var(--ds-color-ink-muted);
+  opacity: 0.5;
+}
+
+.ds .kelas-kal-mini__sel.is-minggu-ini {
+  background-color: var(--ds-color-warning-soft);
+  border-color: var(--ds-color-border-subtle);
+}
+
+.ds .kelas-kal-mini__sel.is-hari-ini {
+  font-weight: 800;
+  border-color: var(--ds-color-border-ink);
+}
+
+.ds .kelas-kal-mini__sel.is-dipilih {
+  opacity: 1;
+  font-weight: 800;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-primary);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-kal-mini__angka {
+  line-height: 1;
+}
+
+.ds .kelas-kal-mini__titik {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 5px;
+}
+
+.ds .kelas-kal-mini__titik i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .kelas-kal-mini__titik i.is-sesi {
+  background-color: var(--ds-color-info);
+}
+
+.ds .kelas-kal-mini__titik i.is-subkelas {
+  background-color: var(--warna-subkelas, var(--ds-color-info));
+}
+
+.ds .kelas-kal-mini__titik i.is-tugas {
+  background-color: var(--ds-color-error);
+}
+
+.ds .kelas-kal-mini.is-memuat {
+  opacity: 0.72;
+}
+
+.ds .kelas-kal-mini__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  margin-top: var(--ds-space-3);
+  padding-top: var(--ds-space-2);
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+  font-size: 11px;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-kal-mini__legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ds .kelas-kal-mini__sampel {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .kelas-kal-mini__sampel.is-minggu {
+  background-color: var(--ds-color-warning-soft);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: 2px;
+}
+
+.ds .kelas-kal-mini__sampel.is-sesi {
+  background-color: var(--ds-color-info);
+}
+
+.ds .kelas-kal-mini__sampel.is-tugas {
+  background-color: var(--ds-color-error);
+}
+
+/* Sisi kanan (3/4): detail jadwal tanggal terpilih */
+.ds .kelas-kal-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  min-width: 0;
+}
+
+.ds .kelas-kal-detail__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  padding-bottom: var(--ds-space-2);
+  border-bottom: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-kal-detail__judul-grup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-kal-detail__tanggal {
+  margin: 0;
+  font-size: var(--ds-text-lg);
+  font-weight: 800;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-kal-detail__hitung {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-kal-detail__daftar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .kelas-kal-detail__kosong {
+  margin: 0;
+}
+
+.ds .kelas-kal-detail__tugas {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  background-color: var(--ds-color-error-soft);
+  border: var(--ds-border-base) solid var(--ds-color-error);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .kelas-kal-detail__tugas-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin-bottom: var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-color-error);
+}
+
+.ds .kelas-kal-detail__tugas ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .kelas-kal-detail__tugas a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-color-ink);
+  text-decoration: none;
+}
+
+.ds .kelas-kal-detail__tugas a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ds .kelas-kal-detail__tugas a span {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-secondary);
+}
+
+/* Tugas Minggu Ini dengan Deadline */
+.ds .kelas-tenggat-daftar {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .kelas-tenggat-baris {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-4);
+  text-decoration: none;
+  color: inherit;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-rule-dashed);
+  transition:
+    transform var(--ds-duration-fast) var(--ds-ease-standard),
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    box-shadow var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-tenggat-baris:hover {
+  transform: translateY(-1px);
+  background-color: var(--ds-color-paper-well);
+  box-shadow: 0 3px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-tenggat-baris.is-segera {
+  background-color: var(--ds-color-warning-soft);
+}
+
+.ds .kelas-tenggat-baris.is-bahaya {
+  background-color: var(--ds-color-error-soft);
+  border-color: var(--ds-color-error);
+}
+
+.ds .kelas-tenggat-baris__utama {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ds .kelas-tenggat-baris__atas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-1);
+}
+
+.ds .kelas-tenggat-baris__judul {
+  margin: 0;
+  font-size: var(--ds-text-base);
+  font-weight: 700;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-tenggat-baris__ket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: var(--ds-space-1) 0 0;
+  min-width: 0;
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-tenggat-baris__sisi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.ds .kelas-tenggat-baris__label {
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-tenggat-baris__waktu {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-tenggat-mendatang {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  margin: var(--ds-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-secondary);
+}
+
+.ds .kelas-tenggat-mendatang a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ds .kelas-materi-baris__chip {
+  display: inline-block;
+  margin-top: var(--ds-space-1);
+}
+
+/* --------------------------------------------------------------------------
+   Tab Jadwal Lengkap (1/4 Sidebar Kalender & Filter + 3/4 Ruang Jadwal PJ)
+   -------------------------------------------------------------------------- */
+
+.ds .kelas-jadwal-sisi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.ds .kelas-jadwal-sisi__kotak {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-jadwal-sisi__kotak--pj {
+  background-color: var(--ds-color-warning-soft);
+}
+
+.ds .kelas-jadwal-sisi__kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-jadwal-sisi__judul {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-jadwal-sisi__grup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+
+.ds .kelas-jadwal-sisi__label {
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  color: var(--ds-color-ink-secondary);
+}
+
+.ds .kelas-jadwal-sisi__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+}
+
+.ds .kelas-filter__chip--padat {
+  min-height: 28px;
+  padding: 2px var(--ds-space-2);
+  font-size: 11px;
+}
+
+.ds .kelas-jadwal-sisi__stat {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+  margin: var(--ds-space-1) 0 0;
+  padding-top: var(--ds-space-3);
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-jadwal-sisi__stat div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds .kelas-jadwal-sisi__stat dt {
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-jadwal-sisi__stat dd {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  font-weight: 800;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-jadwal-sisi__teks {
+  margin: 0;
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-jadwal-sisi__tip {
+  margin: 0;
+  font-size: 11px;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-secondary);
+}
+
+/* Ruang kanan (3/4) */
+.ds .kelas-jadwal-utama {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+}
+
+.ds .kelas-jadwal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.ds .kelas-jadwal-mode {
+  display: inline-flex;
+  padding: 3px;
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-jadwal-mode__btn {
+  padding: 6px var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ds-color-ink-secondary);
+  background-color: transparent;
+  border: var(--ds-border-thin) solid transparent;
+  border-radius: var(--ds-radius-xs);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-jadwal-mode__btn:hover {
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-jadwal-mode__btn.is-active {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-primary);
+  border-color: var(--ds-color-border-ink);
+}
+
+.ds .kelas-jadwal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.ds .kelas-jadwal-nav-hari {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+}
+
+/* Ganti status 1-klik langsung di kartu jadwal (PJ / Admin) */
+.ds .kelas-jadwal-status-cepat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .kelas-jadwal-status-cepat__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-family: var(--ds-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ds-color-ink-muted);
+  background-color: transparent;
+  border: var(--ds-border-thin) solid transparent;
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-jadwal-status-cepat__btn:hover:not(:disabled) {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+}
+
+.ds .kelas-jadwal-status-cepat__btn:focus-visible {
+  outline: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.ds .kelas-jadwal-status-cepat__btn.is-active {
+  color: var(--ds-color-ink);
+  border-color: var(--ds-color-border-ink);
+}
+
+.ds .kelas-jadwal-status-cepat__btn.is-active.is-offline {
+  background-color: var(--ds-color-paper-surface);
+}
+
+.ds .kelas-jadwal-status-cepat__btn.is-active.is-online {
+  background-color: var(--ds-color-marker-blue);
+}
+
+.ds .kelas-jadwal-status-cepat__btn.is-active.is-hybrid {
+  background-color: var(--ds-color-marker-yellow);
+}
+
+.ds .kelas-hari__tambah {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 3px var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+}
+
+.ds .kelas-hari__tambah:hover {
+  background-color: var(--ds-color-primary);
+}
+
+.ds .kelas-hari__kosong-baris {
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-muted);
+  background-color: var(--ds-color-paper-bg);
+  border: var(--ds-border-thin) dashed var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-sm);
+}
+
+/* Form Jadwal ergonomis untuk PJ */
+.ds .kelas-jadwal-hari-pilih {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ds .kelas-jadwal-hari-pilih__btn {
+  min-height: 36px;
+  padding: var(--ds-space-1);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ds-color-ink-secondary);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+}
+
+.ds .kelas-jadwal-hari-pilih__btn:hover {
+  background-color: var(--ds-color-paper-well);
+}
+
+.ds .kelas-jadwal-hari-pilih__btn.is-active {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-primary);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-jadwal-preset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+
+.ds .kelas-jadwal-preset__label {
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-jadwal-preset__daftar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds .kelas-jadwal-preset__chip {
+  padding: 4px var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+}
+
+.ds .kelas-jadwal-preset__chip:hover {
+  background-color: var(--ds-color-warning-soft);
+}
+
+.ds .kelas-jadwal-preset__chip.is-active {
+  background-color: var(--ds-color-primary);
+}
+
+.ds .kelas-jadwal-bentrok {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-warning-soft);
+  border: var(--ds-border-base) solid var(--ds-color-warning);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .kelas-jadwal-bentrok svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--ds-color-warning);
+}
+
+.ds .kelas-jadwal-info-sukses {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  font-weight: 600;
+  color: var(--ds-color-success);
+  background-color: var(--ds-color-success-soft);
+  border: var(--ds-border-base) solid var(--ds-color-success);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .kelas-jadwal-pratinjau-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-1);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-muted);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) dashed var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-xs);
+}
+
+/* Pemilih 30 warna unik subkelas */
+.ds .kelas-warna-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-warna-acak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+}
+
+.ds .kelas-warna-acak:hover:not(:disabled) {
+  background-color: var(--ds-color-primary);
+}
+
+.ds .kelas-warna-acak:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ds .kelas-warna-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .ds .kelas-warna-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.ds .kelas-warna-swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  color: var(--ds-color-ink-inverse);
+  background-color: var(--warna-subkelas, var(--ds-color-primary));
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-xs);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+  transition: transform var(--ds-duration-fast) var(--ds-ease-press);
+}
+
+.ds .kelas-warna-swatch:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.ds .kelas-warna-swatch.is-active {
+  outline: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  outline-offset: 2px;
+  transform: translateY(-1px);
+}
+
+.ds .kelas-warna-swatch.is-terpakai {
+  opacity: 0.28;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.ds .kelas-warna-swatch.is-terpakai::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--ds-color-border-ink) 50%,
+    transparent calc(50% + 1px)
+  );
+  pointer-events: none;
+}
+
+/* Pertemuan ditiadakan, lingkup jadwal (Sekali vs Rutin), & navigasi minggu */
+.ds .kelas-jadwal-baris.is-dibatalkan {
+  opacity: 0.72;
+  background-color: var(--ds-color-paper-bg);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.ds .kelas-jadwal-baris__mapel.is-dicoret {
+  text-decoration: line-through;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-jadwal-baris__pulih {
+  margin: var(--ds-space-1) 0;
+}
+
+.ds .kelas-jadwal-baris__pulih .kelas-tombol-teks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ds .kelas-jadwal-lingkup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+}
+
+@media (max-width: 480px) {
+  .ds .kelas-jadwal-lingkup {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ds .kelas-jadwal-lingkup__opsi {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3);
+  text-align: left;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+}
+
+.ds .kelas-jadwal-lingkup__opsi svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ds .kelas-jadwal-lingkup__opsi span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ds .kelas-jadwal-lingkup__opsi strong {
+  font-size: var(--ds-text-xs);
+  font-weight: 800;
+}
+
+.ds .kelas-jadwal-lingkup__opsi small {
+  font-size: 11px;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-jadwal-lingkup__opsi.is-active {
+  background-color: var(--ds-color-primary);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-jadwal-minggu-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: 0 2px 0 var(--ds-color-rule-dashed);
+}
+
+.ds .kelas-jadwal-minggu-bar__judul {
+  font-size: var(--ds-text-sm);
+  font-weight: 800;
+  color: var(--ds-color-ink);
+}
+
+/* --------------------------------------------------------------------------
+   Tab Materi — Folder Subkelas Terlebih Dahulu
+   -------------------------------------------------------------------------- */
+
+.ds .kelas-materi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-5);
+}
+
+.ds .kelas-materi > .kelas-toolbar,
+.ds .kelas-materi > .kelas-hasil-baris {
+  margin-bottom: 0;
+}
+
+.ds .kelas-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--ds-space-4);
+}
+
+.ds .kelas-folder-kartu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--ds-space-5);
+  text-align: left;
+  color: inherit;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-md);
+  box-shadow:
+    0 3px 0 var(--ds-color-rule-dashed),
+    0 6px 14px rgba(28, 25, 23, 0.06);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    transform var(--ds-duration-base) var(--ds-ease-standard),
+    box-shadow var(--ds-duration-base) var(--ds-ease-standard),
+    background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-folder-kartu:hover {
+  transform: translateY(-2px);
+  background-color: var(--ds-color-paper-bg);
+  box-shadow:
+    0 5px 0 var(--ds-color-border-ink),
+    0 12px 24px rgba(28, 25, 23, 0.1);
+}
+
+.ds .kelas-folder-kartu__pita {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+}
+
+.ds .kelas-folder-kartu__atas {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-1);
+  margin-bottom: var(--ds-space-3);
+}
+
+.ds .kelas-folder-kartu__panah {
+  margin-left: auto;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .kelas-folder-kartu__judul {
+  margin: 0 0 var(--ds-space-2);
+  font-size: var(--ds-text-xl);
+  font-weight: 800;
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-folder-kartu__deskripsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 var(--ds-space-4);
+  font-size: var(--ds-text-sm);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-folder-kartu__kaki {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: var(--ds-space-3);
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+  font-size: var(--ds-text-xs);
+}
+
+.ds .kelas-folder-kartu__pj {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ds-color-ink-secondary);
+  font-weight: 600;
+}
+
+.ds .kelas-folder-kartu__terbaru {
+  color: var(--ds-color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Header & switcher saat masuk ke dalam 1 folder subkelas */
+.ds .kelas-folder-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.ds .kelas-crumb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 38px;
+  padding: var(--ds-space-1) var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-standard),
+    box-shadow var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .kelas-crumb-btn:hover {
+  background-color: var(--ds-color-primary);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-crumb-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ds-color-border-ink);
+}
+
+.ds .kelas-folder-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-folder-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--ds-radius-pill);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  flex-shrink: 0;
+}
+
+.ds .kelas-folder-banner {
+  position: relative;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-md);
+  box-shadow: var(--ds-shadow-kertas-panel);
+  overflow: hidden;
+}
+
+.ds .kelas-folder-banner__pita {
+  display: block;
+  height: 7px;
+}
+
+.ds .kelas-folder-banner__isi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-5) var(--ds-space-6);
+}
+
+.ds .kelas-folder-banner__identitas {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-4);
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.ds .kelas-folder-banner__teks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ds .kelas-folder-banner__atas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-folder-banner__judul {
+  margin: 0;
+  font-size: var(--ds-text-xl);
+  font-weight: 800;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-folder-banner__deskripsi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-color-ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-folder-banner__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Halaman Pengaturan Kelas (Admin Kelas)
+   -------------------------------------------------------------------------- */
+
+.ds .kelas-setelan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-6);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .ds .kelas-setelan {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
+
+.ds .kelas-setelan__nav {
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .ds .kelas-setelan__nav {
+    position: sticky;
+    top: 72px;
+  }
+}
+
+.ds .kelas-setelan__daftar-nav {
+  display: flex;
+  gap: var(--ds-space-2);
+  overflow-x: auto;
+  padding-bottom: var(--ds-space-1);
+  scrollbar-width: none;
+}
+
+.ds .kelas-setelan__daftar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .ds .kelas-setelan__daftar-nav {
+    flex-direction: column;
+    overflow: visible;
+    padding: var(--ds-space-3);
+    background-color: var(--ds-color-paper-surface);
+    border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+    border-radius: var(--ds-radius-md);
+    box-shadow: var(--ds-shadow-kertas-panel);
+  }
+}
+
+.ds .kelas-setelan__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--ds-color-ink-secondary);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+@media (min-width: 960px) {
+  .ds .kelas-setelan__link {
+    width: 100%;
+    border-color: transparent;
+    background-color: transparent;
+  }
+}
+
+.ds .kelas-setelan__link:hover {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+}
+
+.ds .kelas-setelan__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding-inline: 5px;
+  font-size: 10px;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .kelas-setelan__isi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-6);
+  min-width: 0;
+}
+
+.ds .kelas-setelan__isi > section {
+  scroll-margin-top: 84px;
+}
+
+.ds .kelas-setelan__pemberitahuan {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  font-size: var(--ds-text-sm);
+  line-height: var(--ds-leading-body);
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thick) dashed var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-md);
+}
+
+.ds .kelas-setelan__pemberitahuan svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ds .kelas-setelan__pemberitahuan p {
+  margin: 0;
+}
+
+.ds .kelas-setelan-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+  padding-top: var(--ds-space-2);
+}
+
+.ds .kelas-setelan-kode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+  margin-top: var(--ds-space-5);
+  padding: var(--ds-space-4);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-base) dashed var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .kelas-setelan-kode__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.ds .kelas-setelan-kode__nilai {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xl);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-setelan-kode__tombol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+/* Pengaturan PJ per Subkelas */
+.ds .kelas-setelan-pj-daftar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .kelas-setelan-pj-baris {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  background-color: var(--ds-color-paper-bg);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .kelas-setelan-pj-baris__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-setelan-pj-baris__identitas {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: var(--ds-text-base);
+  color: var(--ds-color-ink);
+}
+
+.ds .kelas-setelan-pj-baris__isi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+}
+
+.ds .kelas-setelan-pj-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .kelas-setelan-pj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-height: 32px;
+  padding: 3px var(--ds-space-2) 3px var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-marker-blue);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .kelas-setelan-pj-chip__hapus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+}
+
+.ds .kelas-setelan-pj-chip__hapus:hover:not(:disabled) {
+  color: var(--ds-color-paper-surface);
+  background-color: var(--ds-color-error);
+}
+
+.ds .kelas-setelan-pj-tambah {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-left: auto;
+}
+
+.ds .kelas-setelan-pj-tambah .kelas-pilih--kecil {
+  width: auto;
+  min-width: 196px;
+}
+
+.ds .kelas-panel--bahaya {
+  border-color: var(--ds-color-error);
+  background-color: color-mix(
+    in srgb,
+    var(--ds-color-error-soft) 45%,
+    var(--ds-color-paper-surface)
+  );
+}
+
+.ds .kelas-panel--bahaya .kelas-panel__kepala {
+  margin-bottom: 0;
+  align-items: center;
+}
+
+.ds .kelas-panel--bahaya .kelas-panel__judul {
+  color: var(--ds-color-error);
 }

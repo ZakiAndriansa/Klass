@@ -1,18 +1,64 @@
 /* ==========================================================================
    Component: Hero — "KLASS." wordmark & sketsa tinta merah
    Sumber: Figma node 60:649 (frame 1440×680). Semua nilai visual dari
-   tokens.css.
+   tokens.css. Landmark asli (kotak tinta merah, panah tulisan tangan,
+   wordmark Handjet, dan koordinat 5 badge) dipertahankan otentik 100%.
 
    Struktur:
-     .hero__stage   panggung ber-aspect-ratio 1440:680 (desktop)
-       .hero__lockup  kotak tinta merah + wordmark
-       .hero__badges  lima badge status (absolut, koordinat Figma)
-       .hero__actions dua CTA (absolut di y=476)
-   Di bawah 901px semua anak kembali ke alur normal dan ditumpuk.
+     .hero__meta    pita catatan arsip tipis di tepi atas (opsional)
+     .hero__stage   panggung landmark 1440:680 (desktop)
+       .hero__lockup  kotak tinta merah + wordmark "KLASS."
+       .hero__badges  lima badge status pada koordinat asli Figma
+     .hero__bawah   subjudul, dua CTA, dan 3 poin ringkas dalam alur normal
+                    (ditarik naik halus ke ruang kosong bawah panggung desktop
+                    supaya tidak pernah bertabrakan dengan panah/badge).
    ========================================================================== */
 
 .ds .hero {
-  padding-block: 0;
+  position: relative;
+  padding-bottom: clamp(var(--ds-space-8), 4vw, var(--ds-space-12));
+  border-bottom: var(--ds-border-base) dashed var(--ds-color-rule-dashed);
+  background-image: radial-gradient(
+    ellipse 72% 60% at 50% 42%,
+    color-mix(in srgb, var(--ds-color-paper-surface) 78%, transparent) 0%,
+    transparent 74%
+  );
+}
+
+/* Pita catatan arsip tipis di tepi atas */
+.ds .hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  padding-top: var(--ds-space-4);
+  padding-bottom: var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-wide);
+  text-transform: uppercase;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .hero__meta-kiri {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .hero__meta-titik {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ds-radius-pill);
+  background-color: var(--ds-color-error);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+}
+
+.ds .hero__meta-kanan {
+  opacity: 0.85;
 }
 
 .ds .hero__stage {
@@ -53,7 +99,8 @@
   font-size: clamp(3rem, 10.28vw, var(--ds-hero-wordmark-size));
   line-height: 1;
   text-align: center;
-  color: #000;
+  color: var(--ds-color-ink);
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--ds-color-primary) 55%, transparent);
   font-variation-settings:
     "ELGR" 1,
     "ELSH" 2;
@@ -67,54 +114,158 @@
   list-style: none;
 }
 
-/* Koordinat Figma diubah ke persentase panggung (1440×680) */
+/* Koordinat asli Figma 60:649 — jangan digeser agar tetap menunjuk panah SVG */
 .ds .hero__badge {
   position: absolute;
 }
 
 .ds .hero__badge--pj {
+  --badge-rot: -2.2deg;
   left: 26.88%;
   top: 21.62%;
 } /* 387, 147 */
+
 .ds .hero__badge--besok {
+  --badge-rot: 1.8deg;
   left: 59.03%;
   top: 12.35%;
 } /* 850,  84 */
+
 .ds .hero__badge--terlewat {
+  --badge-rot: 2deg;
   left: 68.47%;
   top: 40.44%;
 } /* 986, 275 */
+
 .ds .hero__badge--admin {
+  --badge-rot: -1.6deg;
   left: 22.01%;
   top: 53.09%;
 } /* 317, 361 */
+
 .ds .hero__badge--terkumpul {
+  --badge-rot: 1.3deg;
   left: 51.11%;
   top: 58.38%;
 } /* 736, 397 */
 
-/* Pada desktop CTA duduk 476px dari atas frame (70% dari 680px) */
+/* Nuansa stiker kertas taktil pada 5 badge landmark */
+.ds .hero__stiker {
+  display: inline-flex;
+  transform: rotate(var(--badge-rot, 0deg));
+  box-shadow:
+    0 2px 0 var(--ds-color-border-ink),
+    0 6px 12px -6px rgba(28, 25, 23, 0.28);
+  transition:
+    transform var(--ds-duration-base) var(--ds-ease-standard),
+    box-shadow var(--ds-duration-base) var(--ds-ease-standard);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ds .hero__badge:hover .hero__stiker {
+    transform: rotate(0deg) translateY(-3px) scale(1.04);
+    box-shadow:
+      0 4px 0 var(--ds-color-border-ink),
+      0 10px 16px -6px rgba(28, 25, 23, 0.34);
+  }
+}
+
+@keyframes hero-stiker-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(8px) rotate(var(--badge-rot, 0deg)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--badge-rot, 0deg)) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ds .hero__stiker {
+    animation: hero-stiker-masuk 420ms var(--ds-ease-standard) backwards;
+    animation-delay: calc(var(--badge-urutan, 0) * 65ms + 80ms);
+  }
+}
+
+/* Blok bawah: subjudul, CTA, dan poin ringkas. Ditarik naik ke ruang kosong
+   bawah stage (y > 65%) di desktop agar menyatu alami tanpa menimpa badge. */
+.ds .hero__bawah {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-5);
+  margin-top: clamp(-200px, -13.8vw, -96px);
+  text-align: center;
+}
+
+.ds .hero__subjudul {
+  max-width: 48ch;
+  margin: 0;
+  font-size: clamp(var(--ds-text-base), 1.45vw, var(--ds-text-lg));
+  font-weight: 500;
+  line-height: var(--ds-leading-body);
+  color: var(--ds-color-ink-secondary);
+}
+
 .ds .hero__actions {
-  position: absolute;
-  left: 50%;
-  top: 70%;
-  transform: translateX(-50%);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--ds-hero-cta-gap);
-  width: max-content;
 }
 
-/* CTA hero memakai TombolKertas (primary/secondary); lihat tombol-kertas.tsx. */
+.ds .hero__poin {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ds-space-2) var(--ds-space-5);
+  margin: var(--ds-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .hero__poin li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .hero__poin li::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ds-radius-pill);
+  background-color: var(--ds-color-primary);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+}
 
 /* --- Layar kecil (≤900px) -------------------------------------------------
    Komposisi absolut Figma tidak terbaca di layar sempit: sketsa penuh beserta
    panahnya jadi terlalu kecil. Yang dipertahankan hanya gagasan visualnya —
-   KLASS. di dalam kotak tinta merah — lalu badge dan CTA ditumpuk di bawah. */
+   KLASS. di dalam kotak tinta merah — lalu badge, subjudul, dan CTA ditumpuk. */
 @media (max-width: 900px) {
   .ds .hero {
     padding-inline: var(--ds-space-4);
+    padding-bottom: var(--ds-space-10);
+  }
+
+  .ds .hero__meta {
+    justify-content: center;
+    padding-inline: 0;
+    text-align: center;
+  }
+
+  .ds .hero__meta-kanan {
+    display: none;
   }
 
   .ds .hero__stage {
@@ -122,7 +273,7 @@
     flex-direction: column;
     align-items: center;
     aspect-ratio: auto;
-    padding-block: var(--ds-space-8);
+    padding-block: var(--ds-space-6) var(--ds-space-4);
     max-width: 34rem;
   }
 
@@ -153,16 +304,19 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: var(--ds-space-2);
-    margin-block: var(--ds-space-6) var(--ds-space-8);
+    margin-top: var(--ds-space-6);
   }
 
   .ds .hero__badge {
     position: static;
   }
 
+  .ds .hero__bawah {
+    margin-top: var(--ds-space-3);
+    padding-inline: 0;
+  }
+
   .ds .hero__actions {
-    position: static;
-    transform: none;
     width: 100%;
     gap: var(--ds-space-3);
   }

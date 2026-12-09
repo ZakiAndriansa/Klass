@@ -3,9 +3,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Image as ImageIcon, Link2, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronRight,
+  FolderOpen,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Plus,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 
 import { Dialog } from "@/components/shared/dialog";
+import { ChipTautan, TeksDenganTautan } from "@/components/shared/tautan-ringkas";
 import {
   Field,
   FieldError,
@@ -25,7 +39,7 @@ import {
   type MaterialDto,
 } from "@/types/api/material";
 
-import { formatUkuranBerkas, pesanField } from "./bantuan";
+import { formatUkuranBerkas, gayaWarnaSubkelas, pesanField } from "./bantuan";
 import { IkonMateri, labelJenisMateri } from "./ikon-materi";
 import type { JenisMateri, MateriItem, SubkelasItem } from "./tipe";
 
@@ -39,26 +53,31 @@ const semuaJenis: (JenisMateri | "Semua")[] = [
 ];
 
 /**
- * Kumpulan materi dengan pencarian, filter subkelas, filter jenis,
- * dialog tambah materi (tautan atau unggah foto maks 5 MB), dan hapus materi
- * bagi admin kelas atau PJ subkelas terkait.
+ * Halaman Materi berbasis folder subkelas:
+ * 1. Tampilan awal menampilkan pilihan subkelas (masing-masing dengan warna asli,
+ *    jumlah materi, PJ, dan materi terbaru) agar materi lintas mata kuliah tidak tercampur.
+ * 2. Setelah subkelas dipilih, tampil daftar materi khusus subkelas tersebut lengkap
+ *    dengan pencarian, filter jenis, switcher cepat antar-subkelas, dan tombol tambah materi.
  */
 export function DaftarMateri({
   kelasId,
   materi,
   subkelas,
   akses,
+  subkelasAwalId = null,
 }: {
   kelasId: string;
   materi: MateriItem[];
   subkelas: SubkelasItem[];
   akses: AksesKelas;
+  subkelasAwalId?: string | null;
 }) {
   const router = useRouter();
   const { daftar: daftarToast, tampilkan, tutup } = useToast();
 
+  const [subkelasTerpilihId, setSubkelasTerpilihId] = useState<string | null>(subkelasAwalId);
+  const [cariSubkelas, setCariSubkelas] = useState("");
   const [cari, setCari] = useState("");
-  const [subkelasAktif, setSubkelasAktif] = useState("Semua");
   const [jenis, setJenis] = useState<(typeof semuaJenis)[number]>("Semua");
   const [tambahTerbuka, setTambahTerbuka] = useState(false);
   const [hapusTarget, setHapusTarget] = useState<MateriItem | null>(null);
@@ -70,28 +89,80 @@ export function DaftarMateri({
     [akses, subkelas],
   );
 
+  const materiPerSubkelas = useMemo(() => {
+    const peta = new Map<string, MateriItem[]>();
+    for (const item of materi) {
+      const daftar = peta.get(item.subclassId) ?? [];
+      daftar.push(item);
+      peta.set(item.subclassId, daftar);
+    }
+    return peta;
+  }, [materi]);
+
+  const subkelasAktif = useMemo(
+    () => (subkelasTerpilihId ? subkelas.find((s) => s.id === subkelasTerpilihId) ?? null : null),
+    [subkelas, subkelasTerpilihId],
+  );
+
+  const subkelasTersaring = useMemo(() => {
+    const kueri = cariSubkelas.trim().toLowerCase();
+    if (!kueri) return subkelas;
+    return subkelas.filter((sub) => {
+      const pjText = sub.pj.map((p) => p.name).join(" ");
+      return [sub.name, sub.description ?? "", pjText].join(" ").toLowerCase().includes(kueri);
+    });
+  }, [cariSubkelas, subkelas]);
+
+  const materiSubkelasAktif = useMemo(
+    () => (subkelasAktif ? (materiPerSubkelas.get(subkelasAktif.id) ?? []) : []),
+    [materiPerSubkelas, subkelasAktif],
+  );
+
   const hasil = useMemo(() => {
     const kueri = cari.trim().toLowerCase();
 
-    return materi.filter((item) => {
-      const cocokSub = subkelasAktif === "Semua" || item.subclassId === subkelasAktif;
+    return materiSubkelasAktif.filter((item) => {
       const cocokJenis = jenis === "Semua" || item.jenis === jenis;
       const cocokCari =
         kueri.length === 0 ||
-        [item.title, item.subclassName, item.uploaderName, item.fileName ?? "", item.linkUrl ?? ""]
+        [item.title, item.uploaderName, item.fileName ?? "", item.linkUrl ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(kueri);
 
-      return cocokSub && cocokJenis && cocokCari;
+      return cocokJenis && cocokCari;
     });
-  }, [cari, jenis, materi, subkelasAktif]);
+  }, [cari, jenis, materiSubkelasAktif]);
 
-  const adaFilter = cari.trim().length > 0 || subkelasAktif !== "Semua" || jenis !== "Semua";
+  const adaFilter = cari.trim().length > 0 || jenis !== "Semua";
+  const bolehTambahDiAktif = subkelasAktif
+    ? bolehKelolaSubkelas(akses, subkelasAktif.id)
+    : subkelasDikelola.length > 0;
+
+  function bukaSubkelas(id: string) {
+    setSubkelasTerpilihId(id);
+    setCari("");
+    setJenis("Semua");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("subkelas", id);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
+
+  function kembaliKeSemuaSubkelas() {
+    setSubkelasTerpilihId(null);
+    setCari("");
+    setJenis("Semua");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("subkelas");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  }
 
   function reset() {
     setCari("");
-    setSubkelasAktif("Semua");
     setJenis("Semua");
   }
 
@@ -116,196 +187,401 @@ export function DaftarMateri({
 
   return (
     <div className="kelas-materi">
-      <div className="kelas-toolbar">
-        <div className="kelas-cari">
-          <Search size={17} aria-hidden="true" className="kelas-cari__ikon" />
-          <label className="sr-only" htmlFor="cari-materi">
-            Cari materi
-          </label>
-          <input
-            id="cari-materi"
-            type="search"
-            className="kelas-cari__input"
-            placeholder="Cari judul, subkelas, atau pengunggah…"
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-          />
-          {cari.length > 0 ? (
-            <button
-              type="button"
-              className="kelas-cari__hapus"
-              onClick={() => setCari("")}
-              aria-label="Hapus pencarian"
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-
-        <div className="kelas-filter" role="group" aria-label="Filter subkelas">
-          <button
-            type="button"
-            className={cn("kelas-filter__chip", subkelasAktif === "Semua" && "is-active")}
-            aria-pressed={subkelasAktif === "Semua"}
-            onClick={() => setSubkelasAktif("Semua")}
-          >
-            Semua subkelas
-          </button>
-          {subkelas.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={cn("kelas-filter__chip", subkelasAktif === item.id && "is-active")}
-              aria-pressed={subkelasAktif === item.id}
-              onClick={() => setSubkelasAktif(item.id)}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
-
-        <div className="kelas-filter-jenis">
-          <label htmlFor="filter-jenis-materi">Jenis</label>
-          <select
-            id="filter-jenis-materi"
-            className="kelas-pilih"
-            value={jenis}
-            onChange={(e) => setJenis(e.target.value as (typeof semuaJenis)[number])}
-          >
-            {semuaJenis.map((item) => (
-              <option key={item} value={item}>
-                {item === "Semua" ? "Semua jenis" : labelJenisMateri[item]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {subkelasDikelola.length > 0 ? (
-          <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
-            <Plus size={15} aria-hidden="true" />
-            Tambah materi
-          </TombolKertas>
-        ) : null}
-      </div>
-
-      <div className="kelas-hasil-baris">
-        <p className="kelas-hasil-teks">
-          <strong>{hasil.length}</strong> materi{adaFilter ? " sesuai filter" : ""}
-        </p>
-        {adaFilter ? (
-          <button type="button" className="kelas-tombol-teks" onClick={reset}>
-            Reset filter
-          </button>
-        ) : null}
-      </div>
-
-      {hasil.length > 0 ? (
-        <div className="kelas-materi-grid">
-          {hasil.map((item) => {
-            const bolehHapus = bolehKelolaSubkelas(akses, item.subclassId);
-
-            return (
-              <article key={item.id} className="kelas-materi-kartu kelas-materi-kartu--wadah">
-                <div className="kelas-materi-kartu__atas">
-                  <span className={`kelas-materi-ikon kelas-pita--${item.warna}`}>
-                    <IkonMateri jenis={item.jenis} size={19} />
-                  </span>
-                  <span className="kelas-lencana kelas-lencana--netral">
-                    {labelJenisMateri[item.jenis]}
-                  </span>
-                  {item.baru ? <span className="kelas-lencana kelas-lencana--baru">Baru</span> : null}
-
-                  <div className="kelas-materi-kartu__kanan">
-                    {bolehHapus ? (
-                      <button
-                        type="button"
-                        className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
-                        aria-label={`Hapus materi ${item.title}`}
-                        onClick={() => {
-                          setGalatHapus(null);
-                          setHapusTarget(item);
-                        }}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                    <Link
-                      href={`/classes/${kelasId}/materials/${item.id}`}
-                      aria-label={`Buka materi ${item.title}`}
-                      className="kelas-materi-kartu__panah"
-                    >
-                      <ArrowUpRight size={17} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-
-                <Link
-                  className="kelas-materi-kartu__tautan-utama"
-                  href={`/classes/${kelasId}/materials/${item.id}`}
-                >
-                  <h3 className="kelas-materi-kartu__judul">{item.title}</h3>
-                  <p className="kelas-materi-kartu__ringkasan">
-                    {item.fotoUrl
-                      ? `Foto lampiran${item.fileName ? ` · ${item.fileName}` : ""}${
-                          item.fileSize ? ` (${formatUkuranBerkas(item.fileSize)})` : ""
-                        }`
-                      : (item.linkUrl ?? "Tautan materi kelas")}
-                  </p>
-                </Link>
-
-                <div className="kelas-materi-kartu__meta">
-                  <span>{item.subclassName}</span>
-                </div>
-
-                <div className="kelas-materi-kartu__kaki">
-                  <span>{item.uploaderName}</span>
-                  <span>{item.tanggal}</span>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : materi.length === 0 ? (
+      {subkelas.length === 0 ? (
         <div className="kelas-kosong">
-          <Link2 size={22} aria-hidden="true" />
-          <h3>Belum ada materi di kelas ini</h3>
+          <Layers size={22} aria-hidden="true" />
+          <h3>Belum ada subkelas di kelas ini</h3>
           <p>
-            {subkelas.length === 0
-              ? "Buat subkelas terlebih dahulu di beranda kelas agar materi bisa diunggah."
-              : subkelasDikelola.length > 0
-                ? "Tambahkan tautan (PDF, slide, video, Drive) atau unggah foto catatan papan tulis."
-                : "PJ atau admin kelas belum mengunggah materi."}
+            Materi dikelompokkan per subkelas / mata kuliah agar tidak tercampur.{" "}
+            {akses.role === "admin" && !akses.readOnly
+              ? "Tambahkan subkelas pertama di halaman Pengaturan kelas, lalu buka kembali tab Materi."
+              : "Admin kelas belum menambahkan subkelas / mata kuliah."}
           </p>
-          {subkelasDikelola.length > 0 ? (
-            <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
-              <Plus size={15} aria-hidden="true" />
-              Tambah materi pertama
-            </TombolKertas>
+          {akses.role === "admin" && !akses.readOnly ? (
+            <Link className="btn btn--primary btn--sm" href={`/classes/${kelasId}/settings#subkelas`}>
+              Buka Pengaturan kelas
+            </Link>
           ) : null}
         </div>
+      ) : !subkelasAktif ? (
+        /* Tahap 1: Pilihan Folder Subkelas */
+        <>
+          <div className="kelas-toolbar">
+            <div className="kelas-cari">
+              <Search size={17} aria-hidden="true" className="kelas-cari__ikon" />
+              <label className="sr-only" htmlFor="cari-subkelas-materi">
+                Cari subkelas
+              </label>
+              <input
+                id="cari-subkelas-materi"
+                type="search"
+                className="kelas-cari__input"
+                placeholder="Cari subkelas / mata kuliah atau nama PJ…"
+                value={cariSubkelas}
+                onChange={(e) => setCariSubkelas(e.target.value)}
+              />
+              {cariSubkelas.length > 0 ? (
+                <button
+                  type="button"
+                  className="kelas-cari__hapus"
+                  onClick={() => setCariSubkelas("")}
+                  aria-label="Hapus pencarian subkelas"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            {subkelasDikelola.length > 0 ? (
+              <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
+                <Plus size={15} aria-hidden="true" />
+                Tambah materi
+              </TombolKertas>
+            ) : null}
+          </div>
+
+          <div className="kelas-hasil-baris">
+            <p className="kelas-hasil-teks">
+              <strong>{subkelasTersaring.length}</strong> subkelas ·{" "}
+              <strong>{materi.length}</strong> total materi
+            </p>
+            {cariSubkelas.trim().length > 0 ? (
+              <button
+                type="button"
+                className="kelas-tombol-teks"
+                onClick={() => setCariSubkelas("")}
+              >
+                Reset pencarian
+              </button>
+            ) : null}
+          </div>
+
+          {subkelasTersaring.length > 0 ? (
+            <div className="kelas-folder-grid">
+              {subkelasTersaring.map((sub) => {
+                const daftar = materiPerSubkelas.get(sub.id) ?? [];
+                const adaBaru = daftar.some((m) => m.baru);
+                const terbaru = daftar[0] ?? null;
+                const daftarPj =
+                  sub.pj.length > 0 ? sub.pj.map((p) => p.name).join(", ") : "Belum ada PJ";
+
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className="kelas-folder-kartu"
+                    onClick={() => bukaSubkelas(sub.id)}
+                  >
+                    <span
+                      className="kelas-folder-kartu__pita kelas-pita--subkelas"
+                      style={gayaWarnaSubkelas(sub.color)}
+                      aria-hidden="true"
+                    />
+
+                    <div className="kelas-folder-kartu__atas">
+                      <span
+                        className="kelas-materi-ikon kelas-pita--subkelas"
+                        style={gayaWarnaSubkelas(sub.color)}
+                        aria-hidden="true"
+                      >
+                        <FolderOpen size={18} />
+                      </span>
+                      <span className="kelas-lencana kelas-lencana--netral">
+                        {daftar.length} materi
+                      </span>
+                      {adaBaru ? <span className="kelas-lencana kelas-lencana--baru">Baru</span> : null}
+                      <ChevronRight
+                        size={17}
+                        aria-hidden="true"
+                        className="kelas-folder-kartu__panah"
+                      />
+                    </div>
+
+                    <h3 className="kelas-folder-kartu__judul">{sub.name}</h3>
+
+                    {sub.description ? (
+                      <p className="kelas-folder-kartu__deskripsi">
+                        <TeksDenganTautan teks={sub.description} interaktif={false} />
+                      </p>
+                    ) : null}
+
+                    <div className="kelas-folder-kartu__kaki">
+                      <span className="kelas-folder-kartu__pj">
+                        <Users size={12} aria-hidden="true" />
+                        PJ · {daftarPj}
+                      </span>
+                      <span className="kelas-folder-kartu__terbaru">
+                        {terbaru ? `Terbaru: ${terbaru.title}` : "Belum ada materi"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="kelas-kosong">
+              <Search size={22} aria-hidden="true" />
+              <h3>Subkelas tidak ditemukan</h3>
+              <p>Coba kata kunci lain untuk menemukan mata kuliah yang dicari.</p>
+              <TombolKertas variant="secondary" size="sm" onClick={() => setCariSubkelas("")}>
+                Tampilkan semua subkelas
+              </TombolKertas>
+            </div>
+          )}
+        </>
       ) : (
-        <div className="kelas-kosong">
-          <Search size={22} aria-hidden="true" />
-          <h3>Tidak ada materi yang cocok</h3>
-          <p>Ubah kata kunci, subkelas, atau jenis materi.</p>
-          <TombolKertas variant="secondary" size="sm" onClick={reset}>
-            Hapus filter
-          </TombolKertas>
-        </div>
+        /* Tahap 2: Isi Materi Subkelas Terpilih */
+        <>
+          <div className="kelas-folder-nav">
+            <button
+              type="button"
+              className="kelas-crumb-btn"
+              onClick={kembaliKeSemuaSubkelas}
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              Semua subkelas
+            </button>
+
+            {subkelas.length > 1 ? (
+              <div className="kelas-folder-switcher" role="group" aria-label="Pindah cepat subkelas">
+                {subkelas.map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={cn(
+                      "kelas-filter__chip kelas-filter__chip--padat",
+                      sub.id === subkelasAktif.id && "is-active",
+                    )}
+                    aria-pressed={sub.id === subkelasAktif.id}
+                    onClick={() => bukaSubkelas(sub.id)}
+                  >
+                    <span
+                      className="kelas-folder-dot kelas-pita--subkelas"
+                      style={gayaWarnaSubkelas(sub.color)}
+                      aria-hidden="true"
+                    />
+                    {sub.name}
+                    <span className="kelas-filter__hitung">
+                      {materiPerSubkelas.get(sub.id)?.length ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <section className="kelas-folder-banner" aria-label={`Folder ${subkelasAktif.name}`}>
+            <span
+              className="kelas-folder-banner__pita kelas-pita--subkelas"
+              style={gayaWarnaSubkelas(subkelasAktif.color)}
+              aria-hidden="true"
+            />
+            <div className="kelas-folder-banner__isi">
+              <div className="kelas-folder-banner__identitas">
+                <span
+                  className="kelas-materi-ikon kelas-materi-ikon--besar kelas-pita--subkelas"
+                  style={gayaWarnaSubkelas(subkelasAktif.color)}
+                  aria-hidden="true"
+                >
+                  <FolderOpen size={20} />
+                </span>
+                <div className="kelas-folder-banner__teks">
+                  <div className="kelas-folder-banner__atas">
+                    <h3 className="kelas-folder-banner__judul">{subkelasAktif.name}</h3>
+                    <span className="kelas-lencana kelas-lencana--netral">
+                      {materiSubkelasAktif.length} materi
+                    </span>
+                  </div>
+                  {subkelasAktif.description ? (
+                    <p className="kelas-folder-banner__deskripsi">
+                      <TeksDenganTautan teks={subkelasAktif.description} />
+                    </p>
+                  ) : null}
+                  <p className="kelas-folder-banner__meta">
+                    <Users size={13} aria-hidden="true" />
+                    PJ ·{" "}
+                    {subkelasAktif.pj.length > 0
+                      ? subkelasAktif.pj.map((p) => p.name).join(", ")
+                      : "Belum ada PJ"}
+                  </p>
+                </div>
+              </div>
+
+              {bolehTambahDiAktif ? (
+                <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
+                  <Plus size={15} aria-hidden="true" />
+                  Tambah materi
+                </TombolKertas>
+              ) : null}
+            </div>
+          </section>
+
+          <div className="kelas-toolbar">
+            <div className="kelas-cari">
+              <Search size={17} aria-hidden="true" className="kelas-cari__ikon" />
+              <label className="sr-only" htmlFor="cari-materi">
+                Cari materi di {subkelasAktif.name}
+              </label>
+              <input
+                id="cari-materi"
+                type="search"
+                className="kelas-cari__input"
+                placeholder={`Cari judul atau pengunggah di ${subkelasAktif.name}…`}
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+              />
+              {cari.length > 0 ? (
+                <button
+                  type="button"
+                  className="kelas-cari__hapus"
+                  onClick={() => setCari("")}
+                  aria-label="Hapus pencarian"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="kelas-filter-jenis">
+              <label htmlFor="filter-jenis-materi">Jenis</label>
+              <select
+                id="filter-jenis-materi"
+                className="kelas-pilih"
+                value={jenis}
+                onChange={(e) => setJenis(e.target.value as (typeof semuaJenis)[number])}
+              >
+                {semuaJenis.map((item) => (
+                  <option key={item} value={item}>
+                    {item === "Semua" ? "Semua jenis" : labelJenisMateri[item]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="kelas-hasil-baris">
+            <p className="kelas-hasil-teks">
+              <strong>{hasil.length}</strong> materi di <strong>{subkelasAktif.name}</strong>
+              {adaFilter ? " sesuai filter" : ""}
+            </p>
+            {adaFilter ? (
+              <button type="button" className="kelas-tombol-teks" onClick={reset}>
+                Reset filter
+              </button>
+            ) : null}
+          </div>
+
+          {hasil.length > 0 ? (
+            <div className="kelas-materi-grid">
+              {hasil.map((item) => {
+                const bolehHapus = bolehKelolaSubkelas(akses, item.subclassId);
+
+                return (
+                  <article key={item.id} className="kelas-materi-kartu kelas-materi-kartu--wadah">
+                    <div className="kelas-materi-kartu__atas">
+                      <span
+                        className="kelas-materi-ikon kelas-pita--subkelas"
+                        style={gayaWarnaSubkelas(item.color)}
+                      >
+                        <IkonMateri jenis={item.jenis} size={19} />
+                      </span>
+                      <span className="kelas-lencana kelas-lencana--netral">
+                        {labelJenisMateri[item.jenis]}
+                      </span>
+                      {item.baru ? <span className="kelas-lencana kelas-lencana--baru">Baru</span> : null}
+
+                      <div className="kelas-materi-kartu__kanan">
+                        {bolehHapus ? (
+                          <button
+                            type="button"
+                            className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
+                            aria-label={`Hapus materi ${item.title}`}
+                            onClick={() => {
+                              setGalatHapus(null);
+                              setHapusTarget(item);
+                            }}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                        <Link
+                          href={`/classes/${kelasId}/materials/${item.id}`}
+                          aria-label={`Buka materi ${item.title}`}
+                          className="kelas-materi-kartu__panah"
+                        >
+                          <ArrowUpRight size={17} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+
+                    <Link
+                      className="kelas-materi-kartu__tautan-utama"
+                      href={`/classes/${kelasId}/materials/${item.id}`}
+                    >
+                      <h3 className="kelas-materi-kartu__judul">{item.title}</h3>
+                      {item.fotoUrl ? (
+                        <p className="kelas-materi-kartu__ringkasan">
+                          {`Foto lampiran${item.fileName ? ` · ${item.fileName}` : ""}${
+                            item.fileSize ? ` (${formatUkuranBerkas(item.fileSize)})` : ""
+                          }`}
+                        </p>
+                      ) : item.linkUrl ? (
+                        <div className="kelas-materi-kartu__ringkasan">
+                          <ChipTautan url={item.linkUrl} />
+                        </div>
+                      ) : (
+                        <p className="kelas-materi-kartu__ringkasan">Tautan materi kelas</p>
+                      )}
+                    </Link>
+
+                    <div className="kelas-materi-kartu__kaki">
+                      <span>{item.uploaderName}</span>
+                      <span>{item.tanggal}</span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : materiSubkelasAktif.length === 0 ? (
+            <div className="kelas-kosong">
+              <Link2 size={22} aria-hidden="true" />
+              <h3>Belum ada materi di {subkelasAktif.name}</h3>
+              <p>
+                {bolehTambahDiAktif
+                  ? "Tambahkan tautan (PDF, slide, video, Google Drive, Figma) atau unggah foto catatan papan tulis."
+                  : "PJ atau admin kelas belum mengunggah materi untuk subkelas ini."}
+              </p>
+              {bolehTambahDiAktif ? (
+                <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
+                  <Plus size={15} aria-hidden="true" />
+                  Tambah materi pertama
+                </TombolKertas>
+              ) : null}
+            </div>
+          ) : (
+            <div className="kelas-kosong">
+              <Search size={22} aria-hidden="true" />
+              <h3>Tidak ada materi yang cocok</h3>
+              <p>Ubah kata kunci atau jenis materi di {subkelasAktif.name}.</p>
+              <TombolKertas variant="secondary" size="sm" onClick={reset}>
+                Hapus filter
+              </TombolKertas>
+            </div>
+          )}
+        </>
       )}
 
       <Dialog
         terbuka={tambahTerbuka}
         saatTutup={() => setTambahTerbuka(false)}
-        judul="Tambah materi baru"
+        judul={subkelasAktif ? `Tambah materi · ${subkelasAktif.name}` : "Tambah materi baru"}
       >
         {tambahTerbuka ? (
           <FormTambahMateri
             subkelasDikelola={subkelasDikelola}
             subkelasAwal={
-              subkelasAktif !== "Semua" &&
-              subkelasDikelola.some((item) => item.id === subkelasAktif)
-                ? subkelasAktif
+              subkelasAktif && subkelasDikelola.some((item) => item.id === subkelasAktif.id)
+                ? subkelasAktif.id
                 : (subkelasDikelola[0]?.id ?? "")
             }
             saatSelesai={(pesan) => {

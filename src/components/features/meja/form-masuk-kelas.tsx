@@ -22,7 +22,13 @@ function pesanField(details: unknown, field: string): string | null {
  * Dipakai di keadaan onboarding maupun Meja yang sudah berisi kelas. Setelah
  * berhasil, pengguna langsung diarahkan ke halaman kelas barunya.
  */
-export function FormMasukKelas({ idAwal = "kode-undangan" }: { idAwal?: string }) {
+export function FormMasukKelas({
+  idAwal = "kode-undangan",
+  saatBerhasil,
+}: {
+  idAwal?: string;
+  saatBerhasil?: (membership: MembershipDto) => void;
+}) {
   const router = useRouter();
   const [kode, setKode] = useState("");
   const [mengirim, setMengirim] = useState(false);
@@ -50,6 +56,7 @@ export function FormMasukKelas({ idAwal = "kode-undangan" }: { idAwal?: string }
       });
 
       setKode("");
+      saatBerhasil?.(data);
       tampilkan("Kode diterima. Kamu bergabung sebagai anggota.", "sukses");
       router.push(`/classes/${data.classId}`);
       router.refresh();

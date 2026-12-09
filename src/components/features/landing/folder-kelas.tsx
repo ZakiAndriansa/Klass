@@ -1,23 +1,17 @@
-"use client";
-
-import { useId, useState } from "react";
-import { ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, FileText } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, CalendarDays, ClipboardCheck, FileText } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 /**
- * Satu map kelas di landing, mengikuti struktur folder di referensi:
+ * Satu map kelas di landing, selalu dalam keadaan terbuka supaya tiga berkas
+ * di dalamnya (Materi, Tugas, Jadwal) langsung terbaca dan bisa diklik tanpa
+ * perlu membuka tutup map terlebih dahulu.
  *
+ * Struktur tiga lapis tetap dipertahankan seperti folder fisik:
  *   1. punggung map bertab (belakang)
- *   2. tiga lembar berkas (tengah) — hanya tepinya yang mengintip saat tertutup
- *   3. tutup depan berlabel + satu kendali (depan)
- *
- * Map tidak berubah ukuran. Saat dibuka hanya kertas yang bergerak: tiga
- * lembar naik keluar dari balik tutup depan lalu menyebar. Karena itu baris
- * map di bawahnya tidak pernah melompat.
- *
- * Tombol pembuka menutup seluruh map (sasaran klik yang besar). Saat terbuka
- * panel berkas naik ke atas tombol, jadi ketiga tautan tetap bisa diklik.
+ *   2. tiga lembar berkas yang mengipas rapi (tengah)
+ *   3. tutup depan berlabel + tombol buka kelas (depan)
  */
 const ikonBerkas = {
   Materi: FileText,
@@ -41,50 +35,40 @@ export type KelasPilihan = {
   judul: string;
   deskripsi: string;
   warna: "manila" | "lilac" | "green";
+  href?: string;
   berkas: BerkasKelas[];
 };
 
-export function FolderKelas({ kelas }: { kelas: KelasPilihan }) {
-  const [terbuka, setTerbuka] = useState(false);
-  const idPanel = `berkas-${useId().replaceAll(":", "")}`;
-  const { kode, anggota, judul, deskripsi, warna, berkas } = kelas;
+export function FolderKelas({
+  kelas,
+  tujuanDefault = "/classes",
+}: {
+  kelas: KelasPilihan;
+  tujuanDefault?: string;
+}) {
+  const { kode, anggota, judul, deskripsi, warna, berkas, href } = kelas;
+  const tujuanKelas = href ?? tujuanDefault;
 
   return (
-    <li className={cn("folder-kelas", terbuka && "is-open")}>
+    <li className="folder-kelas">
       <article
         className={cn("folder-kelas__map", warna !== "manila" && `folder-kelas__map--${warna}`)}
       >
         <span className="folder-kelas__punggung" aria-hidden="true" />
 
-        {/* Tepi kertas yang mengintip di balik tutup depan saat tertutup. */}
-        <span className="folder-kelas__intip" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-
-        <button
-          type="button"
-          className="folder-kelas__toggle"
-          aria-expanded={terbuka}
-          aria-controls={idPanel}
-          aria-label={`${terbuka ? "Tutup" : "Buka"} map ${judul}, ${kode}, ${anggota} anggota`}
-          onClick={() => setTerbuka((sebelumnya) => !sebelumnya)}
-        />
-
-        <div className="folder-kelas__panel" id={idPanel} inert={!terbuka}>
+        <div className="folder-kelas__panel">
           {berkas.map((item, urutan) => {
             const Ikon = ikonBerkas[item.jenis];
+            const tujuanBerkas = item.href || tujuanKelas;
+
             return (
-              <a
+              <Link
                 key={`${item.jenis}-${item.judul}`}
-                href={item.href}
+                href={tujuanBerkas}
                 className={cn("berkas-kelas", `berkas-kelas--${item.jenis.toLowerCase()}`)}
                 style={{ "--berkas-urutan": urutan } as React.CSSProperties}
                 aria-label={`${item.jenis}: ${item.judul} — buka kelas`}
               >
-                {/* Judul dan meta ada di pita atas: itu yang terlihat saat
-                    kertas bertumpuk, jadi tiap lembar tetap terbaca. */}
                 <span className="berkas-kelas__kepala">
                   <span className="berkas-kelas__judul">{item.judul}</span>
                   <span className="berkas-kelas__meta">{item.meta}</span>
@@ -108,7 +92,7 @@ export function FolderKelas({ kelas }: { kelas: KelasPilihan }) {
                   strokeWidth={2.2}
                   aria-hidden="true"
                 />
-              </a>
+              </Link>
             );
           })}
         </div>
@@ -121,9 +105,13 @@ export function FolderKelas({ kelas }: { kelas: KelasPilihan }) {
             </p>
           </div>
 
-          <span className="folder-kelas__kendali" aria-hidden="true">
-            <ChevronDown size={17} strokeWidth={2.4} />
-          </span>
+          <Link
+            href={tujuanKelas}
+            className="folder-kelas__kendali"
+            aria-label={`Buka kelas ${judul}`}
+          >
+            <ArrowUpRight size={17} strokeWidth={2.4} aria-hidden="true" />
+          </Link>
         </div>
       </article>
 

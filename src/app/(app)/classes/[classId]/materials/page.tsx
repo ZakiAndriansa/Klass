@@ -16,16 +16,28 @@ export const metadata: Metadata = {
 /**
  * Kumpulan materi — `/classes/[classId]/materials`.
  */
-export default function HalamanMateri({ params }: { params: Promise<{ classId: string }> }) {
+export default function HalamanMateri({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ classId: string }>;
+  searchParams: Promise<{ subkelas?: string }>;
+}) {
   return (
     <Suspense fallback={<RangkaKelasMemuat />}>
-      <IsiMateri params={params} />
+      <IsiMateri params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function IsiMateri({ params }: { params: Promise<{ classId: string }> }) {
-  const { classId } = await params;
+async function IsiMateri({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ classId: string }>;
+  searchParams: Promise<{ subkelas?: string }>;
+}) {
+  const [{ classId }, { subkelas: subkelasQuery }] = await Promise.all([params, searchParams]);
   const konteks = await muatKonteksKelas(classId);
 
   if (konteks.status === "perlu-gabung") {
@@ -39,6 +51,11 @@ async function IsiMateri({ params }: { params: Promise<{ classId: string }> }) {
     );
   }
 
+  const subkelasAwalId =
+    subkelasQuery && konteks.subkelas.some((item) => item.id === subkelasQuery)
+      ? subkelasQuery
+      : null;
+
   return (
     <RangkaKelasSesi
       kelas={konteks.kelas}
@@ -48,10 +65,10 @@ async function IsiMateri({ params }: { params: Promise<{ classId: string }> }) {
     >
       <header className="kelas-halaman__kepala">
         <p className="kelas-eyebrow">Materi</p>
-        <h2 className="kelas-halaman__judul">Kumpulan materi</h2>
+        <h2 className="kelas-halaman__judul">Materi per subkelas</h2>
         <p className="kelas-halaman__deskripsi">
-          {konteks.kelas.jumlahMateri} materi dari {konteks.kelas.jumlahSubkelas} subkelas. Cari
-          berdasarkan judul, atau saring berdasarkan subkelas dan jenis lampiran.
+          Pilih subkelas terlebih dahulu untuk membuka materi di dalamnya agar catatan dan tautan
+          tiap mata kuliah tetap rapi.
         </p>
       </header>
 
@@ -60,6 +77,7 @@ async function IsiMateri({ params }: { params: Promise<{ classId: string }> }) {
         materi={konteks.materi}
         subkelas={konteks.subkelas}
         akses={konteks.akses}
+        subkelasAwalId={subkelasAwalId}
       />
     </RangkaKelasSesi>
   );

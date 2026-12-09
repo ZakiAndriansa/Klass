@@ -7,6 +7,7 @@
   border: 0;
   background: transparent;
   max-width: min(520px, calc(100vw - var(--ds-space-8)));
+  max-height: calc(100dvh - var(--ds-space-8));
   width: 100%;
   margin: auto;
   overflow: visible;
@@ -19,6 +20,9 @@
 
 .ds .modal__sheet {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--ds-space-8));
   background-color: var(--ds-color-paper-surface);
   border: var(--ds-border-thick) solid var(--ds-color-border-ink);
   border-radius: var(--ds-radius-md);
@@ -30,6 +34,7 @@
    dipindah ke judul supaya mata langsung jatuh ke nama dialog. */
 .ds .modal__header {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--ds-space-4);
@@ -82,11 +87,17 @@
 }
 
 .ds .modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: var(--ds-space-5) var(--ds-space-6) var(--ds-space-6);
 }
 
 .ds .modal__footer {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--ds-space-3);

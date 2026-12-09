@@ -11,6 +11,7 @@ import { PapanKabar, type SiaranLanding } from "@/components/features/landing/pa
 import { PetaKelas } from "@/components/features/landing/peta-kelas";
 import { SuratAjakan } from "@/components/features/landing/surat-ajakan";
 import { TanyaJawab, type FaqLanding } from "@/components/features/landing/tanya-jawab";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
 import { Footer } from "@/components/shared/footer";
 import { Hero } from "@/components/shared/hero";
 import { Navbar } from "@/components/shared/navbar";
@@ -30,6 +31,14 @@ const navigasi = [
   { label: "Cara kerja", href: "#how-it-works" },
   { label: "Tanya jawab", href: "#faq" },
 ];
+
+const catatanHeroAtas = ["Klass · Edisi Kertas", "Jadwal · Materi · Tugas · PJ"] as const;
+
+const poinHero = [
+  "Kalender harian & rutin mingguan",
+  "Folder materi per mata kuliah",
+  "Pengingat deadline H-3 & H-1",
+] as const;
 
 const lencanaHero = [
   { label: "PJ Matkul", varian: "info" as const },
@@ -95,8 +104,8 @@ const langkah: LangkahLanding[] = [
 ];
 
 /**
- * Enam kelas contoh untuk pita "Jelajahi semua kelas". Isinya sengaja
- * mengikuti data contoh kelas supaya bahasa dan angkanya konsisten.
+ * Tiga kelas contoh dengan tiga warna map berbeda (manila, lilac, hijau)
+ * untuk pita "Jelajahi semua kelas". Seluruh map tampil terbuka sebaris (3 kolom).
  */
 const kelasPilihan: KelasPilihan[] = [
   {
@@ -119,24 +128,6 @@ const kelasPilihan: KelasPilihan[] = [
   },
   {
     nomor: "02",
-    kode: "BD-301",
-    anggota: 42,
-    judul: "Basis Data Lanjut",
-    deskripsi: "Normalisasi, indeks, dan kuis mingguan. PJ: Nadia Putri.",
-    warna: "manila",
-    berkas: [
-      { jenis: "Materi", judul: "B-Tree Indexing", meta: "18 halaman · PDF", href: "/classes" },
-      { jenis: "Tugas", judul: "Normalisasi", meta: "Jumat, 23.59", href: "/classes" },
-      {
-        jenis: "Jadwal",
-        judul: "Kelas mingguan",
-        meta: "Jumat, 13.00 · Ruang 2.4",
-        href: "/classes",
-      },
-    ],
-  },
-  {
-    nomor: "03",
     kode: "WEB-204",
     anggota: 38,
     judul: "Pemrograman Web",
@@ -149,20 +140,7 @@ const kelasPilihan: KelasPilihan[] = [
     ],
   },
   {
-    nomor: "04",
-    kode: "JAR-205",
-    anggota: 40,
-    judul: "Jaringan Komputer",
-    deskripsi: "Catatan subnetting, modul responsi, dan jadwal praktikum.",
-    warna: "lilac",
-    berkas: [
-      { jenis: "Materi", judul: "Subnetting", meta: "9 halaman · PDF", href: "/classes" },
-      { jenis: "Tugas", judul: "Latihan 03", meta: "Kamis, 20.00", href: "/classes" },
-      { jenis: "Jadwal", judul: "Responsi", meta: "Jumat, 15.00 · Lab 2", href: "/classes" },
-    ],
-  },
-  {
-    nomor: "05",
+    nomor: "03",
     kode: "SO-303",
     anggota: 44,
     judul: "Sistem Operasi",
@@ -172,19 +150,6 @@ const kelasPilihan: KelasPilihan[] = [
       { jenis: "Materi", judul: "Scheduling", meta: "14 slide · PDF", href: "/classes" },
       { jenis: "Tugas", judul: "Shell 02", meta: "Sabtu, 23.59", href: "/classes" },
       { jenis: "Jadwal", judul: "Kelas", meta: "Kamis, 09.00 · Ruang 3.1", href: "/classes" },
-    ],
-  },
-  {
-    nomor: "06",
-    kode: "IMK-206",
-    anggota: 36,
-    judul: "Interaksi Manusia & Komputer",
-    deskripsi: "Slide perancangan, tautan Figma kelas, dan rubrik tugas besar.",
-    warna: "green",
-    berkas: [
-      { jenis: "Materi", judul: "Wireframe", meta: "21 slide · Figma", href: "/classes" },
-      { jenis: "Tugas", judul: "Studi kasus", meta: "Senin, 23.59", href: "/classes" },
-      { jenis: "Jadwal", judul: "Kelas", meta: "Senin, 11.00 · Ruang 4.2", href: "/classes" },
     ],
   },
 ];
@@ -271,26 +236,38 @@ export default function HalamanUtama() {
       </Suspense>
 
       <main id="top" className="ds-kolom landing-main">
-        <Hero
-          judul="Klass — platform komunitas kelas dan kelompok mandiri"
-          lencana={lencanaHero}
-          aksi={[
-            { label: "Temukan kelasmu ↗", href: "#explore" },
-            { label: "Ajukan kelas baru", href: "/classes" },
-          ]}
-        />
+        <Suspense
+          fallback={
+            <Hero
+              judul="Klass — platform komunitas kelas dan kelompok mandiri"
+              catatanAtas={catatanHeroAtas}
+              lencana={lencanaHero}
+              poin={poinHero}
+              aksi={[
+                { label: "Temukan kelasmu ↗", href: "#explore" },
+                { label: "Ajukan kelas baru", href: "/login?next=%2Fclasses" },
+              ]}
+            />
+          }
+        >
+          <HeroLanding />
+        </Suspense>
 
         <IndeksMap item={indeksHalaman} />
 
         <Manifesto />
         <IsiMap fitur={fitur} />
         <AlurArsip langkah={langkah} />
-        <PetaKelas kelas={kelasPilihan} />
+        <Suspense fallback={<PetaKelas kelas={kelasPilihan} />}>
+          <PetaKelasServer />
+        </Suspense>
         <Suspense fallback={<PapanKabar siaran={siaran} />}>
           <PapanKabarServer />
         </Suspense>
         <TanyaJawab faq={faq} />
-        <SuratAjakan />
+        <Suspense fallback={<SuratAjakan />}>
+          <SuratAjakanServer />
+        </Suspense>
       </main>
 
       <Footer
@@ -319,18 +296,60 @@ async function PapanKabarServer() {
 }
 
 /**
- * Navbar halaman utama. Dibaca terpisah di dalam `<Suspense>` supaya sisa
- * halaman tetap bisa diprerender walau sesi butuh cookie.
+ * Navbar halaman utama. Saat pengguna sudah masuk, tampilkan `NavbarAplikasi`
+ * yang seragam dengan seluruh area aplikasi (`Meja`/`Loket`, `Kelas`, `Profil`,
+ * tombol cepat `+ Gabung / Ajukan`, dan chip profil).
  */
 async function NavbarLanding() {
   const pengguna = await getMySession();
 
+  if (pengguna) {
+    return (
+      <NavbarAplikasi
+        isSuperadmin={pengguna.isSuperadmin}
+        pengguna={{ name: pengguna.name, image: pengguna.image }}
+      />
+    );
+  }
+
+  return <Navbar merek="Klass" item={navigasi} aksi={{ label: "Masuk", href: "/login" }} />;
+}
+
+async function HeroLanding() {
+  const pengguna = await getMySession();
+
   return (
-    <Navbar
-      merek="Klass"
-      item={navigasi}
-      aksi={pengguna ? { label: "Meja", href: "/dashboard" } : { label: "Masuk", href: "/login" }}
-      pengguna={pengguna ? { name: pengguna.name, image: pengguna.image } : null}
+    <Hero
+      judul="Klass — platform komunitas kelas dan kelompok mandiri"
+      catatanAtas={catatanHeroAtas}
+      lencana={lencanaHero}
+      poin={poinHero}
+      aksi={
+        pengguna
+          ? [
+              { label: "Temukan kelasmu ↗", href: "#explore" },
+              { label: pengguna.isSuperadmin ? "Buka Loket" : "Buka Meja", href: "/dashboard" },
+            ]
+          : [
+              { label: "Temukan kelasmu ↗", href: "#explore" },
+              { label: "Ajukan kelas baru", href: "/login?next=%2Fclasses" },
+            ]
+      }
+    />
+  );
+}
+
+async function PetaKelasServer() {
+  const pengguna = await getMySession();
+  return <PetaKelas kelas={kelasPilihan} sudahMasuk={Boolean(pengguna)} />;
+}
+
+async function SuratAjakanServer() {
+  const pengguna = await getMySession();
+  return (
+    <SuratAjakan
+      sudahMasuk={Boolean(pengguna)}
+      isSuperadmin={pengguna?.isSuperadmin ?? false}
     />
   );
 }

@@ -1,3 +1,5 @@
+import type { ScheduleStatus } from "@/types/api/schedule";
+
 export type PeranProfil = "Admin kelas" | "PJ" | "Anggota";
 
 export type KelasProfil = {
@@ -26,5 +28,7 @@ export type JadwalProfil = {
   jam: string;
   kelas: string;
   subkelas: string;
+  status: ScheduleStatus;
+  catatan: string | null;
   terdekat?: boolean;
 };

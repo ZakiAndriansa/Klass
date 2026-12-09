@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight, Paperclip } from "lucide-react";
 
 import { TautanTombolKertas } from "@/components/shared/tombol-kertas";
@@ -6,10 +7,18 @@ import { PenandaBab } from "./bab";
 
 /**
  * Penutup halaman: meja malam, satu surat undangan di atas map manila.
- * Suratnya dekoratif (aria-hidden) karena pesan yang sama sudah ada di kolom
- * kiri; CTA tetap tautan biasa yang bisa difokus keyboard.
+ * CTA otomatis menyesuaikan status login (tamu diarahkan ke `/login`,
+ * pengguna masuk diarahkan ke Meja / Loket dan Daftar Kelas).
  */
-export function SuratAjakan() {
+export function SuratAjakan({
+  sudahMasuk = false,
+  isSuperadmin = false,
+}: {
+  sudahMasuk?: boolean;
+  isSuperadmin?: boolean;
+}) {
+  const labelBeranda = isSuperadmin ? "Buka Loket" : "Buka Meja";
+
   return (
     <section className="surat-ajakan" id="gabung">
       <div className="section__inner surat-ajakan__inner">
@@ -21,17 +30,33 @@ export function SuratAjakan() {
           <p className="surat-ajakan__salinan">Bawa teman-temanmu. Sisanya, kita rapikan bareng.</p>
 
           <div className="surat-ajakan__aksi">
-            <TautanTombolKertas href="/login" size="lg">
-              Ajukan kelas baru
-              <ArrowUpRight size={17} strokeWidth={2.2} aria-hidden="true" />
-            </TautanTombolKertas>
-            <a href="/login" className="surat-ajakan__masuk">
-              Sudah punya akun? Masuk
-            </a>
+            {sudahMasuk ? (
+              <>
+                <TautanTombolKertas href="/dashboard" size="lg">
+                  {labelBeranda}
+                  <ArrowUpRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                </TautanTombolKertas>
+                <Link href="/classes" className="surat-ajakan__masuk">
+                  Lihat semua kelas
+                </Link>
+              </>
+            ) : (
+              <>
+                <TautanTombolKertas href="/login?next=%2Fclasses" size="lg">
+                  Ajukan kelas baru
+                  <ArrowUpRight size={17} strokeWidth={2.2} aria-hidden="true" />
+                </TautanTombolKertas>
+                <Link href="/login" className="surat-ajakan__masuk">
+                  Sudah punya akun? Masuk
+                </Link>
+              </>
+            )}
           </div>
 
           <p className="surat-ajakan__catatan">
-            Butuh akun dulu. Pengajuan dan statusnya ada di Meja.
+            {sudahMasuk
+              ? "Pengajuan kelas baru dan kelas aktifmu bisa dibuka langsung dari Meja."
+              : "Butuh akun dulu. Pengajuan dan statusnya ada di Meja."}
           </p>
         </div>
 

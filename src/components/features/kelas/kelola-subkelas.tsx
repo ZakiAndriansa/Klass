@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Layers, Pencil, Plus, Shuffle, Trash2 } from "lucide-react";
 
 import { Dialog } from "@/components/shared/dialog";
+import { TeksDenganTautan } from "@/components/shared/tautan-ringkas";
 import {
   Checkbox,
   Field,
@@ -19,9 +20,10 @@ import { ToastRegion, useToast } from "@/components/shared/toast";
 import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
 import { hakKelas, type AksesKelas } from "@/lib/akses-kelas";
+import { cn } from "@/lib/utils";
 import type { SubclassDto } from "@/types/api/subclass";
 
-import { pesanField } from "./bantuan";
+import { gayaWarnaSubkelas, PALET_WARNA_SUBKELAS, pesanField } from "./bantuan";
 import type { AnggotaItem, SubkelasItem } from "./tipe";
 
 /**
@@ -37,14 +39,21 @@ export function KelolaSubkelas({
   subkelas,
   anggota,
   akses,
+  className = "kelas-span-12",
+  modeKelola = true,
+  id,
 }: {
   classId: string;
   subkelas: SubkelasItem[];
   anggota: AnggotaItem[];
   akses: AksesKelas;
+  className?: string;
+  modeKelola?: boolean;
+  id?: string;
 }) {
   const router = useRouter();
   const hak = hakKelas(akses);
+  const bolehUbah = modeKelola && hak.bolehAturKelas;
   const { daftar, tampilkan, tutup } = useToast();
 
   const [tambahTerbuka, setTambahTerbuka] = useState(false);
@@ -74,7 +83,7 @@ export function KelolaSubkelas({
 
   return (
     <>
-      <section className="kelas-panel kelas-span-12" aria-labelledby="judul-subkelas">
+      <section id={id} className={cn("kelas-panel", className)} aria-labelledby="judul-subkelas">
         <div className="kelas-panel__kepala">
           <h2 id="judul-subkelas" className="kelas-panel__judul">
             <Layers size={18} aria-hidden="true" />
@@ -82,11 +91,15 @@ export function KelolaSubkelas({
           </h2>
           <div className="kelas-panel__kanan">
             <span className="kelas-panel__catatan">{subkelas.length} bagian kelas</span>
-            {hak.bolehAturKelas ? (
+            {bolehUbah ? (
               <TombolKertas variant="primary" size="sm" onClick={() => setTambahTerbuka(true)}>
                 <Plus size={14} aria-hidden="true" />
-                Tambah subkelas
+                Tambah mata kuliah
               </TombolKertas>
+            ) : !modeKelola && hak.bolehAturKelas ? (
+              <Link className="kelas-tautan-kecil" href={`/classes/${classId}/settings#subkelas`}>
+                Kelola di Pengaturan
+              </Link>
             ) : null}
           </div>
         </div>
@@ -99,17 +112,21 @@ export function KelolaSubkelas({
 
               return (
                 <article key={item.id} className="kelas-mapel kelas-mapel--kartu">
-                  <span className={`kelas-mapel__pita kelas-pita--${item.warna}`} aria-hidden="true" />
+                  <span
+                    className="kelas-mapel__pita kelas-pita--subkelas"
+                    style={gayaWarnaSubkelas(item.color)}
+                    aria-hidden="true"
+                  />
 
                   <div className="kelas-mapel__baris-atas">
                     <Link
                       className="kelas-mapel__nama-tautan"
-                      href={`/classes/${classId}/materials`}
+                      href={`/classes/${classId}/materials?subkelas=${item.id}`}
                     >
                       <span className="kelas-mapel__nama">{item.name}</span>
                     </Link>
 
-                    {hak.bolehAturKelas ? (
+                    {bolehUbah ? (
                       <div className="kelas-mapel__aksi">
                         <button
                           type="button"
@@ -135,7 +152,9 @@ export function KelolaSubkelas({
                   </div>
 
                   {item.description ? (
-                    <p className="kelas-mapel__deskripsi">{item.description}</p>
+                    <p className="kelas-mapel__deskripsi">
+                      <TeksDenganTautan teks={item.description} />
+                    </p>
                   ) : null}
 
                   <span className="kelas-mapel__pj">PJ · {daftarPj}</span>
@@ -152,9 +171,11 @@ export function KelolaSubkelas({
             <Layers size={20} aria-hidden="true" />
             <p>
               Belum ada subkelas di kelas ini.{" "}
-              {hak.bolehAturKelas
-                ? "Tambahkan subkelas untuk mulai mengisi materi, jadwal, dan tugas."
-                : "Admin kelas belum menambahkan subkelas."}
+              {bolehUbah
+                ? "Tambahkan mata kuliah / subkelas untuk mulai mengisi materi, jadwal, dan tugas."
+                : hak.bolehAturKelas
+                  ? "Buka tab Pengaturan untuk menambahkan mata kuliah / subkelas pertama."
+                  : "Admin kelas belum menambahkan subkelas."}
             </p>
           </div>
         )}
@@ -169,6 +190,7 @@ export function KelolaSubkelas({
           <FormSubkelas
             mode="buat"
             classId={classId}
+            subkelasLain={subkelas}
             anggota={anggota}
             saatSelesai={(pesan) => {
               setTambahTerbuka(false);
@@ -189,6 +211,7 @@ export function KelolaSubkelas({
             mode="ubah"
             classId={classId}
             awal={ubahTarget}
+            subkelasLain={subkelas.filter((s) => s.id !== ubahTarget.id)}
             anggota={anggota}
             saatSelesai={(pesan) => {
               setUbahTarget(null);
@@ -237,6 +260,7 @@ function FormSubkelas({
   mode,
   classId,
   awal,
+  subkelasLain,
   anggota,
   saatSelesai,
   saatBatal,
@@ -244,23 +268,58 @@ function FormSubkelas({
   mode: "buat" | "ubah";
   classId: string;
   awal?: SubkelasItem;
+  subkelasLain: SubkelasItem[];
   anggota: AnggotaItem[];
   saatSelesai: (pesan: string) => void;
   saatBatal: () => void;
 }) {
   const router = useRouter();
+
+  const pemakaiWarna = new Map<string, string>();
+  for (const sub of subkelasLain) {
+    pemakaiWarna.set(sub.color.toUpperCase(), sub.name);
+  }
+
+  const daftarPilihanWarna: string[] = awal?.color
+    ? PALET_WARNA_SUBKELAS.includes(awal.color.toUpperCase())
+      ? [...PALET_WARNA_SUBKELAS]
+      : [awal.color.toUpperCase(), ...PALET_WARNA_SUBKELAS]
+    : [...PALET_WARNA_SUBKELAS];
+
+  const warnaTersedia = daftarPilihanWarna.filter((hex) => !pemakaiWarna.has(hex));
+
   const [name, setName] = useState(awal?.name ?? "");
   const [description, setDescription] = useState(awal?.description ?? "");
+  const [color, setColor] = useState(
+    awal?.color.toUpperCase() ?? warnaTersedia[0] ?? PALET_WARNA_SUBKELAS[0],
+  );
   const [pjTerpilih, setPjTerpilih] = useState<string[]>([]);
   const [menyimpan, setMenyimpan] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const [salahNama, setSalahNama] = useState<string | null>(null);
   const [salahDeskripsi, setSalahDeskripsi] = useState<string | null>(null);
+  const [salahWarna, setSalahWarna] = useState<string | null>(null);
   const [salahPj, setSalahPj] = useState<string | null>(null);
 
   const namaRapi = name.trim();
   const deskripsiRapi = description.trim();
-  const bolehSimpan = namaRapi.length >= 1 && namaRapi.length <= 150 && deskripsiRapi.length <= 125;
+  const warnaDipakaiLain = pemakaiWarna.has(color.toUpperCase());
+  const bolehSimpan =
+    namaRapi.length >= 1 &&
+    namaRapi.length <= 150 &&
+    deskripsiRapi.length <= 125 &&
+    !warnaDipakaiLain;
+
+  function acakWarnaTersedia() {
+    const kandidat = warnaTersedia.filter((hex) => hex !== color);
+    const kolam = kandidat.length > 0 ? kandidat : warnaTersedia;
+    if (kolam.length === 0) return;
+    const pilihan = kolam[Math.floor(Math.random() * kolam.length)];
+    if (pilihan) {
+      setColor(pilihan);
+      if (salahWarna) setSalahWarna(null);
+    }
+  }
 
   function togglePj(userId: string) {
     setPjTerpilih((lama) => {
@@ -278,6 +337,7 @@ function FormSubkelas({
     setGalat(null);
     setSalahNama(null);
     setSalahDeskripsi(null);
+    setSalahWarna(null);
     setSalahPj(null);
 
     try {
@@ -287,6 +347,7 @@ function FormSubkelas({
           body: JSON.stringify({
             name: namaRapi,
             description: deskripsiRapi === "" ? null : deskripsiRapi,
+            color,
             pjUserIds: pjTerpilih,
           }),
         });
@@ -298,6 +359,7 @@ function FormSubkelas({
           body: JSON.stringify({
             name: namaRapi,
             description: deskripsiRapi === "" ? null : deskripsiRapi,
+            color,
           }),
         });
         router.refresh();
@@ -307,11 +369,13 @@ function FormSubkelas({
       if (kesalahan instanceof ApiError) {
         const pNama = pesanField(kesalahan.details, "name");
         const pDesk = pesanField(kesalahan.details, "description");
+        const pWarna = pesanField(kesalahan.details, "color");
         const pPj = pesanField(kesalahan.details, "pjUserIds");
         if (pNama) setSalahNama(pNama);
         if (pDesk) setSalahDeskripsi(pDesk);
+        if (pWarna) setSalahWarna(pWarna);
         if (pPj) setSalahPj(pPj);
-        if (!pNama && !pDesk && !pPj) setGalat(kesalahan.message);
+        if (!pNama && !pDesk && !pWarna && !pPj) setGalat(kesalahan.message);
       } else {
         setGalat("Tidak bisa menghubungi server. Coba lagi.");
       }
@@ -336,6 +400,70 @@ function FormSubkelas({
           <FieldError>{salahNama}</FieldError>
         ) : (
           <FieldHint>Maksimal 150 karakter.</FieldHint>
+        )}
+      </Field>
+
+      <Field salah={Boolean(salahWarna || warnaDipakaiLain)}>
+        <div className="kelas-warna-kepala">
+          <FieldLabel id="subkelas-warna-label">Warna penanda subkelas</FieldLabel>
+          <button
+            type="button"
+            className="kelas-warna-acak"
+            disabled={warnaTersedia.length <= 1}
+            onClick={acakWarnaTersedia}
+          >
+            <Shuffle size={12} aria-hidden="true" />
+            Acak warna
+          </button>
+        </div>
+
+        <div
+          className="kelas-warna-grid"
+          role="radiogroup"
+          aria-labelledby="subkelas-warna-label"
+        >
+          {daftarPilihanWarna.map((hex) => {
+            const dipakaiOleh = pemakaiWarna.get(hex);
+            const terpilih = color.toUpperCase() === hex;
+
+            return (
+              <button
+                key={hex}
+                type="button"
+                role="radio"
+                aria-checked={terpilih}
+                disabled={Boolean(dipakaiOleh)}
+                className={cn(
+                  "kelas-warna-swatch",
+                  terpilih && "is-active",
+                  Boolean(dipakaiOleh) && "is-terpakai",
+                )}
+                style={gayaWarnaSubkelas(hex)}
+                title={dipakaiOleh ? `Sudah dipakai oleh ${dipakaiOleh}` : `Pilih warna ${hex}`}
+                aria-label={
+                  dipakaiOleh ? `Warna ${hex}, sudah dipakai oleh ${dipakaiOleh}` : `Pilih warna ${hex}`
+                }
+                onClick={() => {
+                  setColor(hex);
+                  if (salahWarna) setSalahWarna(null);
+                }}
+              >
+                {terpilih ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
+        </div>
+
+        {salahWarna ? (
+          <FieldError>{salahWarna}</FieldError>
+        ) : warnaDipakaiLain ? (
+          <FieldError>Warna ini sudah dipakai subkelas lain. Pilih warna yang masih tersedia.</FieldError>
+        ) : (
+          <FieldHint>
+            Terpilih <strong>{color}</strong> · {warnaTersedia.length} dari{" "}
+            {daftarPilihanWarna.length} warna masih tersedia. Warna bertanda silang sudah dipakai
+            subkelas lain.
+          </FieldHint>
         )}
       </Field>
 
@@ -377,7 +505,7 @@ function FormSubkelas({
           {salahPj ? (
             <FieldError>{salahPj}</FieldError>
           ) : (
-            <FieldHint>PJ juga bisa ditunjuk atau dicabut kapan saja di tab Anggota.</FieldHint>
+            <FieldHint>PJ juga bisa ditunjuk atau dicabut kapan saja di bagian Penanggung Jawab (PJ).</FieldHint>
           )}
         </Field>
       ) : null}

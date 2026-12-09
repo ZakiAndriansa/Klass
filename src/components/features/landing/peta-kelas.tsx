@@ -7,14 +7,22 @@ import { FolderKelas, type KelasPilihan } from "./folder-kelas";
 
 /**
  * Pita "Jelajahi semua kelas": satu bidang meja kerja selebar layar dengan
- * tab map di tepi atas. Enam map kelas duduk di atasnya, masing-masing bisa
- * dibuka untuk melihat materi, tugas, dan jadwal.
+ * tab map di tepi atas. Tiga map kelas berbeda warna duduk sebaris dalam
+ * keadaan terbuka sehingga materi, tugas, dan jadwal langsung terlihat.
  */
-export function PetaKelas({ kelas }: { kelas: KelasPilihan[] }) {
+export function PetaKelas({
+  kelas,
+  sudahMasuk = false,
+}: {
+  kelas: KelasPilihan[];
+  sudahMasuk?: boolean;
+}) {
+  const tujuanKelas = sudahMasuk ? "/classes" : "/login?next=%2Fclasses";
+
   return (
     <section className="section section--rapat peta-kelas" id="explore">
       <div className="peta-kelas__tab" aria-hidden="true">
-        {kelas.length} map kelas
+        {kelas.length} contoh map kelas
       </div>
 
       <div className="section__inner">
@@ -23,33 +31,37 @@ export function PetaKelas({ kelas }: { kelas: KelasPilihan[] }) {
           label="Kelas"
           judul={
             <>
-              Buka mapnya. <span className="sorot">Semua ada di dalam.</span>
+              Semua Materi.
+              <br />
+              <span className="sorot">Ada di dalam Klass.</span>
             </>
-          }
-          aksi={
-            <TautanTombolKertas href="/login" variant="secondary" size="sm">
-              Masuk untuk membuka
-              <ArrowUpRight size={15} strokeWidth={2.2} aria-hidden="true" />
-            </TautanTombolKertas>
           }
         />
 
         <div className="peta-kelas__baris">
           <p className="peta-kelas__petunjuk">
-            <span aria-hidden="true">↳</span> klik map untuk membuka
+            <span aria-hidden="true">↳</span> pilih berkas atau buka map untuk mulai
           </p>
         </div>
 
         <ul className="peta-kelas__grid">
           {kelas.map((item) => (
-            <FolderKelas key={`${item.kode}-${item.judul}`} kelas={item} />
+            <FolderKelas
+              key={`${item.kode}-${item.judul}`}
+              kelas={{
+                ...item,
+                href: tujuanKelas,
+                berkas: item.berkas.map((b) => ({ ...b, href: tujuanKelas })),
+              }}
+              tujuanDefault={tujuanKelas}
+            />
           ))}
         </ul>
 
         <div className="peta-kelas__kaki">
           <p>Ada ruang untuk kelasmu.</p>
-          <TautanTombolKertas href="/login" variant="primary">
-            Ajukan kelas baru
+          <TautanTombolKertas href={tujuanKelas} variant="primary">
+            {sudahMasuk ? "Jelajahi & ajukan kelas" : "Ajukan kelas baru"}
             <ArrowUpRight size={16} strokeWidth={2.2} aria-hidden="true" />
           </TautanTombolKertas>
         </div>

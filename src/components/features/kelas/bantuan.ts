@@ -1,8 +1,90 @@
 import type { CSSProperties } from "react";
 import type { ClassStyle } from "@/types/api/class";
 import type { MaterialDto } from "@/types/api/material";
+import { weekdayOf, type ScheduleStatus } from "@/types/api/schedule";
+import { SUBCLASS_COLOR_PALETTE } from "@/types/api/subclass";
 
 import type { HariKelas, JadwalItem, JenisMateri, StatusTugas, WarnaKelas } from "./tipe";
+
+/**
+ * 30 pilihan warna unik subkelas (8 warna bawaan backend + 22 warna tambahan
+ * yang kontras dan mudah dibedakan satu sama lain di kalender & kartu).
+ */
+export const PALET_WARNA_SUBKELAS: readonly string[] = [
+  ...SUBCLASS_COLOR_PALETTE,
+  "#2563EB",
+  "#DC2626",
+  "#16A34A",
+  "#EA580C",
+  "#7C3AED",
+  "#0D9488",
+  "#DB2777",
+  "#CA8A04",
+  "#0EA5E9",
+  "#E11D48",
+  "#65A30D",
+  "#D97706",
+  "#6366F1",
+  "#06B6D4",
+  "#A855F7",
+  "#10B981",
+  "#F43F5E",
+  "#0284C7",
+  "#84CC16",
+  "#9333EA",
+  "#C026D3",
+  "#64748B",
+];
+
+/** Memasang warna hex subkelas ke variabel CSS lokal `--warna-subkelas`. */
+export function gayaWarnaSubkelas(color: string | null | undefined): CSSProperties | undefined {
+  if (!color) return undefined;
+  return { "--warna-subkelas": color } as CSSProperties;
+}
+
+const NAMA_BULAN_SINGKAT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+const NAMA_BULAN_PANJANG = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
+/** Memformat tanggal kalender `YYYY-MM-DD` menjadi `Senin, 7 Des` tanpa geser zona waktu. */
+export function formatTanggalSingkatYmd(ymd: string): string {
+  const [, m, d] = ymd.split("-").map(Number);
+  const hari = namaHari(weekdayOf(ymd));
+  return `${hari}, ${d} ${NAMA_BULAN_SINGKAT[(m ?? 1) - 1] ?? ""}`;
+}
+
+/** Memformat tanggal kalender `YYYY-MM-DD` menjadi `Senin, 7 Desember 2026` tanpa geser zona waktu. */
+export function formatTanggalLengkapYmd(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const hari = namaHari(weekdayOf(ymd));
+  return `${hari}, ${d} ${NAMA_BULAN_PANJANG[(m ?? 1) - 1] ?? ""} ${y}`;
+}
 
 /**
  * Memetakan 5 field tema kelas (`ClassStyle`, PRD F6) ke variabel CSS lokal
@@ -46,6 +128,20 @@ export const labelStatus: Record<StatusTugas, string> = {
   todo: "Belum mulai",
   doing: "Sedang dikerjakan",
   done: "Selesai",
+};
+
+export const URUTAN_STATUS_JADWAL: ScheduleStatus[] = ["offline", "online", "hybrid"];
+
+export const labelStatusJadwal: Record<ScheduleStatus, string> = {
+  offline: "Offline",
+  online: "Online",
+  hybrid: "Hybrid",
+};
+
+export const kelasLencanaStatusJadwal: Record<ScheduleStatus, string> = {
+  offline: "kelas-lencana--netral",
+  online: "kelas-lencana--biru",
+  hybrid: "kelas-lencana--kuning",
 };
 
 /** Memetakan ID (kelas atau subkelas) secara deterministik ke salah satu aksen Klass. */

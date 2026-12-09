@@ -9,18 +9,20 @@ import {
   LayoutDashboard,
   ListChecks,
   Lock,
+  Settings,
   Users,
 } from "lucide-react";
 
-import { Navbar, type PenggunaNavbar } from "@/components/shared/navbar";
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
+import type { PenggunaNavbar } from "@/components/shared/navbar";
 import { hakKelas, labelPeran, type AksesKelas } from "@/lib/akses-kelas";
 import { cn } from "@/lib/utils";
 
-import { AksiKodeUndangan } from "./aksi-kelas";
+import { AksiKelas, AksiKodeUndangan } from "./aksi-kelas";
 import { formatTanggal, gayaTemaKelas } from "./bantuan";
 import type { KelasInfo } from "./tipe";
 
-export type TabKelas = "ringkasan" | "jadwal" | "materi" | "progress" | "anggota";
+export type TabKelas = "ringkasan" | "jadwal" | "materi" | "progress" | "anggota" | "pengaturan";
 
 const tabKelas: {
   id: TabKelas;
@@ -55,6 +57,7 @@ export function RangkaKelas({
   children: React.ReactNode;
 }) {
   const hak = hakKelas(akses ?? null);
+  const tampilPengaturan = akses?.role === "admin" || isSuperadmin;
   const teksPeran =
     !hak.sudahAnggota && isSuperadmin ? "Superadmin" : labelPeran(akses ?? null);
   const punyaLatar = Boolean(kelas.style?.backgroundUrl);
@@ -69,13 +72,7 @@ export function RangkaKelas({
       )}
       style={gayaTemaKelas(kelas.style)}
     >
-      <Navbar
-        className="navbar--dash"
-        merek="Klass"
-        merekHref="/dashboard"
-        aksi={{ label: "Meja", href: "/dashboard" }}
-        pengguna={pengguna ?? null}
-      />
+      <NavbarAplikasi aktif="kelas" isSuperadmin={isSuperadmin} pengguna={pengguna ?? null} />
 
       <header className="kelas-hero">
         {kelas.style?.bannerUrl ? (
@@ -152,6 +149,12 @@ export function RangkaKelas({
                   : `Dibuat ${formatTanggal(kelas.createdAt)}`}
               </li>
             </ul>
+
+            {akses ? (
+              <div className="kelas-hero__aksi">
+                <AksiKelas kelas={kelas} akses={akses} />
+              </div>
+            ) : null}
           </div>
 
           <div className="kelas-hero__sisi">
@@ -168,11 +171,7 @@ export function RangkaKelas({
                     ? "Kelas diarsipkan — kode tidak menerima pendaftar baru."
                     : "Bagikan ke teman satu kelas untuk bergabung."}
                 </span>
-                <AksiKodeUndangan
-                  classId={kelas.id}
-                  kodeUndangan={kelas.inviteCode}
-                  bolehAtur={hak.bolehAturKelas}
-                />
+                <AksiKodeUndangan kodeUndangan={kelas.inviteCode} />
               </div>
             ) : (
               <div className="kelas-kode kelas-kode--privat">
@@ -233,6 +232,20 @@ export function RangkaKelas({
                 </Link>
               );
             })}
+
+            {tampilPengaturan ? (
+              <Link
+                href={`/classes/${kelas.id}/settings`}
+                className={cn(
+                  "kelas-nav__tautan kelas-nav__tautan--kanan",
+                  aktif === "pengaturan" && "is-active",
+                )}
+                aria-current={aktif === "pengaturan" ? "page" : undefined}
+              >
+                <Settings size={16} aria-hidden="true" />
+                Pengaturan
+              </Link>
+            ) : null}
           </nav>
         </div>
       </div>
