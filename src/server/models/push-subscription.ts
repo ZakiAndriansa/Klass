@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/server/db";
 import { classMembers } from "@/server/db/schema/class";
+import { assignmentProgress } from "@/server/db/schema/subclass";
 import { pushSubscriptions } from "@/server/db/schema/website";
 import { ConflictError } from "@/server/http/errors";
 
@@ -68,6 +69,43 @@ export const pushSubscriptionModel = {
       .from(classMembers)
       .where(eq(classMembers.classId, classId));
     return listSubscriptions(inArray(pushSubscriptions.userId, anggotaKelas), halaman);
+  },
+
+  /**
+   * Langganan push penerima pengingat satu tugas: anggota kelas itu yang progres
+   * tugasnya belum `done` (belum punya baris progres juga dihitung belum selesai).
+   * Satu orang bisa punya beberapa langganan (HP dan laptop), semuanya ikut.
+   * Hasil berisi kunci push, hanya untuk worker, jangan dikirim ke API.
+   */
+  listForReminder(classId: string, assignmentId: string) {
+    return db
+      .select({
+        id: pushSubscriptions.id,
+        userId: pushSubscriptions.userId,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .innerJoin(
+        classMembers,
+        and(eq(classMembers.userId, pushSubscriptions.userId), eq(classMembers.classId, classId)),
+      )
+      .leftJoin(
+        assignmentProgress,
+        and(
+          eq(assignmentProgress.userId, pushSubscriptions.userId),
+          eq(assignmentProgress.assignmentId, assignmentId),
+        ),
+      )
+      .where(or(isNull(assignmentProgress.status), ne(assignmentProgress.status, "done")))
+      .orderBy(asc(pushSubscriptions.userId), asc(pushSubscriptions.id));
+  },
+
+  /** Menghapus langganan yang dilaporkan mati oleh layanan push (404 atau 410). Khusus worker. */
+  async removeExpired(id: string) {
+    const [hasil] = await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, id));
+    return hasil.affectedRows > 0;
   },
 
   async remove(userId: string, endpoint: string) {

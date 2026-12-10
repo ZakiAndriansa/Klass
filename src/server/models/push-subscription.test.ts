@@ -88,4 +88,26 @@ describe("pushSubscriptionModel", () => {
     await expect(pushSubscriptionModel.remove("anggota", endpoint)).resolves.toBe(false);
     expect(query.mock.calls[0][1]).toEqual(["anggota", endpoint]);
   });
+
+  it("mengambil langganan penerima pengingat: anggota kelas yang tugasnya belum selesai", async () => {
+    queueResults(readResult(["langganan", "anggota", endpoint, "kunci", "auth"]));
+
+    await expect(pushSubscriptionModel.listForReminder("kelas", "tugas")).resolves.toEqual([
+      { id: "langganan", userId: "anggota", endpoint, p256dh: "kunci", auth: "auth" },
+    ]);
+    const perintah = executedSql()[0];
+    expect(perintah).toContain("inner join `class_members`");
+    expect(perintah).toContain("left join `assignment_progress`");
+    expect(perintah).toContain("`assignment_progress`.`status` is null");
+    expect(perintah).toContain("`assignment_progress`.`status` <> ?");
+    expect(query.mock.calls[0][1]).toEqual(["kelas", "tugas", "done"]);
+  });
+
+  it("menghapus langganan mati berdasarkan ID", async () => {
+    queueResults(writeResult);
+
+    await expect(pushSubscriptionModel.removeExpired("langganan")).resolves.toBe(true);
+    expect(executedSql()[0]).toContain("delete from `push_subscriptions`");
+    expect(query.mock.calls[0][1]).toEqual(["langganan"]);
+  });
 });
