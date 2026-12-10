@@ -170,8 +170,9 @@ export const assignmentModel = {
    * dan seterusnya, pengingat yang bergeser ke halaman 1 akan terlewat. Worker cukup
    * memanggil fungsi ini berulang sampai hasilnya kosong.
    *
-   * Daftar ini tidak mengklaim pekerjaan. Worker harus mencegah pemrosesan paralel
-   * terhadap pengingat yang sama sebelum memanggil layanan push.
+   * Daftar ini tidak mengklaim pekerjaan. Worker mengklaim tiap pengingat lewat
+   * `markReminderSent` SEBELUM memanggil layanan push, sehingga dua worker yang
+   * berjalan bersamaan tidak mengirim pengingat yang sama dua kali.
    */
   async listDueReminders(batas: Date, limit = 100) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
@@ -182,6 +183,7 @@ export const assignmentModel = {
         reminder: assignmentReminders,
         assignment: assignments,
         classId: subclasses.classId,
+        subclassName: subclasses.name,
       })
       .from(assignmentReminders)
       .innerJoin(assignments, eq(assignmentReminders.assignmentId, assignments.id))
@@ -198,7 +200,11 @@ export const assignmentModel = {
       .limit(limit);
   },
 
-  // Panggil setelah pengiriman berhasil. Kondisi sent_at hanya menjaga catatan kirim.
+  /**
+   * Menandai pengingat terkirim. Dipakai worker sebagai klaim sebelum mengirim:
+   * hanya satu pemanggil yang mendapat `true` untuk pengingat yang sama, karena
+   * syaratnya `sent_at` masih kosong.
+   */
   async markReminderSent(id: string, sentAt: Date) {
     const [hasil] = await db
       .update(assignmentReminders)

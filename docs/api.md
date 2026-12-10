@@ -1421,6 +1421,20 @@ Mengambil rekap progres tugas seluruh anggota aktif di satu kelas (query opsiona
 
 ### Langganan notifikasi (F10)
 
+Cara memakai semua endpoint ini di frontend (service worker, tombol aktifkan) ada di `docs/panduan-frontend-notifikasi.md`. Pengingatnya dikirim worker (`worker/README.md`).
+
+`GET /api/v1/push-subscriptions/public-key`
+
+Kunci publik VAPID untuk `pushManager.subscribe({ applicationServerKey })`. Kunci ini memang publik, jadi tidak perlu login. `publicKey: null` berarti server belum mengisi kunci VAPID; frontend menyembunyikan tombol aktifkan notifikasi.
+
+| Hal                | Isi                                                                             |
+| ------------------ | ------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Siapa saja                                                                      |
+| Body               | Tidak ada                                                                       |
+| Respons berhasil   | 200 dengan `{ "data": { "publicKey": "BNc..." } }` atau `{ "publicKey": null }` |
+| Galat yang mungkin | Tidak ada                                                                       |
+| Tipe               | `PushPublicKeyDto` di `src/types/api/push-subscription.ts`                      |
+
 `POST /api/v1/push-subscriptions`
 
 Mendaftarkan atau memperbarui langganan notifikasi web push untuk perangkat pengguna yang sedang login. `userId` diambil dari sesi, tidak pernah dari body. Kunci enkripsi (`p256dh`, `auth`) disimpan di server untuk worker dan tidak dikembalikan pada respons.

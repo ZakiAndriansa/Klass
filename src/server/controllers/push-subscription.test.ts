@@ -6,6 +6,7 @@ import { ConflictError, UnauthorizedError, NotFoundError } from "@/server/http/e
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
 
 import {
+  getPushPublicKey,
   subscribePush,
   unsubscribePush,
   listPushSubscriptions,
@@ -21,6 +22,10 @@ vi.mock("@/server/models/push-subscription", () => ({
 
 vi.mock("@/server/auth", () => ({
   requireAuth: vi.fn(),
+}));
+
+vi.mock("@/server/push", () => ({
+  getVapidPublicKey: vi.fn(() => "kunci-publik-vapid"),
 }));
 
 type AuthUser = Awaited<ReturnType<typeof requireAuth>>;
@@ -277,5 +282,12 @@ describe("push subscription controller - listPushSubscriptions", () => {
 
     expect(requireAuth).not.toHaveBeenCalled();
     expect(pushSubscriptionModel.listByUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("push subscription controller - getPushPublicKey", () => {
+  it("memberikan kunci publik VAPID tanpa perlu login", () => {
+    expect(getPushPublicKey()).toEqual({ publicKey: "kunci-publik-vapid" });
+    expect(requireAuth).not.toHaveBeenCalled();
   });
 });

@@ -56,6 +56,26 @@ services:
     # `exec` membuat Ctrl+C dan `docker compose down` langsung menghentikan server.
     command: sh -c "npm install --no-audit --no-fund && exec npm run dev"
 
+  # Pengirim pengingat tugas (worker/README.md). Memakai node_modules yang dipasang `app`;
+  # bila menyala lebih dulu dan gagal, Docker menyalakannya ulang.
+  worker:
+    image: node:22-bookworm-slim
+    working_dir: /app
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    environment:
+      DATABASE_URL: mysql://klass:klass_dev@db:3306/klass
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    volumes:
+      - .:/app:z
+      - klass-node-modules:/app/node_modules
+    command: sh -c "exec npm run worker"
+
 volumes:
   klass-db:
   klass-node-modules:

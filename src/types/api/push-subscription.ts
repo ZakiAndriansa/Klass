@@ -68,3 +68,8 @@ export type PushSubscriptionDto = {
   endpoint: string;
   createdAt: string;
 };
+
+/** Jawaban `GET /api/v1/push-subscriptions/public-key`. `null` berarti notifikasi belum diatur di server. */
+export type PushPublicKeyDto = {
+  publicKey: string | null;
+};

@@ -57,7 +57,13 @@ const eslintConfig = defineConfig([
   },
   {
     // Controller dan lapisan izin memanggil model, tidak menulis query sendiri.
-    files: ["src/server/controllers/**", "src/server/http/**", "src/server/permissions/**"],
+    files: [
+      "src/server/controllers/**",
+      "src/server/http/**",
+      "src/server/permissions/**",
+      "src/server/jobs/**",
+      "src/server/push/**",
+    ],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -74,6 +80,32 @@ const eslintConfig = defineConfig([
               ],
               message:
                 "Hanya src/server/models yang boleh menyentuh database. Panggil fungsi model, atau minta Fadlan membuatkannya.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Worker hanya memanggil job di src/server/jobs, sama seperti URL memanggil controller.
+    files: ["worker/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/server/db",
+                "@/server/db/**",
+                "@/server/models",
+                "@/server/models/**",
+                "drizzle-orm",
+                "drizzle-orm/**",
+                "mysql2",
+                "mysql2/**",
+              ],
+              message: "Worker hanya boleh memanggil job di @/server/jobs.",
             },
           ],
         },

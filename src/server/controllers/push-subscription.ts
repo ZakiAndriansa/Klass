@@ -4,9 +4,11 @@ import { paginationSchema, type ListMeta } from "@/types/api/common";
 import { NotFoundError } from "@/server/http";
 import { requireAuth } from "@/server/auth";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
+import { getVapidPublicKey } from "@/server/push";
 import {
   subscribePushSchema,
   unsubscribePushSchema,
+  type PushPublicKeyDto,
   type PushSubscriptionDto,
 } from "@/types/api/push-subscription";
 
@@ -84,4 +86,13 @@ export async function listPushSubscriptions(
       total: hasil.total,
     },
   };
+}
+
+/**
+ * Kunci publik VAPID untuk `pushManager.subscribe({ applicationServerKey })` di frontend.
+ * `publicKey: null` berarti server belum mengatur notifikasi, jadi tombol aktifkan disembunyikan.
+ * Siapa yang boleh: siapa saja. Kunci ini memang publik.
+ */
+export function getPushPublicKey(): PushPublicKeyDto {
+  return { publicKey: getVapidPublicKey() };
 }
