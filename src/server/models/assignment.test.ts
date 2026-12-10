@@ -177,4 +177,81 @@ describe("assignmentModel", () => {
     });
     expect(query).not.toHaveBeenCalled();
   });
+
+  it("menyimpan atau memperbarui progres tugas anggota dalam transaksi", async () => {
+    queueResults(
+      writeResult,
+      kelasAktif,
+      readResult(barisTugas),
+      writeResult,
+      readResult(["tugas", "anggota-1", "doing", sampleTime]),
+      writeResult,
+    );
+
+    const hasil = await assignmentModel.upsertProgress(
+      "kelas",
+      "subkelas",
+      "tugas",
+      "anggota-1",
+      "doing",
+    );
+
+    expect(hasil).toMatchObject({
+      assignmentId: "tugas",
+      userId: "anggota-1",
+      status: "doing",
+    });
+    expect(executedSql()[1]).toContain("for share");
+    expect(executedSql()[3]).toContain("on duplicate key update");
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("mengembalikan null saat memperbarui progres tugas yang bukan milik subkelas", async () => {
+    queueResults(writeResult, kelasAktif, readResult(), writeResult);
+
+    await expect(
+      assignmentModel.upsertProgress("kelas", "sub-lain", "tugas", "anggota-1", "done"),
+    ).resolves.toBeNull();
+    expect(executedSql().some((sql) => sql.startsWith("insert"))).toBe(false);
+  });
+
+  it("menolak memperbarui progres bila kelas sudah diarsipkan saat transaksi", async () => {
+    queueResults(writeResult, readResult(["archived"]), writeResult);
+
+    await expect(
+      assignmentModel.upsertProgress("kelas", "subkelas", "tugas", "anggota-1", "done"),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("mengambil daftar progres milik seorang anggota di satu kelas", async () => {
+    queueResults(readResult(["tugas-1", "anggota-1", "done", sampleTime]));
+
+    const hasil = await assignmentModel.listMyProgressByClass("kelas", "anggota-1");
+
+    expect(hasil).toHaveLength(1);
+    expect(hasil[0]).toMatchObject({ assignmentId: "tugas-1", status: "done" });
+    expect(query.mock.calls[0][1]).toEqual(["kelas", "anggota-1"]);
+  });
+
+  it("mengembalikan kosong tanpa query saat listClassProgress menerima array subkelas kosong", async () => {
+    const hasil = await assignmentModel.listClassProgress("kelas", []);
+
+    expect(hasil).toEqual({ assignments: [], members: [], progress: [] });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("mengambil tugas, anggota aktif, dan progres kelas secara paralel", async () => {
+    queueResults(
+      readResult(["tugas-1", "sub-1", "Makalah", "2026-11-25 12:00:00"]),
+      readResult(["u-1", "member", "Budi", null]),
+      readResult(["tugas-1", "u-1", "done"]),
+    );
+
+    const hasil = await assignmentModel.listClassProgress("kelas", ["sub-1"]);
+
+    expect(hasil.assignments).toHaveLength(1);
+    expect(hasil.members).toHaveLength(1);
+    expect(hasil.progress).toEqual([{ assignmentId: "tugas-1", userId: "u-1", status: "done" }]);
+    expect(executedSql()[2]).toContain("`class_members`");
+  });
 });

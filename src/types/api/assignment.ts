@@ -149,3 +149,66 @@ export type AssignmentDto = {
 export type AssignmentDetailDto = AssignmentDto & {
   reminders: AssignmentReminderDto[];
 };
+
+export const ASSIGNMENT_PROGRESS_STATUSES = ["todo", "doing", "done"] as const;
+
+export type AssignmentProgressStatus = (typeof ASSIGNMENT_PROGRESS_STATUSES)[number];
+
+/**
+ * SKEMA ZOD (PUT /api/v1/subclasses/[subclassId]/assignments/[assignmentId]/progress)
+ */
+export const updateAssignmentProgressSchema = z.object({
+  status: z.enum(ASSIGNMENT_PROGRESS_STATUSES, {
+    error: "Status progres harus todo, doing, atau done.",
+  }),
+});
+
+export type UpdateAssignmentProgressInput = z.infer<typeof updateAssignmentProgressSchema>;
+
+/**
+ * SKEMA ZOD (GET /api/v1/classes/[classId]/progress)
+ */
+export const classProgressQuerySchema = z.object({
+  subclassId: z.string().trim().min(1, "ID subkelas tidak valid.").optional(),
+});
+
+export type ClassProgressQuery = z.infer<typeof classProgressQuerySchema>;
+
+export type AssignmentProgressDto = {
+  assignmentId: string;
+  userId: string;
+  status: AssignmentProgressStatus;
+  updatedAt: string;
+};
+
+export type MyClassProgressDto = {
+  items: AssignmentProgressDto[];
+};
+
+export type ClassProgressAssignmentDto = {
+  id: string;
+  subclassId: string;
+  title: string;
+  dueAt: string;
+  counts: {
+    todo: number;
+    doing: number;
+    done: number;
+  };
+};
+
+export type ClassProgressMemberDto = {
+  userId: string;
+  name: string;
+  image: string | null;
+  role: "admin" | "member";
+  /** Peta `assignmentId -> status` (tugas yang belum tercatat dianggap `"todo"`). */
+  statuses: Record<string, AssignmentProgressStatus>;
+};
+
+export type ClassProgressDto = {
+  /** `null` berarti Admin kelas (seluruh subkelas); array berarti PJ pada subkelas tertentu. */
+  managedSubclassIds: string[] | null;
+  assignments: ClassProgressAssignmentDto[];
+  members: ClassProgressMemberDto[];
+};

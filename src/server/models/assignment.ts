@@ -2,8 +2,14 @@ import "server-only";
 import { and, asc, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/server/db";
-import { classes } from "@/server/db/schema/class";
-import { assignmentReminders, assignments, subclasses } from "@/server/db/schema/subclass";
+import { users } from "@/server/db/schema/auth";
+import { classMembers, classes } from "@/server/db/schema/class";
+import {
+  assignmentProgress,
+  assignmentReminders,
+  assignments,
+  subclasses,
+} from "@/server/db/schema/subclass";
 import { ConflictError, ValidationError } from "@/server/http/errors";
 
 import { lockClassForContent, lockSubclassForContent } from "./membership";
@@ -15,6 +21,7 @@ type NewAssignment = Pick<
 >;
 type AssignmentChanges = Partial<Pick<NewAssignment, "title" | "description" | "dueAt">>;
 type ReminderTime = (typeof assignmentReminders.$inferInsert)["remindAt"];
+type ProgressStatus = (typeof assignmentProgress.$inferInsert)["status"];
 
 const reminderFilter = (assignmentId: string) =>
   and(eq(assignmentReminders.assignmentId, assignmentId), isNull(assignmentReminders.sentAt));
@@ -204,5 +211,130 @@ export const assignmentModel = {
         ),
       );
     return hasil.affectedRows > 0;
+  },
+
+  /**
+   * Menyimpan atau memperbarui status pengerjaan tugas milik seorang anggota kelas.
+   * Mengembalikan `null` bila kelas tidak aktif atau tugas bukan milik subkelas tersebut.
+   */
+  async upsertProgress(
+    classId: string,
+    subclassId: string,
+    assignmentId: string,
+    userId: string,
+    status: ProgressStatus,
+  ) {
+    return db.transaction(async (transaksi) => {
+      if (!(await lockClassForContent(transaksi, classId))) return null;
+      const tugas = await readAssignment(
+        transaksi,
+        assignmentId,
+        and(eq(assignments.subclassId, subclassId), classFilter(classId)),
+      );
+      if (!tugas) return null;
+
+      await transaksi
+        .insert(assignmentProgress)
+        .values({ assignmentId, userId, status })
+        .onDuplicateKeyUpdate({ set: { status } });
+
+      const [baris] = await transaksi
+        .select()
+        .from(assignmentProgress)
+        .where(
+          and(
+            eq(assignmentProgress.assignmentId, assignmentId),
+            eq(assignmentProgress.userId, userId),
+          ),
+        )
+        .limit(1);
+
+      if (!baris) throw new Error("Progres tugas yang baru disimpan tidak ditemukan.");
+      return baris;
+    });
+  },
+
+  /**
+   * Mengambil seluruh catatan progres tugas milik seorang anggota di dalam satu kelas.
+   * Tugas yang belum memiliki baris di sini dianggap berstatus `"todo"`.
+   */
+  async listMyProgressByClass(classId: string, userId: string) {
+    return db
+      .select({
+        assignmentId: assignmentProgress.assignmentId,
+        userId: assignmentProgress.userId,
+        status: assignmentProgress.status,
+        updatedAt: assignmentProgress.updatedAt,
+      })
+      .from(assignmentProgress)
+      .innerJoin(assignments, eq(assignmentProgress.assignmentId, assignments.id))
+      .innerJoin(subclasses, eq(assignments.subclassId, subclasses.id))
+      .where(and(eq(subclasses.classId, classId), eq(assignmentProgress.userId, userId)))
+      .orderBy(asc(assignments.dueAt), asc(assignments.id));
+  },
+
+  /**
+   * Mengambil data lengkap rekap progres anggota satu kelas (untuk Admin kelas atau PJ).
+   * Bila `subclassIds` diberikan, tugas dan baris progres disaring hanya pada subkelas tersebut.
+   * Hanya anggota yang masih terdaftar di `class_members` yang diikutkan.
+   */
+  async listClassProgress(classId: string, subclassIds?: readonly string[]) {
+    if (subclassIds !== undefined && subclassIds.length === 0) {
+      return { assignments: [], members: [], progress: [] };
+    }
+
+    const filterTugas = subclassIds
+      ? and(eq(subclasses.classId, classId), inArray(assignments.subclassId, [...subclassIds]))
+      : eq(subclasses.classId, classId);
+
+    const [daftarTugas, daftarAnggota, daftarProgres] = await Promise.all([
+      db
+        .select({
+          id: assignments.id,
+          subclassId: assignments.subclassId,
+          title: assignments.title,
+          dueAt: assignments.dueAt,
+        })
+        .from(assignments)
+        .innerJoin(subclasses, eq(assignments.subclassId, subclasses.id))
+        .where(filterTugas)
+        .orderBy(asc(assignments.dueAt), asc(assignments.id)),
+
+      db
+        .select({
+          userId: classMembers.userId,
+          role: classMembers.role,
+          name: users.name,
+          image: users.image,
+        })
+        .from(classMembers)
+        .innerJoin(users, eq(classMembers.userId, users.id))
+        .where(eq(classMembers.classId, classId))
+        .orderBy(asc(classMembers.createdAt), asc(classMembers.userId)),
+
+      db
+        .select({
+          assignmentId: assignmentProgress.assignmentId,
+          userId: assignmentProgress.userId,
+          status: assignmentProgress.status,
+        })
+        .from(assignmentProgress)
+        .innerJoin(assignments, eq(assignmentProgress.assignmentId, assignments.id))
+        .innerJoin(subclasses, eq(assignments.subclassId, subclasses.id))
+        .innerJoin(
+          classMembers,
+          and(
+            eq(classMembers.classId, subclasses.classId),
+            eq(classMembers.userId, assignmentProgress.userId),
+          ),
+        )
+        .where(filterTugas),
+    ]);
+
+    return {
+      assignments: daftarTugas,
+      members: daftarAnggota,
+      progress: daftarProgres,
+    };
   },
 };
