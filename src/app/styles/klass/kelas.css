@@ -1888,7 +1888,9 @@
 .ds .kelas-jadwal-status-pilih__opsi.is-active {
   background-color: var(--ds-color-primary);
   color: var(--ds-color-ink);
-  box-shadow: inset 0 2px 0 var(--ds-color-highlight-specular), 0 1px 0 var(--ds-color-border-ink);
+  box-shadow:
+    inset 0 2px 0 var(--ds-color-highlight-specular),
+    0 1px 0 var(--ds-color-border-ink);
   transform: translateY(1px);
 }
 
@@ -2646,6 +2648,170 @@
   gap: var(--ds-space-2);
 }
 
+.ds .papan-kartu__aksi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  flex-shrink: 0;
+}
+
+.ds .papan-form-subinfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .papan-form-pratinjau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-xs);
+}
+
+.ds .papan-pengingat__kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.ds .papan-pengingat__kepala .field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ds .papan-pengingat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  background-color: var(--ds-color-paper-bg);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .papan-pengingat__preset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+.ds .papan-pengingat__chip--terbatas {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.ds .papan-pengingat__chip--terbatas:hover {
+  opacity: 0.9;
+}
+
+.ds .papan-pengingat__pesan {
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .papan-pengingat__pesan.is-peringatan {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-warning-soft);
+  border-color: var(--ds-color-warning);
+}
+
+.ds .papan-pengingat__daftar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .papan-pengingat__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .papan-pengingat__item.is-invalid {
+  border-color: var(--ds-color-error);
+  background-color: var(--ds-color-error-soft);
+}
+
+.ds .papan-pengingat__peringatan {
+  padding: 1px 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ds-color-error);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-error);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds .papan-pengingat__hapus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-well);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+}
+
+.ds .papan-pengingat__hapus:hover {
+  color: var(--ds-color-paper-surface);
+  background-color: var(--ds-color-error);
+}
+
+.ds .papan-pengingat__kustom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .papan-pengingat__kustom .kelas-input {
+  flex: 1 1 200px;
+}
+
+.ds .papan-pengingat__riwayat {
+  padding-top: var(--ds-space-2);
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .papan-pengingat__riwayat ul {
+  margin: var(--ds-space-1) 0 0;
+  padding-left: var(--ds-space-4);
+}
+
 .ds .papan-kartu__hapus {
   display: inline-flex;
   align-items: center;
@@ -2835,6 +3001,67 @@
   align-items: center;
   padding: var(--ds-space-3) 0;
   border-bottom: var(--ds-border-base) dashed var(--ds-color-rule-dashed);
+}
+
+.ds .papan-anggota__item {
+  border-bottom: var(--ds-border-base) dashed var(--ds-color-rule-dashed);
+}
+
+.ds .papan-anggota__item:last-child {
+  border-bottom: 0;
+}
+
+.ds .papan-anggota__baris--tombol {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  padding-inline: var(--ds-space-2);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .papan-anggota__baris--tombol:hover {
+  background-color: var(--ds-color-paper-well);
+}
+
+.ds .papan-anggota__kanan {
+  grid-area: status;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .papan-anggota__rincian {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0 0 var(--ds-space-3);
+  padding: var(--ds-space-3);
+  list-style: none;
+  background-color: var(--ds-color-paper-bg);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-sm);
+}
+
+.ds .papan-anggota__rincian-baris {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  font-size: var(--ds-text-xs);
+}
+
+.ds .papan-anggota__rincian-judul {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ds-color-ink);
 }
 
 .ds .papan-anggota__baris:last-child {
