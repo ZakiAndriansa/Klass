@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Loket } from "@/components/features/meja/loket";
 import { Meja } from "@/components/features/meja/meja";
-import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 import { requirePageLogin } from "@/server/permissions";
 
 import { muatDataLoket, muatDataMeja } from "./muat-dashboard";
@@ -38,33 +38,22 @@ async function IsiMeja() {
   );
 
   return (
-    <>
-      <NavbarAplikasi
-        aktif="meja"
-        isSuperadmin={pengguna.isSuperadmin}
-        pengguna={{ name: pengguna.name, image: pengguna.image ?? null }}
-      />
-
-      <main className="meja-halaman">
-        <div className="container">{isi}</div>
-      </main>
-    </>
+    <main className="meja-halaman">
+      <div className="container">{isi}</div>
+    </main>
   );
 }
 
 function MejaMemuat() {
   return (
-    <>
-      <NavbarAplikasi aktif="meja" />
-      <main className="meja-halaman">
-        <div className="container">
-          <div className="meja meja--memuat" aria-hidden="true">
-            <div className="meja-memuat__bar meja-memuat__bar--eyebrow" />
-            <div className="meja-memuat__bar meja-memuat__bar--judul" />
-            <div className="meja-memuat__bar" />
-          </div>
-        </div>
-      </main>
-    </>
+    <main className="meja-halaman">
+      <div className="container">
+        <MemuatKlass
+          label="Memuat meja kerja…"
+          catatan="Mengumpulkan agenda, tenggat tugas, dan kabar kelasmu."
+          penuh
+        />
+      </div>
+    </main>
   );
 }

@@ -1,8 +1,15 @@
+import { Suspense } from "react";
+
+import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
+import { getMySession } from "@/server/controllers/session";
+
 /**
  * Layout halaman setelah login.
  *
- * Sama seperti `(publik)/layout.tsx`: membungkus isi dengan `.ds` supaya gaya
- * kertas design system Klass berlaku, dan membuat kolom penuh setinggi layar.
+ * Membungkus isi dengan `.ds` supaya gaya kertas design system Klass berlaku,
+ * dan memasang `NavbarAplikasi` sekali saja di tingkat layout agar navbar
+ * (tab global, tombol `+ Gabung / Ajukan`, dan chip profil) tetap stabil tanpa
+ * ikut menghilang atau bergeser saat pengguna berpindah halaman.
  *
  * Pemeriksaan login TIDAK ditaruh di sini. Next.js merender layout dan halaman
  * secara terpisah, jadi layout tidak bisa menahan isi halaman. Penjagaannya dua lapis:
@@ -13,5 +20,23 @@
  *    pengguna dipindahkan ke `/login`, halaman 404, atau `/forbidden`.
  */
 export default function LayoutApp({ children }: { children: React.ReactNode }) {
-  return <div className="ds ds-kolom">{children}</div>;
+  return (
+    <div className="ds ds-kolom">
+      <Suspense fallback={<NavbarAplikasi memuat />}>
+        <NavbarSesiAplikasi />
+      </Suspense>
+      {children}
+    </div>
+  );
+}
+
+async function NavbarSesiAplikasi() {
+  const pengguna = await getMySession();
+
+  return (
+    <NavbarAplikasi
+      isSuperadmin={pengguna?.isSuperadmin ?? false}
+      pengguna={pengguna ? { name: pengguna.name, image: pengguna.image } : null}
+    />
+  );
 }

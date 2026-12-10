@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Compass, FolderPlus, KeyRound, Plus } from "lucide-react";
 
@@ -40,36 +41,50 @@ export function buatMenuAplikasi(aktif?: TabAplikasi, isSuperadmin = false): Ite
   ];
 }
 
+function tabDariPathname(pathname: string | null): TabAplikasi | undefined {
+  if (!pathname) return undefined;
+  if (pathname.startsWith("/dashboard")) return "meja";
+  if (pathname.startsWith("/classes")) return "kelas";
+  if (pathname.startsWith("/profile")) return "profil";
+  return undefined;
+}
+
 /**
  * Navbar konsisten untuk seluruh halaman setelah login.
  *
  * Menampilkan:
  * - logo `Klass` menuju `/dashboard`;
  * - tiga tab utama (`Meja` atau `Loket`, `Kelas`, `Profil`) lengkap dengan penanda aktif;
- * - tombol cepat `+ Gabung / Ajukan` di kanan (saat sesi sudah dimuat) agar
- *   pengguna bisa gabung pakai kode atau mengajukan kelas baru dari halaman mana saja;
- * - chip identitas pengguna menuju `/profile`.
+ * - tombol cepat `+ Gabung / Ajukan` di kanan (termasuk saat sesi sedang dimuat) agar
+ *   lebar navbar tidak melompat-lompat;
+ * - chip identitas pengguna menuju `/profile` (atau rangka chip seukuran saat preload).
  */
 export function NavbarAplikasi({
   aktif,
   pengguna,
   isSuperadmin = false,
+  memuat = false,
   className,
 }: {
   aktif?: TabAplikasi;
   pengguna?: PenggunaNavbar | null;
   isSuperadmin?: boolean;
+  memuat?: boolean;
   className?: string;
 }) {
+  const pathname = usePathname();
+  const tabAktif = aktif ?? tabDariPathname(pathname);
+
   return (
     <Navbar
       className={className}
       merek="Klass"
       merekHref="/dashboard"
-      item={buatMenuAplikasi(aktif, isSuperadmin)}
-      aksiTambahan={pengguna ? <MenuGabungAjukan /> : null}
+      item={buatMenuAplikasi(tabAktif, isSuperadmin)}
+      aksiTambahan={pengguna || memuat ? <MenuGabungAjukan /> : null}
       pengguna={pengguna ?? null}
-      profilAktif={aktif === "profil"}
+      profilMemuat={memuat && !pengguna}
+      profilAktif={tabAktif === "profil"}
     />
   );
 }
@@ -124,8 +139,7 @@ function MenuGabungAjukan() {
           onClick={() => setMenuTerbuka((nilai) => !nilai)}
         >
           <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
-          <span className="navbar__cepat-label-panjang">Gabung / Ajukan</span>
-          <span className="navbar__cepat-label-pendek">Kelas</span>
+          <span>Gabung</span>
           <ChevronDown size={14} strokeWidth={2.2} aria-hidden="true" />
         </TombolKertas>
 

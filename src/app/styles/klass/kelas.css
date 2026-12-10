@@ -2635,6 +2635,39 @@
   transform: translateY(-1px);
 }
 
+.ds .papan-kartu--berwarna {
+  background-color: color-mix(
+    in srgb,
+    var(--warna-subkelas, var(--ds-color-paper-surface)) 24%,
+    var(--ds-color-paper-surface)
+  );
+  box-shadow: 0 2px 0
+    color-mix(
+      in srgb,
+      var(--warna-subkelas, var(--ds-color-rule-dashed)) 42%,
+      var(--ds-color-border-ink)
+    );
+}
+
+.ds .papan-kartu--berwarna:hover {
+  box-shadow: 0 4px 0
+    color-mix(
+      in srgb,
+      var(--warna-subkelas, var(--ds-color-rule-dashed)) 42%,
+      var(--ds-color-border-ink)
+    );
+}
+
+.ds .papan-kartu__subkelas {
+  background-color: var(--ds-color-paper-surface);
+  color: var(--ds-color-ink);
+}
+
+.ds .papan-kartu--berwarna .kelas-ikon-tombol,
+.ds .papan-kartu--berwarna .kelas-pilih--kecil {
+  background-color: var(--ds-color-paper-surface);
+}
+
 .ds .papan-kartu.is-dragging {
   opacity: 0.55;
   transform: rotate(1.2deg);

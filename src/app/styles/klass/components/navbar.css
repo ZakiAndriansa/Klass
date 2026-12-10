@@ -94,13 +94,12 @@
   padding-block: var(--ds-space-2);
 }
 
-/* Identitas pengguna: avatar + nama, mengarah ke /profile. */
+/* Identitas pengguna: foto profil bulat, mengarah ke /profile. */
 .ds .navbar__profil {
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-2);
-  max-width: 22ch;
-  padding: 3px var(--ds-space-3) 3px 3px;
+  justify-content: center;
+  padding: 3px;
   background-color: var(--ds-color-paper-surface);
   border: var(--ds-border-thin) solid var(--ds-color-border-ink);
   border-radius: var(--ds-radius-pill);
@@ -120,24 +119,19 @@
   background-color: var(--ds-color-primary);
 }
 
-.ds .navbar__profil-nama {
-  overflow: hidden;
-  font-size: var(--ds-text-sm);
-  font-weight: 600;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.ds .navbar__profil--memuat {
+  pointer-events: none;
+  cursor: default;
 }
 
-/* Di layar sempit nama disembunyikan; avatar saja sudah cukup. */
-@media (max-width: 600px) {
-  .ds .navbar__profil {
-    padding: 3px;
-  }
-
-  .ds .navbar__profil-nama {
-    display: none;
-  }
+.ds .navbar__profil-avatar-rangka {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--ds-radius-pill);
+  background-color: var(--ds-color-folder-bg);
+  border: var(--ds-border-thin) solid var(--ds-color-border-subtle);
 }
 
 /* Tombol aksi di navbar (Masuk, Meja, Beranda) memakai radius yang sama
@@ -201,7 +195,7 @@
   background-color: var(--ds-color-primary);
 }
 
-/* Menu cepat `+ Gabung / Ajukan` di sudut kanan navbar area aplikasi. */
+/* Menu cepat `+ Gabung` di sudut kanan navbar area aplikasi. */
 .ds .navbar__cepat {
   position: relative;
 }
@@ -209,20 +203,6 @@
 .ds .navbar__cepat-pemicu {
   border-radius: var(--ds-radius-pill);
   white-space: nowrap;
-}
-
-.ds .navbar__cepat-label-pendek {
-  display: none;
-}
-
-@media (max-width: 600px) {
-  .ds .navbar__cepat-label-panjang {
-    display: none;
-  }
-
-  .ds .navbar__cepat-label-pendek {
-    display: inline;
-  }
 }
 
 .ds .navbar__cepat-menu {
