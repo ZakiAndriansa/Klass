@@ -17,10 +17,22 @@ const skemaEnv = z.object({
     .startsWith("mysql://", "DATABASE_URL harus diawali mysql://"),
   NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
 
-  // Dipakai nanti saat login Google dipasang (Better Auth). Boleh kosong untuk sekarang.
+  // Login (Better Auth). Boleh kosong saat pengembangan; caranya di src/server/auth/README.md.
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+  // Notifikasi push (F10). Dibuat sekali per server dengan `npx web-push generate-vapid-keys`.
+  // Tanpa dua kunci ini aplikasi tetap jalan, tetapi notifikasi tidak dikirim.
+  // Mengganti kunci membuat semua langganan lama tidak berlaku lagi.
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  // Kontak pemilik server untuk layanan push (URL https atau mailto:). Jangan https://localhost,
+  // karena Safari menolaknya.
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(https:\/\/|mailto:)/, "VAPID_SUBJECT harus diawali https:// atau mailto:")
+    .default("https://klass.my.id"),
 });
 
 const hasil = skemaEnv.safeParse(process.env);
