@@ -325,14 +325,27 @@ Diputuskan Zaki atas permintaan Aqil. Migrasi `0007_warna_subkelas_jadwal_tangga
 | Jenis jadwal tidak bisa berganti lewat PATCH, dan mengganti `weekday` jadwal mingguan menghapus pengecualiannya          | Tanggal pertemuan asli pada pengecualian lama tidak cocok lagi dengan hari yang baru, jadi lebih aman dihapus daripada dibiarkan menggantung                                                                                                                                                                                       |
 | Endpoint kalender `GET /classes/{classId}/schedules/calendar` menjabarkan jadwal per tanggal di server, maksimal 62 hari | Frontend tidak perlu menghitung ulang aturan pengecualian, cukup menampilkan. Batas 62 hari (sekitar dua bulan) menjaga ukuran respons tanpa perlu halaman                                                                                                                                                                         |
 
+## 10 Desember 2026: pengiriman notifikasi pengingat tugas
+
+Diputuskan Zaki bersama Aqil. Tanpa migrasi baru; tabel `push_subscriptions` dan `assignment_reminders` sudah ada.
+
+| Keputusan                                                                                                                                                                               | Alasan                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pengingat hanya dikirim ke anggota kelas yang progres tugasnya belum `done` (belum punya baris progres juga dihitung belum)                                                             | Yang sudah selesai tidak perlu diganggu. Data progres sudah ada sejak tabel `assignment_progress` (PR #47)                                                                                                                                                             |
+| Worker berupa proses Node terpisah (`npm run worker`) yang memeriksa setiap menit, bukan cron atau antrean                                                                              | Paling sederhana: tidak butuh Redis atau cron di server, cukup satu layanan tambahan di Docker Compose. Ketelitian satu menit cukup untuk pengingat tenggat                                                                                                            |
+| Pengingat diklaim (`sent_at` diisi) sebelum dikirim                                                                                                                                     | Dua worker yang berjalan bersamaan tidak mengirim pengingat yang sama dua kali. Akibatnya, bila server mati tepat di tengah pengiriman, satu pengingat bisa tidak sampai. Untuk pengingat, lebih baik terlewat sekali daripada dobel                                   |
+| Pengingat yang tenggat tugasnya sudah lewat diklaim tetapi tidak dikirim, dan TTL push tidak melebihi sisa waktu sampai tenggat (maksimal 1 hari)                                       | Setelah tenggat, pengingat tidak berguna lagi, misalnya setelah worker sempat mati lama                                                                                                                                                                                |
+| Langganan yang dijawab 404 atau 410 oleh layanan push langsung dihapus                                                                                                                  | Itu tanda pengguna menghapus data browser atau mencabut izin; mengirim ulang hanya membuang waktu                                                                                                                                                                      |
+| Kunci VAPID di `.env` server (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), kunci publik diambil frontend lewat `GET /push-subscriptions/public-key`, bukan `NEXT_PUBLIC_` | Nilai `NEXT_PUBLIC_` dibakukan saat build, sehingga beta dan produksi harus dibuild terpisah bila kuncinya berbeda. Lewat endpoint, satu hasil build bisa dipakai di kedua server. Mengganti kunci mematikan semua langganan lama, jadi kunci dibuat sekali per server |
+| Service worker frontend hanya untuk notifikasi, tanpa cache offline                                                                                                                     | Menghindari halaman lama yang tersangkut di HP pengguna                                                                                                                                                                                                                |
+
 ## Ditunda
 
-| Hal                                           | Menunggu                                                              |
-| --------------------------------------------- | --------------------------------------------------------------------- |
-| URL naik turun admin kelas (`updateRole`)     | Kebutuhan nyata di luar PRD                                           |
-| Login Google aktif (kodenya sudah tersambung) | Kredensial Google Cloud                                               |
-| Data contoh keanggotaan untuk akun contoh     | Disusun Fadlan dan Zaki                                               |
-| PWA dan notifikasi                            | Fitur tugas (F10)                                                     |
-| Worker pengingat, Dockerfile produksi, HTTPS  | Mendekati rilis                                                       |
-| `.github/CODEOWNERS`                          | Nama pengguna GitHub tiap anggota                                     |
-| Layanan penyimpanan berkas sungguhan          | Menggantikan kolom foto di `materials` bila database mulai membengkak |
+| Hal                                       | Menunggu                                                              |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| URL naik turun admin kelas (`updateRole`) | Kebutuhan nyata di luar PRD                                           |
+| Data contoh keanggotaan untuk akun contoh | Disusun Fadlan dan Zaki                                               |
+| Manifest PWA, `sw.js`, tombol notifikasi  | Dikerjakan Aqil (`docs/panduan-frontend-notifikasi.md`)               |
+| Dockerfile produksi, HTTPS                | Mendekati rilis                                                       |
+| `.github/CODEOWNERS`                      | Nama pengguna GitHub tiap anggota                                     |
+| Layanan penyimpanan berkas sungguhan      | Menggantikan kolom foto di `materials` bila database mulai membengkak |

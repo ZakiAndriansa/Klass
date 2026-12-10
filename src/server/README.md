@@ -9,7 +9,9 @@ Ini folder **backend**. Lead backend: **Zaki**. Semua perubahan di folder ini ha
 | `db/`          | Koneksi database dan definisi tabel                   | Fadlan         |
 | `http/`        | Alat bantu respons dan galat API                      | Zaki           |
 | `permissions/` | Aturan siapa boleh melakukan apa (nanti)              | Zaki           |
-| `auth/`        | Konfigurasi login (nanti)                             | Zaki           |
+| `auth/`        | Konfigurasi login                                     | Zaki           |
+| `push/`        | Pengirim notifikasi web push                          | Zaki           |
+| `jobs/`        | Pekerjaan terjadwal yang dipanggil `worker/`          | Zaki           |
 
 ## Alur satu permintaan
 
