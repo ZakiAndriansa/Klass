@@ -33,9 +33,7 @@ function teksOtomatis(hexLatar: string): string {
 
 function terjemahUrlZod(pesan: string | null, label: string): string | null {
   if (!pesan) return null;
-  return /invalid url/i.test(pesan)
-    ? `${label} harus alamat http atau https yang lengkap.`
-    : pesan;
+  return /invalid url/i.test(pesan) ? `${label} harus alamat http atau https yang lengkap.` : pesan;
 }
 
 /**
@@ -182,11 +180,7 @@ export function FormTemaKelas({
             {kelas.isListed ? "Kelas terdaftar" : "Kelas privat"}
           </span>
           <strong className="kelas-tema-pratinjau__nama">{kelas.name}</strong>
-          <span
-            className={`kelas-tema-pratinjau__rasio ${
-              kontrasLolos ? "is-lolos" : "is-gagal"
-            }`}
-          >
+          <span className={`kelas-tema-pratinjau__rasio ${kontrasLolos ? "is-lolos" : "is-gagal"}`}>
             {hexValid ? (
               <>
                 {kontrasLolos ? <Check size={12} aria-hidden="true" /> : null}
@@ -273,11 +267,7 @@ export function FormTemaKelas({
 
       {!kontrasLolos && HEX_REGEX.test(color) && !nonaktif ? (
         <div className="kelas-aksi-baris">
-          <TombolKertas
-            variant="ghost"
-            size="sm"
-            onClick={() => setTextColor(teksOtomatis(color))}
-          >
+          <TombolKertas variant="ghost" size="sm" onClick={() => setTextColor(teksOtomatis(color))}>
             <Sparkles size={13} aria-hidden="true" />
             Sesuaikan warna teks otomatis
           </TombolKertas>
@@ -343,7 +333,9 @@ export function FormTemaKelas({
       {galat ? <FieldError>{galat}</FieldError> : null}
 
       {!nonaktif ? (
-        <div className={modeInline ? "kelas-setelan-aksi" : "modal__footer kelas-dialog-form__aksi"}>
+        <div
+          className={modeInline ? "kelas-setelan-aksi" : "modal__footer kelas-dialog-form__aksi"}
+        >
           {!modeInline && saatBatal ? (
             <TombolKertas variant="secondary" size="sm" onClick={saatBatal}>
               Batal

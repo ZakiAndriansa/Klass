@@ -190,11 +190,7 @@ export function weekdayHariIni(sekarang = new Date()): number {
  * Jadwal kelas adalah jadwal mingguan tetap, jadi hari yang sudah lewat
  * dianggap minggu depan. Sesi di hari yang sama tetap ditampilkan lebih dulu.
  */
-export function sesiBerikutnya(
-  jadwal: JadwalItem[],
-  hariIni: HariKelas,
-  batas = 2,
-): JadwalItem[] {
+export function sesiBerikutnya(jadwal: JadwalItem[], hariIni: HariKelas, batas = 2): JadwalItem[] {
   const indeksHariIni = URUTAN_HARI.indexOf(hariIni);
 
   return [...jadwal]

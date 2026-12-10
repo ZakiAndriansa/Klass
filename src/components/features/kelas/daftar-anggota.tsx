@@ -174,7 +174,8 @@ export function DaftarAnggota({
         <div className="kelas-anggota-grid">
           {hasil.map((item) => {
             const adalahDiriSendiri = item.userId === penggunaId;
-            const bolehModerasi = hak.bolehAturKelas && item.role === "member" && !adalahDiriSendiri;
+            const bolehModerasi =
+              hak.bolehAturKelas && item.role === "member" && !adalahDiriSendiri;
 
             return (
               <article key={item.userId} className="kelas-anggota-kartu">
@@ -183,7 +184,9 @@ export function DaftarAnggota({
                 <div className="kelas-anggota-kartu__teks">
                   <h2 className="kelas-anggota-kartu__nama">
                     {item.name}
-                    {adalahDiriSendiri ? <span className="papan-anggota__saya"> (saya)</span> : null}
+                    {adalahDiriSendiri ? (
+                      <span className="papan-anggota__saya"> (saya)</span>
+                    ) : null}
                   </h2>
 
                   <p className="kelas-anggota-kartu__peran">
@@ -218,11 +221,7 @@ export function DaftarAnggota({
                         <UserMinus size={13} aria-hidden="true" />
                         Keluarkan
                       </TombolKertas>
-                      <TombolKertas
-                        variant="danger"
-                        size="sm"
-                        onClick={() => setBanTarget(item)}
-                      >
+                      <TombolKertas variant="danger" size="sm" onClick={() => setBanTarget(item)}>
                         <Ban size={13} aria-hidden="true" />
                         Blokir
                       </TombolKertas>
@@ -259,9 +258,9 @@ export function DaftarAnggota({
         {kickTarget ? (
           <div className="kelas-dialog-form">
             <p className="kelas-dialog-teks">
-              <strong>{kickTarget.name}</strong> akan dikeluarkan dari kelas dan jabatan PJ-nya (jika
-              ada) dicabut. Ia tetap bisa bergabung lagi bila memiliki kode undangan atau kelasnya
-              terdaftar.
+              <strong>{kickTarget.name}</strong> akan dikeluarkan dari kelas dan jabatan PJ-nya
+              (jika ada) dicabut. Ia tetap bisa bergabung lagi bila memiliki kode undangan atau
+              kelasnya terdaftar.
             </p>
             {galatKick ? <FieldError>{galatKick}</FieldError> : null}
             <div className="modal__footer kelas-dialog-form__aksi">

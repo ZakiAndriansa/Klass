@@ -10,7 +10,8 @@ import { RangkaKelasSesi } from "../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Materi kelas",
-  description: "Kumpulan materi tautan dan foto kelas, bisa dicari dan disaring berdasarkan subkelas.",
+  description:
+    "Kumpulan materi tautan dan foto kelas, bisa dicari dan disaring berdasarkan subkelas.",
 };
 
 /**

@@ -31,15 +31,7 @@ type HeroProps = {
 /** Posisi absolut lima badge dari Figma 60:649, berurutan. */
 const posisiLencana = ["pj", "besok", "terlewat", "admin", "terkumpul"] as const;
 
-export function Hero({
-  judul,
-  subjudul,
-  catatanAtas,
-  lencana,
-  aksi,
-  poin,
-  className,
-}: HeroProps) {
+export function Hero({ judul, subjudul, catatanAtas, lencana, aksi, poin, className }: HeroProps) {
   return (
     <section className={cn("hero", className)} aria-labelledby="hero-judul">
       <h1 className="sr-only" id="hero-judul">

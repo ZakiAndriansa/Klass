@@ -347,9 +347,6 @@ async function PetaKelasServer() {
 async function SuratAjakanServer() {
   const pengguna = await getMySession();
   return (
-    <SuratAjakan
-      sudahMasuk={Boolean(pengguna)}
-      isSuperadmin={pengguna?.isSuperadmin ?? false}
-    />
+    <SuratAjakan sudahMasuk={Boolean(pengguna)} isSuperadmin={pengguna?.isSuperadmin ?? false} />
   );
 }

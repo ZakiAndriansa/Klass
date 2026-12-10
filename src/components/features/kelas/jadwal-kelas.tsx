@@ -448,10 +448,9 @@ export function JadwalKelas({
     setMemprosesModal(true);
     setGalatModal(null);
     try {
-      await api<null>(
-        `/subclasses/${hapusTarget.subclassId}/schedules/${hapusTarget.scheduleId}`,
-        { method: "DELETE" },
-      );
+      await api<null>(`/subclasses/${hapusTarget.subclassId}/schedules/${hapusTarget.scheduleId}`, {
+        method: "DELETE",
+      });
       const label = hapusTarget.subclassName;
       const jenis = hapusTarget.repeat === "weekly" ? "jadwal rutin" : "jadwal";
       setHapusTarget(null);
@@ -604,7 +603,9 @@ export function JadwalKelas({
                 <button
                   type="button"
                   className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
-                  title={item.repeat === "weekly" ? "Hapus jadwal rutin (semua minggu)" : "Hapus jadwal"}
+                  title={
+                    item.repeat === "weekly" ? "Hapus jadwal rutin (semua minggu)" : "Hapus jadwal"
+                  }
                   aria-label={`Hapus jadwal ${item.subclassName}`}
                   onClick={() => {
                     setGalatModal(null);
@@ -819,11 +820,7 @@ export function JadwalKelas({
             </div>
 
             {bolehTambah ? (
-              <TombolKertas
-                variant="primary"
-                size="sm"
-                onClick={() => bukaTambah(dipilihKunci)}
-              >
+              <TombolKertas variant="primary" size="sm" onClick={() => bukaTambah(dipilihKunci)}>
                 <Plus size={15} aria-hidden="true" />
                 {mode === "harian"
                   ? `Tambah · ${dipilih.tanggal} ${NAMA_BULAN[dipilih.bulan].slice(0, 3)}`
@@ -868,8 +865,7 @@ export function JadwalKelas({
                   </div>
 
                   <h3 className="kelas-kal-detail__tanggal">
-                    {namaHariDipilih}, {dipilih.tanggal} {NAMA_BULAN[dipilih.bulan]}{" "}
-                    {dipilih.tahun}
+                    {namaHariDipilih}, {dipilih.tanggal} {NAMA_BULAN[dipilih.bulan]} {dipilih.tahun}
                   </h3>
                   {sedangHariIni ? (
                     <span className="kelas-lencana kelas-lencana--kuning">Hari ini</span>
@@ -1106,8 +1102,8 @@ export function JadwalKelas({
             <p className="kelas-dialog-teks">
               Pertemuan <strong>{tiadakanTarget.subclassName}</strong> pada{" "}
               <strong>{formatTanggalLengkapYmd(tiadakanTarget.originalDate)}</strong> akan ditandai{" "}
-              <strong>Tidak ada kelas</strong>. Jadwal minggu lainnya tetap berjalan biasa, dan
-              kamu bisa mengembalikannya kapan saja.
+              <strong>Tidak ada kelas</strong>. Jadwal minggu lainnya tetap berjalan biasa, dan kamu
+              bisa mengembalikannya kapan saja.
             </p>
             {galatModal ? <FieldError>{galatModal}</FieldError> : null}
             <div className="modal__footer kelas-dialog-form__aksi">
@@ -1131,7 +1127,9 @@ export function JadwalKelas({
       <Dialog
         terbuka={Boolean(hapusTarget)}
         saatTutup={() => setHapusTarget(null)}
-        judul={hapusTarget?.repeat === "weekly" ? "Hapus jadwal rutin semua minggu?" : "Hapus jadwal?"}
+        judul={
+          hapusTarget?.repeat === "weekly" ? "Hapus jadwal rutin semua minggu?" : "Hapus jadwal?"
+        }
       >
         {hapusTarget ? (
           <div className="kelas-dialog-form">
@@ -1293,7 +1291,8 @@ function FormTambahJadwal({
       await saatSelesai(pesan, tetapBuka, repeat === "once" ? date : tanggalAwal);
     } catch (kesalahan) {
       if (kesalahan instanceof ApiError) {
-        const pTgl = pesanField(kesalahan.details, "date") ?? pesanField(kesalahan.details, "weekday");
+        const pTgl =
+          pesanField(kesalahan.details, "date") ?? pesanField(kesalahan.details, "weekday");
         const pMulai = pesanField(kesalahan.details, "startTime");
         const pSelesai = pesanField(kesalahan.details, "endTime");
         const pStatus = pesanField(kesalahan.details, "status");
@@ -1668,7 +1667,16 @@ function FormUbahPertemuan({
       const itemSelesai = keMenit(occ.endTime);
       return mulai < itemSelesai && itemMulai < selesai;
     });
-  }, [date, endTime, pertemuan.originalDate, pertemuan.scheduleId, semuaPertemuan, startTime, ubahSemuaMinggu, weekday]);
+  }, [
+    date,
+    endTime,
+    pertemuan.originalDate,
+    pertemuan.scheduleId,
+    semuaPertemuan,
+    startTime,
+    ubahSemuaMinggu,
+    weekday,
+  ]);
 
   const catatanPunyaTautan = adaTautan(note);
 
@@ -1746,7 +1754,8 @@ function FormUbahPertemuan({
       }
     } catch (kesalahan) {
       if (kesalahan instanceof ApiError) {
-        const pTgl = pesanField(kesalahan.details, "date") ?? pesanField(kesalahan.details, "weekday");
+        const pTgl =
+          pesanField(kesalahan.details, "date") ?? pesanField(kesalahan.details, "weekday");
         const pMulai = pesanField(kesalahan.details, "startTime");
         const pSelesai = pesanField(kesalahan.details, "endTime");
         const pCatatan = pesanField(kesalahan.details, "note");

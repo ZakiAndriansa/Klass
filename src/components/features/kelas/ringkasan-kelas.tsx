@@ -10,13 +10,7 @@ import { gayaWarnaSubkelas } from "./bantuan";
 import { IkonMateri, labelJenisMateri } from "./ikon-materi";
 import { KalenderKelas } from "./kalender-kelas";
 import { KelolaSubkelas } from "./kelola-subkelas";
-import type {
-  AnggotaItem,
-  KelasInfo,
-  MateriItem,
-  SubkelasItem,
-  TugasItem,
-} from "./tipe";
+import type { AnggotaItem, KelasInfo, MateriItem, SubkelasItem, TugasItem } from "./tipe";
 
 const SATU_HARI_MS = 24 * 60 * 60 * 1000;
 const TUJUH_HARI_MS = 7 * SATU_HARI_MS;
@@ -180,7 +174,11 @@ export function RingkasanKelas({
                       <strong className="kelas-tenggat-baris__waktu">{item.deadline}</strong>
                     </div>
 
-                    <ChevronRight size={16} aria-hidden="true" className="kelas-materi-baris__panah" />
+                    <ChevronRight
+                      size={16}
+                      aria-hidden="true"
+                      className="kelas-materi-baris__panah"
+                    />
                   </Link>
                 </li>
               );
@@ -250,7 +248,11 @@ export function RingkasanKelas({
                       </span>
                     ) : null}
                   </span>
-                  <ChevronRight size={16} aria-hidden="true" className="kelas-materi-baris__panah" />
+                  <ChevronRight
+                    size={16}
+                    aria-hidden="true"
+                    className="kelas-materi-baris__panah"
+                  />
                 </Link>
               </li>
             ))}

@@ -197,15 +197,9 @@ export function PengaturanKelas({
       });
       setPilihanPjPerSub((lama) => ({ ...lama, [sub.id]: "" }));
       router.refresh();
-      tampilkan(
-        `${kandidat?.name ?? "Anggota"} ditunjuk sebagai PJ ${sub.name}.`,
-        "sukses",
-      );
+      tampilkan(`${kandidat?.name ?? "Anggota"} ditunjuk sebagai PJ ${sub.name}.`, "sukses");
     } catch (kesalahan) {
-      tampilkan(
-        kesalahan instanceof ApiError ? kesalahan.message : "Gagal menunjuk PJ.",
-        "error",
-      );
+      tampilkan(kesalahan instanceof ApiError ? kesalahan.message : "Gagal menunjuk PJ.", "error");
     } finally {
       setProsesPjKunci(null);
     }
@@ -219,10 +213,7 @@ export function PengaturanKelas({
       router.refresh();
       tampilkan(`Jabatan PJ ${namaPj} di ${sub.name} dicabut.`, "sukses");
     } catch (kesalahan) {
-      tampilkan(
-        kesalahan instanceof ApiError ? kesalahan.message : "Gagal mencabut PJ.",
-        "error",
-      );
+      tampilkan(kesalahan instanceof ApiError ? kesalahan.message : "Gagal mencabut PJ.", "error");
     } finally {
       setProsesPjKunci(null);
     }
@@ -562,7 +553,9 @@ export function PengaturanKelas({
           ) : (
             <div className="kelas-kosong kelas-kosong--kecil">
               <ShieldCheck size={20} aria-hidden="true" />
-              <p>Tambahkan mata kuliah / subkelas terlebih dahulu di bagian atas sebelum menunjuk PJ.</p>
+              <p>
+                Tambahkan mata kuliah / subkelas terlebih dahulu di bagian atas sebelum menunjuk PJ.
+              </p>
             </div>
           )}
         </section>

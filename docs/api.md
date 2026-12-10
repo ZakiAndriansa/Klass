@@ -1383,6 +1383,42 @@ Mengambil daftar tugas dari semua subkelas di dalam satu kelas (berhalaman, quer
 | Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`              |
 | Tipe               | `AssignmentDto` (`src/types/api/assignment.ts`), `ListMeta` (`common.ts`) |
 
+`PUT /api/v1/subclasses/{subclassId}/assignments/{assignmentId}/progress`
+
+Menyimpan atau memperbarui status pengerjaan tugas milik pengguna yang sedang login (`todo`, `doing`, `done`). `userId` selalu diambil dari sesi sehingga anggota tidak bisa mengubah progres anggota lain. Tugas yang belum memiliki baris progres dianggap berstatus `todo`.
+
+| Hal                | Isi                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Anggota kelas aktif tersebut (bukan superadmin non-anggota, bukan kelas diarsipkan)       |
+| Body               | `{ "status": "todo" \| "doing" \| "done" }`                                               |
+| Respons berhasil   | 200 dengan `data: AssignmentProgressDto`                                                  |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT` (arsip), `NOT_FOUND`          |
+| Tipe               | `AssignmentProgressDto`, `UpdateAssignmentProgressInput` di `src/types/api/assignment.ts` |
+
+`GET /api/v1/classes/{classId}/progress/me`
+
+Mengambil daftar catatan progres tugas milik pengguna yang sedang login di satu kelas. Tugas yang belum tercatat di daftar ini dianggap berstatus `todo`. Superadmin yang bukan anggota kelas mendapat `items: []`.
+
+| Hal                | Isi                                                                            |
+| ------------------ | ------------------------------------------------------------------------------ |
+| Siapa yang boleh   | Anggota kelas tersebut, atau superadmin (termasuk kelas yang diarsipkan)       |
+| Body               | Tidak ada                                                                      |
+| Respons berhasil   | 200 dengan `data: MyClassProgressDto` (`{ "items": AssignmentProgressDto[] }`) |
+| Galat yang mungkin | `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                       |
+| Tipe               | `MyClassProgressDto`, `AssignmentProgressDto` (`src/types/api/assignment.ts`)  |
+
+`GET /api/v1/classes/{classId}/progress`
+
+Mengambil rekap progres tugas seluruh anggota aktif di satu kelas (query opsional `?subclassId=...`). Admin kelas dapat melihat seluruh subkelas; PJ subkelas hanya dapat melihat subkelas yang ia pegang (`managedSubclassIds`). Meminta `subclassId` di luar cakupan PJ ditolak `FORBIDDEN`.
+
+| Hal                | Isi                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| Siapa yang boleh   | Admin kelas atau PJ subkelas di kelas tersebut (termasuk kelas yang diarsipkan)              |
+| Body               | Tidak ada                                                                                    |
+| Respons berhasil   | 200 dengan `data: ClassProgressDto` (`managedSubclassIds`, `assignments`, `members`)         |
+| Galat yang mungkin | `VALIDATION_ERROR`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`                                 |
+| Tipe               | `ClassProgressDto`, `ClassProgressAssignmentDto`, `ClassProgressMemberDto` (`assignment.ts`) |
+
 ### Langganan notifikasi (F10)
 
 `POST /api/v1/push-subscriptions`

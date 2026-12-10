@@ -10,7 +10,8 @@ import { RangkaKelasSesi } from "../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Anggota kelas",
-  description: "Daftar anggota kelas, peran PJ tiap subkelas, serta pengelolaan anggota untuk admin.",
+  description:
+    "Daftar anggota kelas, peran PJ tiap subkelas, serta pengelolaan anggota untuk admin.",
 };
 
 /**

@@ -10,7 +10,8 @@ import { RangkaKelasSesi } from "./rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Ringkasan kelas",
-  description: "Kalender jadwal minggu ini, tugas minggu ini beserta tenggat, subkelas, dan materi terbaru.",
+  description:
+    "Kalender jadwal minggu ini, tugas minggu ini beserta tenggat, subkelas, dan materi terbaru.",
 };
 
 /**

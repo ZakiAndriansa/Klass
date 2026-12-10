@@ -13,14 +13,7 @@ import type { SubclassPjItemDto } from "@/types/api/subclass";
 
 export type WarnaKelas = "kuning" | "biru" | "lila" | "hijau";
 
-export type HariKelas =
-  | "Senin"
-  | "Selasa"
-  | "Rabu"
-  | "Kamis"
-  | "Jumat"
-  | "Sabtu"
-  | "Minggu";
+export type HariKelas = "Senin" | "Selasa" | "Rabu" | "Kamis" | "Jumat" | "Sabtu" | "Minggu";
 
 export type JenisMateri = "foto" | "pdf" | "video" | "slide" | "tautan";
 

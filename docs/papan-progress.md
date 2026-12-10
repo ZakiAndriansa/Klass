@@ -95,11 +95,11 @@ pengalih, bukan peran `tab`, karena isinya tidak memakai pola fokus tab yang len
 
 ## Keadaan sekarang
 
-Tugas dan status masih hidup di `useState`. Perubahan hilang saat halaman dimuat ulang; catatan di
-bawah papan menyebutkan itu ke pengguna. Tidak ada penyimpanan lokal dan tidak ada API.
+Tugas dan progres tiap anggota sudah tersimpan di database melalui tabel `assignment_progress` (`drizzle/0008_progres_tugas.sql`):
 
-`TODO(api)` di `papan-progress.tsx` menandai tempat penggantian: state awal dari server, lalu setiap
-aksi memanggil endpoint.
+- `PUT /api/v1/subclasses/{subclassId}/assignments/{assignmentId}/progress` — anggota mengubah status pengerjaannya sendiri (`todo` / `doing` / `done`), dengan `userId` selalu diambil dari sesi.
+- `GET /api/v1/classes/{classId}/progress/me` — memuat status pribadi pada papan anggota.
+- `GET /api/v1/classes/{classId}/progress` — memuat rekap per tugas dan daftar progres seluruh anggota aktif untuk **Admin kelas** (semua subkelas) dan **PJ subkelas** (dibatasi pada subkelas yang dipegangnya).
 
 ## Endpoint yang direncanakan
 
