@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import {
   apakahBaru,
   formatTanggal,
@@ -17,7 +19,6 @@ import {
 } from "@/components/features/kelas/kalender-util";
 import type {
   AnggotaItem,
-  BlokirItem,
   HariKelas,
   JadwalItem,
   KelasInfo,
@@ -28,7 +29,7 @@ import type {
 import { listAssignmentsByClass } from "@/server/controllers/assignment";
 import { getClass, listListedClasses } from "@/server/controllers/class";
 import { getMyClassAccess } from "@/server/controllers/class-access";
-import { listClassBans, listClassMembers } from "@/server/controllers/class-member";
+import { listClassMembers } from "@/server/controllers/class-member";
 import { listMaterialsByClass } from "@/server/controllers/material";
 import { getScheduleCalendar, listSchedulesByClass } from "@/server/controllers/schedule";
 import { listPj, listSubclasses } from "@/server/controllers/subclass";
@@ -63,7 +64,6 @@ export type KonteksKelasSiap = {
   rentangKalenderAwal: { from: string; to: string };
   anggota: AnggotaItem[];
   tugas: TugasItem[];
-  blokir: BlokirItem[];
   hariIni: HariKelas;
   sekarangMs: number;
 };
@@ -79,11 +79,11 @@ export type KonteksKelas = KonteksKelasPerluGabung | KonteksKelasSiap;
  * - Kelas terdaftar bukan anggota (bukan superadmin) -> `status: "perlu-gabung"`
  *   supaya halaman bisa menampilkan ajakan gabung langsung (`POST /classes/{id}/join`)
  * - Anggota atau superadmin -> memuat kelas, subkelas, PJ, anggota, materi, jadwal, tugas.
+ *
+ * Dibungkus `React.cache` agar pemanggilan dari `layout.tsx` dan `page.tsx`
+ * dalam satu permintaan server berbagi hasil yang sama tanpa kueri ganda.
  */
-export async function muatKonteksKelas(
-  classId: string,
-  opsi: { muatBlokir?: boolean } = {},
-): Promise<KonteksKelas> {
+export const muatKonteksKelas = cache(async (classId: string): Promise<KonteksKelas> => {
   const user = await requirePageLogin();
   const pengguna: PenggunaHalaman = {
     id: user.id,
@@ -121,7 +121,6 @@ export async function muatKonteksKelas(
     hasilJadwal,
     pertemuanAwal,
     hasilTugas,
-    hasilBlokir,
   ] = await forPage(() =>
     Promise.all([
       getClass(classId),
@@ -131,9 +130,6 @@ export async function muatKonteksKelas(
       listSchedulesByClass(classId, { limit: 100 }),
       getScheduleCalendar(classId, rentangKalenderAwal),
       listAssignmentsByClass(classId, { limit: 100 }),
-      opsi.muatBlokir && akses.role === "admin"
-        ? listClassBans(classId, new URLSearchParams({ limit: "100" }))
-        : Promise.resolve({ items: [] as BlokirItem[], meta: { page: 1, limit: 100, total: 0 } }),
     ]),
   );
 
@@ -306,8 +302,7 @@ export async function muatKonteksKelas(
     rentangKalenderAwal,
     anggota,
     tugas,
-    blokir: hasilBlokir.items,
     hariIni,
     sekarangMs,
   };
-}
+});

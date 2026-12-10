@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DaftarAnggota } from "@/components/features/kelas/daftar-anggota";
-import { GabungKelasTerdaftar } from "@/components/features/kelas/gabung-kelas-terdaftar";
-import { RangkaKelasMemuat } from "@/components/features/kelas/rangka-kelas-memuat";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 
 import { muatKonteksKelas } from "../muat-kelas";
-import { RangkaKelasSesi } from "../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Anggota kelas",
@@ -19,7 +17,15 @@ export const metadata: Metadata = {
  */
 export default function HalamanAnggota({ params }: { params: Promise<{ classId: string }> }) {
   return (
-    <Suspense fallback={<RangkaKelasMemuat />}>
+    <Suspense
+      fallback={
+        <MemuatKlass
+          padat
+          label="Memuat daftar anggota…"
+          catatan="Menyiapkan anggota kelas dan penugasan PJ subkelas."
+        />
+      }
+    >
       <IsiAnggota params={params} />
     </Suspense>
   );
@@ -29,24 +35,10 @@ async function IsiAnggota({ params }: { params: Promise<{ classId: string }> }) 
   const { classId } = await params;
   const konteks = await muatKonteksKelas(classId);
 
-  if (konteks.status === "perlu-gabung") {
-    return (
-      <GabungKelasTerdaftar
-        classId={classId}
-        namaKelas={konteks.namaKelas}
-        terkunci={konteks.akses.readOnly}
-        pengguna={{ name: konteks.pengguna.name, image: konteks.pengguna.image }}
-      />
-    );
-  }
+  if (konteks.status === "perlu-gabung") return null;
 
   return (
-    <RangkaKelasSesi
-      kelas={konteks.kelas}
-      pengguna={konteks.pengguna}
-      akses={konteks.akses}
-      aktif="anggota"
-    >
+    <>
       <header className="kelas-halaman__kepala">
         <p className="kelas-eyebrow">Anggota</p>
         <h2 className="kelas-halaman__judul">Orang-orang di kelas</h2>
@@ -64,6 +56,6 @@ async function IsiAnggota({ params }: { params: Promise<{ classId: string }> }) 
         akses={konteks.akses}
         penggunaId={konteks.pengguna.id}
       />
-    </RangkaKelasSesi>
+    </>
   );
 }

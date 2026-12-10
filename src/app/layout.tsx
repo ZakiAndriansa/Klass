@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
+
+import { BilahNavigasi } from "@/components/shared/bilah-navigasi";
 
 import "./globals.css";
 import "./styles/klass.css";
@@ -70,7 +73,15 @@ const fontVariables = [
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="id" className={fontVariables}>
-      <body className="klass-body">{children}</body>
+      <head>
+        <link rel="preload" as="image" href="/logo/klass-loading.webp" type="image/webp" />
+      </head>
+      <body className="klass-body">
+        <Suspense fallback={null}>
+          <BilahNavigasi />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }

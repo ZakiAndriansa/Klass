@@ -1,0 +1,216 @@
+/* ==========================================================================
+   Component: MemuatKlass & BilahNavigasi
+   Memakai aset pra-render `public/logo/klass-loading.webp` dengan:
+   - Jeda anti-kedip 150ms agar transisi cepat terasa instan
+   - Fallback logo statis saat `prefers-reduced-motion: reduce`
+   - Tombol muat ulang darurat bila pemuatan terlalu lama
+   - Bilah progres tipis 3px di puncak layar saat perpindahan halaman
+   ========================================================================== */
+
+@keyframes memuat-klass-muncul {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ds .memuat-klass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  padding: var(--ds-space-10) var(--ds-space-4);
+  text-align: center;
+}
+
+.ds .memuat-klass--penuh {
+  min-height: 70dvh;
+}
+
+.ds .memuat-klass--padat {
+  min-height: 220px;
+  padding: var(--ds-space-8) var(--ds-space-4);
+}
+
+.ds .memuat-klass__wadah {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-3);
+  opacity: 0;
+  animation: memuat-klass-muncul 220ms var(--ds-ease-standard) 150ms forwards;
+}
+
+.ds .memuat-klass__media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+}
+
+.ds .memuat-klass--padat .memuat-klass__media {
+  width: 76px;
+  height: 76px;
+}
+
+.ds .memuat-klass__animasi {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ds .memuat-klass__statis {
+  display: none;
+  width: 76%;
+  height: auto;
+  object-fit: contain;
+}
+
+.ds .memuat-klass__label {
+  margin: 0;
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-wide);
+  text-transform: uppercase;
+  color: var(--ds-color-ink);
+}
+
+.ds .memuat-klass__status-lambat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
+.ds .memuat-klass__catatan {
+  margin: 0;
+  max-width: 36ch;
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
+  color: var(--ds-color-ink-muted);
+}
+
+.ds .memuat-klass__muat-ulang {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: 6px 14px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-wide);
+  text-transform: uppercase;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  box-shadow: 2px 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+  transition:
+    transform var(--ds-duration-fast) var(--ds-ease-standard),
+    background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .memuat-klass__muat-ulang:hover {
+  background-color: var(--ds-color-primary);
+  transform: translate(-1px, -1px);
+}
+
+.ds .memuat-klass__muat-ulang:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* Bilah progres tipis di puncak layar saat perpindahan halaman --------------- */
+
+.bilah-navigasi {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.bilah-navigasi.is-aktif {
+  opacity: 1;
+}
+
+.bilah-navigasi__isi {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    var(--ds-color-primary-edge) 0%,
+    var(--ds-color-primary) 55%,
+    var(--ds-color-accent-orange) 100%
+  );
+  box-shadow: 0 1px 6px rgba(245, 197, 66, 0.55);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Penanda tab pending lewat `useLinkStatus()` di navigasi kelas ------------- */
+
+@keyframes kelas-nav-denyut {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.ds .kelas-nav__tautan.is-pending {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-folder-bg);
+}
+
+.ds .kelas-nav__titik-pending {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ds-radius-pill);
+  background-color: var(--ds-color-primary-edge);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 120ms ease-out;
+  margin-left: -2px;
+}
+
+.ds .kelas-nav__titik-pending.is-pending {
+  opacity: 1;
+  animation: kelas-nav-denyut 900ms ease-in-out 120ms infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds .memuat-klass__wadah {
+    opacity: 1;
+    animation: none;
+  }
+
+  .ds .memuat-klass__animasi {
+    display: none;
+  }
+
+  .ds .memuat-klass__statis {
+    display: block;
+  }
+
+  .ds .kelas-nav__titik-pending.is-pending {
+    animation: none;
+  }
+}
