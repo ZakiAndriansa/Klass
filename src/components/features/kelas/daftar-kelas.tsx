@@ -226,7 +226,11 @@ export function DaftarKelas({
                 dimasuki langsung.
               </p>
               <div className="kelas-aksi-baris">
-                <TombolKertas variant="primary" size="sm" onClick={() => setDialogKodeTerbuka(true)}>
+                <TombolKertas
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setDialogKodeTerbuka(true)}
+                >
                   Gabung pakai kode
                 </TombolKertas>
                 <TombolKertas variant="secondary" size="sm" onClick={() => setTab("jelajah")}>

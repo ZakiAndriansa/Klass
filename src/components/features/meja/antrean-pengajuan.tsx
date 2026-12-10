@@ -247,7 +247,9 @@ export function AntreanPengajuan({
                 </div>
                 <div>
                   <dt>Batas anggota</dt>
-                  <dd>{baris.memberLimit !== null ? `${baris.memberLimit} orang` : "Tanpa batas"}</dd>
+                  <dd>
+                    {baris.memberLimit !== null ? `${baris.memberLimit} orang` : "Tanpa batas"}
+                  </dd>
                 </div>
                 {baris.inviteCode ? (
                   <div>
@@ -412,7 +414,8 @@ export function AntreanPengajuan({
           <div className="loket-dialog-form">
             <p className="loket-dialog__ket">
               Kelas <strong>{targetHapus.name}</strong> beserta seluruh subkelas, materi, foto,
-              jadwal, tugas, dan daftar anggotanya akan dihapus permanen dan tidak bisa dikembalikan.
+              jadwal, tugas, dan daftar anggotanya akan dihapus permanen dan tidak bisa
+              dikembalikan.
             </p>
             {galatHapus ? <FieldError>{galatHapus}</FieldError> : null}
             <div className="modal__footer meja-dialog-aksi">

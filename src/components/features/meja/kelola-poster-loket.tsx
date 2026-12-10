@@ -256,7 +256,8 @@ export function KelolaPosterLoket({ poster }: { poster: PosterDto[] }) {
         {hapusTarget ? (
           <div className="loket-dialog-form">
             <p className="loket-dialog__ket">
-              Poster <strong>{hapusTarget.title}</strong> akan dihapus permanen dari papan pengumuman.
+              Poster <strong>{hapusTarget.title}</strong> akan dihapus permanen dari papan
+              pengumuman.
             </p>
             {galatHapus ? <FieldError>{galatHapus}</FieldError> : null}
             <div className="modal__footer meja-dialog-aksi">

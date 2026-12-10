@@ -58,8 +58,7 @@ export function RangkaKelas({
 }) {
   const hak = hakKelas(akses ?? null);
   const tampilPengaturan = akses?.role === "admin" || isSuperadmin;
-  const teksPeran =
-    !hak.sudahAnggota && isSuperadmin ? "Superadmin" : labelPeran(akses ?? null);
+  const teksPeran = !hak.sudahAnggota && isSuperadmin ? "Superadmin" : labelPeran(akses ?? null);
   const punyaLatar = Boolean(kelas.style?.backgroundUrl);
 
   return (

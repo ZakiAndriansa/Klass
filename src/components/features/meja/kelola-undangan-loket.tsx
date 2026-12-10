@@ -179,11 +179,7 @@ function FormUndangAdmin({
     <form className="loket-dialog-form" onSubmit={kirim}>
       <Field>
         <FieldLabel htmlFor="undang-kelas">Kelas aktif</FieldLabel>
-        <FieldSelect
-          id="undang-kelas"
-          value={classId}
-          onChange={(e) => setClassId(e.target.value)}
-        >
+        <FieldSelect id="undang-kelas" value={classId} onChange={(e) => setClassId(e.target.value)}>
           {kelasAktif.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}

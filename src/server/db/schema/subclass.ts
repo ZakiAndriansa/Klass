@@ -340,6 +340,8 @@ export const assignmentsRelations = relations(assignments, ({ one, many }) => ({
   }),
 
   reminders: many(assignmentReminders),
+
+  progress: many(assignmentProgress),
 }));
 
 export const assignmentReminders = mysqlTable(
@@ -377,5 +379,49 @@ export const assignmentRemindersRelations = relations(assignmentReminders, ({ on
   assignment: one(assignments, {
     fields: [assignmentReminders.assignmentId],
     references: [assignments.id],
+  }),
+}));
+
+/**
+ * Status pengerjaan tugas milik tiap anggota kelas (`todo`, `doing`, `done`).
+ * Tugas yang belum memiliki baris untuk seorang anggota otomatis dianggap `todo`.
+ */
+export const assignmentProgress = mysqlTable(
+  "assignment_progress",
+  {
+    assignmentId: varchar("assignment_id", { length: 36 })
+      .notNull()
+      .references(() => assignments.id, {
+        onDelete: "cascade",
+      }),
+
+    userId: varchar("user_id", { length: 36 })
+      .notNull()
+      .references(() => users.id, {
+        onDelete: "restrict",
+      }),
+
+    status: mysqlEnum("status", ["todo", "doing", "done"]).notNull().default("todo"),
+
+    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.assignmentId, table.userId],
+    }),
+
+    index("assignment_progress_user_id_idx").on(table.userId),
+  ],
+);
+
+export const assignmentProgressRelations = relations(assignmentProgress, ({ one }) => ({
+  assignment: one(assignments, {
+    fields: [assignmentProgress.assignmentId],
+    references: [assignments.id],
+  }),
+
+  user: one(users, {
+    fields: [assignmentProgress.userId],
+    references: [users.id],
   }),
 }));

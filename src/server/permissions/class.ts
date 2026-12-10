@@ -44,6 +44,9 @@ export type PermissionOptions = { allowArchived?: boolean };
 const MESSAGE_NOT_FOUND = "Kelas tidak ditemukan.";
 const MESSAGE_NOT_ADMIN = "Hanya admin kelas yang boleh melakukan ini.";
 const MESSAGE_NOT_MANAGER = "Hanya admin kelas atau PJ subkelas ini yang boleh melakukan ini.";
+const MESSAGE_NOT_PARTICIPANT = "Hanya anggota kelas ini yang dapat memperbarui progres tugas.";
+const MESSAGE_NOT_PROGRESS_VIEWER =
+  "Hanya admin kelas atau PJ subkelas yang boleh melihat progres anggota.";
 
 /**
  * Siapa pengguna ini di kelas tersebut. Tidak menolak yang bukan anggota;
@@ -152,6 +155,66 @@ export async function requireSubclassAdmin(subclassId: string, opsi: PermissionO
 export async function requireSubclassMember(subclassId: string) {
   const { akses, subkelas } = await loadSubclassAccess(subclassId);
   return { ...akses, subclass: subkelas };
+}
+
+/**
+ * Boleh MEMPERBARUI progres pribadinya di satu subkelas: harus anggota asli
+ * kelas (bukan superadmin yang bukan anggota), dan kelas belum diarsipkan.
+ */
+export async function requireSubclassParticipant(subclassId: string, opsi: PermissionOptions = {}) {
+  const { akses, subkelas } = await loadSubclassAccess(subclassId);
+
+  if (akses.role === null) {
+    throw new ForbiddenError(MESSAGE_NOT_PARTICIPANT);
+  }
+  ensureEditable(akses.classData, opsi);
+
+  return { ...akses, role: akses.role, subclass: subkelas };
+}
+
+/**
+ * Boleh MELIHAT rekap progres anggota satu kelas:
+ * - Admin kelas: boleh melihat semua subkelas (`managedSubclassIds: null`).
+ * - PJ subkelas: hanya boleh melihat subkelas yang ia pegang (`managedSubclassIds: string[]`).
+ * - Bila `subclassId` diminta di luar cakupan PJ, ditolak 403.
+ *
+ * Bawaannya kelas arsip tetap boleh dibaca (`allowArchived: true`).
+ */
+export async function requireClassProgressViewer(
+  classId: string,
+  opsi: PermissionOptions & { subclassId?: string } = {},
+) {
+  const { allowArchived = true, subclassId } = opsi;
+  const akses = await loadAccess(classId);
+
+  if (akses.role === null) {
+    if (akses.user.isSuperadmin) throw new ForbiddenError(MESSAGE_NOT_PROGRESS_VIEWER);
+    rejectOutsider(akses.classData);
+  }
+
+  if (akses.role === "admin") {
+    ensureEditable(akses.classData, { allowArchived });
+    return {
+      ...akses,
+      role: "admin" as const,
+      managedSubclassIds: null as string[] | null,
+    };
+  }
+
+  const pjSubclassIds = await subclassModel.listIdsByPj(classId, akses.user.id);
+  if (pjSubclassIds.length === 0) {
+    throw new ForbiddenError(MESSAGE_NOT_PROGRESS_VIEWER);
+  }
+  if (subclassId && !pjSubclassIds.includes(subclassId)) {
+    throw new ForbiddenError(MESSAGE_NOT_MANAGER);
+  }
+  ensureEditable(akses.classData, { allowArchived });
+
+  return {
+    ...akses,
+    role: "member" as const,
+    managedSubclassIds: pjSubclassIds as string[] | null,
+  };
 }
 
 async function loadSubclassAccess(subclassId: string) {

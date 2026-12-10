@@ -134,11 +134,7 @@ export function IsiMateri({
           <section className="kelas-artikel__bagian" aria-label="Lampiran foto materi">
             <figure className="kelas-materi-foto-wadah">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={materi.fotoUrl}
-                alt={materi.title}
-                className="kelas-materi-foto"
-              />
+              <img src={materi.fotoUrl} alt={materi.title} className="kelas-materi-foto" />
               <figcaption className="kelas-materi-foto__ket">
                 <span>
                   {materi.fileName ?? "Foto materi"}
@@ -255,8 +251,8 @@ export function IsiMateri({
         <section className="kelas-panel kelas-panel--rapat kelas-panel--bantuan">
           <h3 className="kelas-panel__judul kelas-panel__judul--kecil">Butuh bantuan?</h3>
           <p>
-            Tanyakan di sesi kelas atau hubungi PJ {materi.subclassName}. Jadwal mingguan tersedia di
-            halaman jadwal.
+            Tanyakan di sesi kelas atau hubungi PJ {materi.subclassName}. Jadwal mingguan tersedia
+            di halaman jadwal.
           </p>
           <Link className="kelas-tautan-kecil" href={`/classes/${kelas.id}/schedule`}>
             Lihat jadwal kelas

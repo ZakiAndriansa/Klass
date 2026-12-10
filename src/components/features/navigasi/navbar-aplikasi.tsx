@@ -193,10 +193,7 @@ function MenuGabungAjukan() {
         judul="Gabung kelas dengan kode"
       >
         {dialogAktif === "gabung" ? (
-          <FormMasukKelas
-            idAwal="navbar-gabung"
-            saatBerhasil={() => setDialogAktif(null)}
-          />
+          <FormMasukKelas idAwal="navbar-gabung" saatBerhasil={() => setDialogAktif(null)} />
         ) : null}
       </Dialog>
 

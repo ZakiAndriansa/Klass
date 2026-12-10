@@ -39,7 +39,11 @@ export function AksiKodeUndangan({ kodeUndangan }: { kodeUndangan: string | null
     <>
       <div className="kelas-kode__aksi">
         <TombolKertas variant="secondary" size="sm" onClick={() => void salin()}>
-          {tersalin ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+          {tersalin ? (
+            <Check size={13} aria-hidden="true" />
+          ) : (
+            <Copy size={13} aria-hidden="true" />
+          )}
           {tersalin ? "Tersalin" : "Salin"}
         </TombolKertas>
       </div>
@@ -56,13 +60,7 @@ export function AksiKodeUndangan({ kodeUndangan }: { kodeUndangan: string | null
  * Seluruh pengaturan admin (nama, kode baru, tema, mata kuliah, PJ, arsip)
  * kini dipusatkan di tab Pengaturan (`/classes/[classId]/settings`).
  */
-export function AksiKelas({
-  kelas,
-  akses,
-}: {
-  kelas: KelasInfo;
-  akses: AksesKelas;
-}) {
+export function AksiKelas({ kelas, akses }: { kelas: KelasInfo; akses: AksesKelas }) {
   const router = useRouter();
   const hak = hakKelas(akses);
   const { daftar, tutup } = useToast();

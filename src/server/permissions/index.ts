@@ -10,9 +10,11 @@ export {
   readClassAccess,
   requireClassAdmin,
   requireClassMember,
+  requireClassProgressViewer,
   requireSubclassAdmin,
   requireSubclassManager,
   requireSubclassMember,
+  requireSubclassParticipant,
   type ClassAccess,
   type PermissionOptions,
 } from "./class";

@@ -13,7 +13,8 @@ import { RangkaKelasSesi } from "../../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Detail materi",
-  description: "Pratinjau foto atau tautan materi kelas beserta materi terkait di subkelas yang sama.",
+  description:
+    "Pratinjau foto atau tautan materi kelas beserta materi terkait di subkelas yang sama.",
 };
 
 /**

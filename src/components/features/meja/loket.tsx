@@ -37,12 +37,7 @@ export function Loket({ data }: { data: LoketData }) {
           </div>
 
           <ul className="loket-kondisi">
-            <li
-              className={cn(
-                "loket-kondisi__baris",
-                !data.kondisi.databaseSehat && "is-gagal",
-              )}
-            >
+            <li className={cn("loket-kondisi__baris", !data.kondisi.databaseSehat && "is-gagal")}>
               <Database size={14} strokeWidth={2.2} aria-hidden="true" />
               <span className="loket-kondisi__teks">
                 Database {data.kondisi.databaseSehat ? "terhubung" : "terputus"}

@@ -287,10 +287,7 @@ export function KalenderKelas({
                           </span>
                         ) : (
                           <span
-                            className={cn(
-                              "kelas-lencana",
-                              kelasLencanaStatusJadwal[item.status],
-                            )}
+                            className={cn("kelas-lencana", kelasLencanaStatusJadwal[item.status])}
                           >
                             <IkonStatus status={item.status} />
                             {labelStatusJadwal[item.status]}

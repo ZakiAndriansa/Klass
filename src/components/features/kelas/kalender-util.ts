@@ -98,7 +98,10 @@ export function daftarHariMinggu(acuan: TanggalYmd): TanggalYmd[] {
 }
 
 /** Membangun sel kalender bulanan (mulai Senin, kelipatan 7 hari). */
-export function bangunSelBulan(tahun: number, bulan: number): (TanggalYmd & { bulanIni: boolean })[] {
+export function bangunSelBulan(
+  tahun: number,
+  bulan: number,
+): (TanggalYmd & { bulanIni: boolean })[] {
   const awalBulan: TanggalYmd = { tahun, bulan, tanggal: 1 };
   const offsetMulai = weekdayDariYmd(awalBulan) - 1; // 0..6
   const hariDiBulan = new Date(Date.UTC(tahun, bulan + 1, 0)).getUTCDate();

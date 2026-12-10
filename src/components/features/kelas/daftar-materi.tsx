@@ -33,24 +33,13 @@ import { TombolKertas } from "@/components/shared/tombol-kertas";
 import { api, ApiError } from "@/lib/api-client";
 import { bolehKelolaSubkelas, type AksesKelas } from "@/lib/akses-kelas";
 import { cn } from "@/lib/utils";
-import {
-  ALLOWED_PHOTO_TYPES,
-  MAX_PHOTO_SIZE,
-  type MaterialDto,
-} from "@/types/api/material";
+import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_SIZE, type MaterialDto } from "@/types/api/material";
 
 import { formatUkuranBerkas, gayaWarnaSubkelas, pesanField } from "./bantuan";
 import { IkonMateri, labelJenisMateri } from "./ikon-materi";
 import type { JenisMateri, MateriItem, SubkelasItem } from "./tipe";
 
-const semuaJenis: (JenisMateri | "Semua")[] = [
-  "Semua",
-  "foto",
-  "pdf",
-  "video",
-  "slide",
-  "tautan",
-];
+const semuaJenis: (JenisMateri | "Semua")[] = ["Semua", "foto", "pdf", "video", "slide", "tautan"];
 
 /**
  * Halaman Materi berbasis folder subkelas:
@@ -100,7 +89,7 @@ export function DaftarMateri({
   }, [materi]);
 
   const subkelasAktif = useMemo(
-    () => (subkelasTerpilihId ? subkelas.find((s) => s.id === subkelasTerpilihId) ?? null : null),
+    () => (subkelasTerpilihId ? (subkelas.find((s) => s.id === subkelasTerpilihId) ?? null) : null),
     [subkelas, subkelasTerpilihId],
   );
 
@@ -198,7 +187,10 @@ export function DaftarMateri({
               : "Admin kelas belum menambahkan subkelas / mata kuliah."}
           </p>
           {akses.role === "admin" && !akses.readOnly ? (
-            <Link className="btn btn--primary btn--sm" href={`/classes/${kelasId}/settings#subkelas`}>
+            <Link
+              className="btn btn--primary btn--sm"
+              href={`/classes/${kelasId}/settings#subkelas`}
+            >
               Buka Pengaturan kelas
             </Link>
           ) : null}
@@ -289,7 +281,9 @@ export function DaftarMateri({
                       <span className="kelas-lencana kelas-lencana--netral">
                         {daftar.length} materi
                       </span>
-                      {adaBaru ? <span className="kelas-lencana kelas-lencana--baru">Baru</span> : null}
+                      {adaBaru ? (
+                        <span className="kelas-lencana kelas-lencana--baru">Baru</span>
+                      ) : null}
                       <ChevronRight
                         size={17}
                         aria-hidden="true"
@@ -333,17 +327,17 @@ export function DaftarMateri({
         /* Tahap 2: Isi Materi Subkelas Terpilih */
         <>
           <div className="kelas-folder-nav">
-            <button
-              type="button"
-              className="kelas-crumb-btn"
-              onClick={kembaliKeSemuaSubkelas}
-            >
+            <button type="button" className="kelas-crumb-btn" onClick={kembaliKeSemuaSubkelas}>
               <ArrowLeft size={15} aria-hidden="true" />
               Semua subkelas
             </button>
 
             {subkelas.length > 1 ? (
-              <div className="kelas-folder-switcher" role="group" aria-label="Pindah cepat subkelas">
+              <div
+                className="kelas-folder-switcher"
+                role="group"
+                aria-label="Pindah cepat subkelas"
+              >
                 {subkelas.map((sub) => (
                   <button
                     key={sub.id}
@@ -488,7 +482,9 @@ export function DaftarMateri({
                       <span className="kelas-lencana kelas-lencana--netral">
                         {labelJenisMateri[item.jenis]}
                       </span>
-                      {item.baru ? <span className="kelas-lencana kelas-lencana--baru">Baru</span> : null}
+                      {item.baru ? (
+                        <span className="kelas-lencana kelas-lencana--baru">Baru</span>
+                      ) : null}
 
                       <div className="kelas-materi-kartu__kanan">
                         {bolehHapus ? (

@@ -26,13 +26,7 @@ import { cn } from "@/lib/utils";
  * Simbol layanan untuk chip tautan ringkas (`[Simbol] Google Drive`,
  * `[Simbol] YouTube`, `[Simbol] Zoom`, `[Simbol] Figma`, dll.).
  */
-export function IkonLayananTautan({
-  kode,
-  size = 15,
-}: {
-  kode: KodeLayananTautan;
-  size?: number;
-}) {
+export function IkonLayananTautan({ kode, size = 15 }: { kode: KodeLayananTautan; size?: number }) {
   switch (kode) {
     case "google-drive":
       return (
@@ -54,15 +48,7 @@ export function IkonLayananTautan({
     case "youtube":
       return (
         <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden="true">
-          <rect
-            x="2.5"
-            y="5"
-            width="19"
-            height="14"
-            rx="4"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
+          <rect x="2.5" y="5" width="19" height="14" rx="4" stroke="currentColor" strokeWidth="2" />
           <path d="m10 9 5.5 3-5.5 3V9Z" fill="currentColor" />
         </svg>
       );

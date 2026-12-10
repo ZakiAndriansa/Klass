@@ -35,8 +35,7 @@ export type InfoTautan = {
 };
 
 export type SegmenTeksTautan =
-  | { tipe: "teks"; teks: string }
-  | { tipe: "tautan"; info: InfoTautan };
+  { tipe: "teks"; teks: string } | { tipe: "tautan"; info: InfoTautan };
 
 function cocokHost(host: string, target: string): boolean {
   return host === target || host.endsWith(`.${target}`);

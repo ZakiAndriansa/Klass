@@ -53,8 +53,7 @@ export function MiniKalenderBulan({
   );
 
   const sedangHariIni = dipilihKunci === hariIniKunci;
-  const diBulanIni =
-    bulanTampil.tahun === hariIni.tahun && bulanTampil.bulan === hariIni.bulan;
+  const diBulanIni = bulanTampil.tahun === hariIni.tahun && bulanTampil.bulan === hariIni.bulan;
 
   return (
     <div
@@ -68,11 +67,7 @@ export function MiniKalenderBulan({
         </strong>
         <div className="kelas-kal-mini__nav">
           {!sedangHariIni || !diBulanIni ? (
-            <button
-              type="button"
-              className="kelas-kal-mini__hari-ini"
-              onClick={saatKembaliHariIni}
-            >
+            <button type="button" className="kelas-kal-mini__hari-ini" onClick={saatKembaliHariIni}>
               Hari ini
             </button>
           ) : null}

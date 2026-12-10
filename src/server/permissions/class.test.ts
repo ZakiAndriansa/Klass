@@ -9,9 +9,11 @@ import {
   readClassAccess,
   requireClassAdmin,
   requireClassMember,
+  requireClassProgressViewer,
   requireSubclassAdmin,
   requireSubclassManager,
   requireSubclassMember,
+  requireSubclassParticipant,
 } from "./class";
 
 /**
@@ -297,6 +299,79 @@ describe("requireSubclassMember (melihat isi subkelas)", () => {
   ])("%s -> %i", async (peran, harapan) => {
     sebagai(peran);
     expect(await status(() => requireSubclassMember("sub-a"))).toBe(harapan);
+  });
+});
+
+describe("requireSubclassParticipant (memperbarui progres tugas pribadi)", () => {
+  it.each<[Peran | "tanpaLogin", number]>([
+    ["tanpaLogin", 401],
+    ["superadmin", 403],
+    ["admin", 200],
+    ["pj", 200],
+    ["pjLain", 200],
+    ["anggota", 200],
+    ["orangLuar", 403],
+  ])("%s -> %i", async (peran, harapan) => {
+    sebagai(peran);
+    expect(await status(() => requireSubclassParticipant("sub-a"))).toBe(harapan);
+  });
+
+  it("menolak memperbarui progres di kelas yang diarsipkan dengan 409", async () => {
+    sebagai("anggota", { status: "archived" });
+    expect(await status(() => requireSubclassParticipant("sub-a"))).toBe(409);
+  });
+
+  it("orang luar kelas tidak terdaftar dijawab 404", async () => {
+    sebagai("orangLuar", { isListed: false });
+    expect(await status(() => requireSubclassParticipant("sub-a"))).toBe(404);
+  });
+});
+
+describe("requireClassProgressViewer (melihat rekap progres anggota)", () => {
+  it.each<[Peran | "tanpaLogin", number]>([
+    ["tanpaLogin", 401],
+    ["superadmin", 403],
+    ["admin", 200],
+    ["pj", 200],
+    ["pjLain", 200],
+    ["anggota", 403],
+    ["orangLuar", 403],
+  ])("%s -> %i", async (peran, harapan) => {
+    sebagai(peran);
+    expect(await status(() => requireClassProgressViewer("kelas-a"))).toBe(harapan);
+  });
+
+  it("admin kelas mendapat cakupan seluruh subkelas (managedSubclassIds: null)", async () => {
+    sebagai("admin");
+    await expect(requireClassProgressViewer("kelas-a")).resolves.toMatchObject({
+      role: "admin",
+      managedSubclassIds: null,
+    });
+  });
+
+  it("PJ hanya mendapat daftar subkelas yang dipegangnya", async () => {
+    sebagai("pj");
+    await expect(requireClassProgressViewer("kelas-a")).resolves.toMatchObject({
+      role: "member",
+      managedSubclassIds: ["sub-a"],
+    });
+  });
+
+  it("PJ ditolak 403 bila meminta filter subkelas yang bukan tanggung jawabnya", async () => {
+    sebagai("pj");
+    expect(await status(() => requireClassProgressViewer("kelas-a", { subclassId: "sub-b" }))).toBe(
+      403,
+    );
+  });
+
+  it("kelas yang diarsipkan tetap boleh dibaca progresnya oleh admin dan PJ", async () => {
+    sebagai("pj", { status: "archived" });
+    expect(await status(() => requireClassProgressViewer("kelas-a"))).toBe(200);
+  });
+
+  it("orang luar kelas tidak terdaftar dijawab 404", async () => {
+    sebagai("orangLuar", { isListed: false });
+    expect(await status(() => requireClassProgressViewer("kelas-a"))).toBe(404);
   });
 });
 

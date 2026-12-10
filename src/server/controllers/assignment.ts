@@ -5,19 +5,30 @@ import { assignmentModel } from "@/server/models/assignment";
 import { paginationSchema, type ListMeta } from "@/types/api/common";
 import {
   requireClassMember,
+  requireClassProgressViewer,
   requireSubclassManager,
   requireSubclassMember,
+  requireSubclassParticipant,
 } from "@/server/permissions";
 import {
+  classProgressQuerySchema,
   createAssignmentSchema,
+  updateAssignmentProgressSchema,
   updateAssignmentSchema,
   type AssignmentDetailDto,
   type AssignmentDto,
+  type AssignmentProgressDto,
+  type AssignmentProgressStatus,
   type AssignmentReminderDto,
+  type ClassProgressDto,
+  type MyClassProgressDto,
 } from "@/types/api/assignment";
 
 type AssignmentRow = NonNullable<Awaited<ReturnType<typeof assignmentModel.findById>>>;
 type AssignmentReminderRow = Awaited<ReturnType<typeof assignmentModel.listReminders>>[number];
+type AssignmentProgressRow = NonNullable<
+  Awaited<ReturnType<typeof assignmentModel.upsertProgress>>
+>;
 
 function toAssignmentDto(row: AssignmentRow): AssignmentDto {
   return {
@@ -49,6 +60,15 @@ function toAssignmentDetailDto(
   return {
     ...toAssignmentDto(row),
     reminders: reminders.map(toAssignmentReminderDto),
+  };
+}
+
+function toAssignmentProgressDto(row: AssignmentProgressRow): AssignmentProgressDto {
+  return {
+    assignmentId: row.assignmentId,
+    userId: row.userId,
+    status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -207,5 +227,112 @@ export async function listAssignmentsByClass(
       limit,
       total: hasil.total,
     },
+  };
+}
+
+/**
+ * Memperbarui status pengerjaan tugas milik pengguna yang sedang login (`todo`, `doing`, `done`).
+ * `userId` selalu diambil dari sesi sehingga anggota tidak bisa mengubah progres orang lain.
+ * Siapa yang boleh: Anggota kelas aktif tersebut (bukan superadmin non-anggota, bukan kelas arsip).
+ */
+export async function updateMyAssignmentProgress(
+  subclassId: string,
+  assignmentId: string,
+  bodyInput: unknown,
+): Promise<AssignmentProgressDto> {
+  const { status } = updateAssignmentProgressSchema.parse(bodyInput);
+  const { user, subclass } = await requireSubclassParticipant(subclassId);
+
+  const baris = await assignmentModel.upsertProgress(
+    subclass.classId,
+    subclassId,
+    assignmentId,
+    user.id,
+    status,
+  );
+  if (!baris) {
+    throw new NotFoundError("Tugas tidak ditemukan.");
+  }
+
+  return toAssignmentProgressDto(baris);
+}
+
+/**
+ * Mengambil seluruh status pengerjaan tugas milik pengguna yang sedang login di satu kelas.
+ * Siapa yang boleh: Anggota kelas tersebut atau Superadmin (superadmin non-anggota mendapat daftar kosong).
+ */
+export async function getMyClassProgress(classId: string): Promise<MyClassProgressDto> {
+  const { user, role } = await requireClassMember(classId);
+  if (role === null) {
+    return { items: [] };
+  }
+
+  const baris = await assignmentModel.listMyProgressByClass(classId, user.id);
+  return {
+    items: baris.map(toAssignmentProgressDto),
+  };
+}
+
+/**
+ * Mengambil rekap progres tugas seluruh anggota aktif satu kelas.
+ * - Admin kelas: melihat seluruh subkelas di kelas tersebut (bisa disaring lewat `subclassId`).
+ * - PJ subkelas: hanya melihat subkelas yang ia pegang.
+ * Siapa yang boleh: Admin kelas atau PJ subkelas (termasuk pada kelas yang sudah diarsipkan).
+ */
+export async function getClassProgress(
+  classId: string,
+  queryInput: unknown = {},
+): Promise<ClassProgressDto> {
+  const { subclassId } = classProgressQuerySchema.parse(queryInput);
+  const { managedSubclassIds } = await requireClassProgressViewer(classId, { subclassId });
+
+  const filterSubkelas = subclassId ? [subclassId] : (managedSubclassIds ?? undefined);
+  const {
+    assignments: daftarTugas,
+    members: daftarAnggota,
+    progress: daftarProgres,
+  } = await assignmentModel.listClassProgress(classId, filterSubkelas);
+
+  const petaStatusPerAnggota = new Map<string, Record<string, AssignmentProgressStatus>>();
+  const hitunganPerTugas = new Map<string, { doing: number; done: number }>();
+
+  for (const baris of daftarProgres) {
+    const petaUser = petaStatusPerAnggota.get(baris.userId) ?? {};
+    petaUser[baris.assignmentId] = baris.status;
+    petaStatusPerAnggota.set(baris.userId, petaUser);
+
+    if (baris.status === "doing" || baris.status === "done") {
+      const hitung = hitunganPerTugas.get(baris.assignmentId) ?? { doing: 0, done: 0 };
+      hitung[baris.status] += 1;
+      hitunganPerTugas.set(baris.assignmentId, hitung);
+    }
+  }
+
+  const jumlahAnggota = daftarAnggota.length;
+
+  return {
+    managedSubclassIds,
+    assignments: daftarTugas.map((tugas) => {
+      const hitung = hitunganPerTugas.get(tugas.id) ?? { doing: 0, done: 0 };
+      const todo = Math.max(0, jumlahAnggota - hitung.doing - hitung.done);
+      return {
+        id: tugas.id,
+        subclassId: tugas.subclassId,
+        title: tugas.title,
+        dueAt: tugas.dueAt.toISOString(),
+        counts: {
+          todo,
+          doing: hitung.doing,
+          done: hitung.done,
+        },
+      };
+    }),
+    members: daftarAnggota.map((anggota) => ({
+      userId: anggota.userId,
+      name: anggota.name,
+      image: anggota.image,
+      role: anggota.role,
+      statuses: petaStatusPerAnggota.get(anggota.userId) ?? {},
+    })),
   };
 }

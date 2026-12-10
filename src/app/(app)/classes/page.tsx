@@ -14,7 +14,8 @@ import { forPage } from "@/server/permissions";
 
 export const metadata: Metadata = {
   title: "Kelas saya",
-  description: "Daftar kelas yang diikuti, pencarian kelas terdaftar, dan gabung lewat kode undangan.",
+  description:
+    "Daftar kelas yang diikuti, pencarian kelas terdaftar, dan gabung lewat kode undangan.",
 };
 
 /**

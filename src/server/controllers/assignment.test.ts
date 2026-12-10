@@ -11,8 +11,10 @@ import {
 import { assignmentModel } from "@/server/models/assignment";
 import {
   requireClassMember,
+  requireClassProgressViewer,
   requireSubclassManager,
   requireSubclassMember,
+  requireSubclassParticipant,
 } from "@/server/permissions";
 
 import {
@@ -22,6 +24,9 @@ import {
   listAssignments,
   getAssignment,
   listAssignmentsByClass,
+  updateMyAssignmentProgress,
+  getMyClassProgress,
+  getClassProgress,
 } from "@/server/controllers/assignment";
 
 // Mocking model Fadlan
@@ -34,14 +39,19 @@ vi.mock("@/server/models/assignment", () => ({
     listBySubclass: vi.fn(),
     listByClass: vi.fn(),
     listReminders: vi.fn(),
+    upsertProgress: vi.fn(),
+    listMyProgressByClass: vi.fn(),
+    listClassProgress: vi.fn(),
   },
 }));
 
 // Mocking lapisan izin Zaki
 vi.mock("@/server/permissions", () => ({
   requireClassMember: vi.fn(),
+  requireClassProgressViewer: vi.fn(),
   requireSubclassManager: vi.fn(),
   requireSubclassMember: vi.fn(),
+  requireSubclassParticipant: vi.fn(),
 }));
 
 type AksesPengelola = Awaited<ReturnType<typeof requireSubclassManager>>;
@@ -659,5 +669,167 @@ describe("tugas controller - listAssignmentsByClass", () => {
     await expect(listAssignmentsByClass("kelas-abc", { page: "0" })).rejects.toThrow(ZodError);
     expect(requireClassMember).not.toHaveBeenCalled();
     expect(assignmentModel.listByClass).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - updateMyAssignmentProgress", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("berhasil memperbarui status progres tugas milik sendiri", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireSubclassParticipant).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.upsertProgress).mockResolvedValue({
+      assignmentId: "tugas-1",
+      userId: "user-pj",
+      status: "done",
+      updatedAt: sekarang,
+    });
+
+    const hasil = await updateMyAssignmentProgress("sub-1", "tugas-1", { status: "done" });
+
+    expect(requireSubclassParticipant).toHaveBeenCalledWith("sub-1");
+    expect(assignmentModel.upsertProgress).toHaveBeenCalledWith(
+      "kelas-abc",
+      "sub-1",
+      "tugas-1",
+      "user-pj",
+      "done",
+    );
+    expect(hasil).toEqual({
+      assignmentId: "tugas-1",
+      userId: "user-pj",
+      status: "done",
+      updatedAt: sekarang.toISOString(),
+    });
+  });
+
+  it("menolak status tidak valid dengan ZodError sebelum cek izin", async () => {
+    await expect(
+      updateMyAssignmentProgress("sub-1", "tugas-1", { status: "selesai" }),
+    ).rejects.toThrow(ZodError);
+    expect(requireSubclassParticipant).not.toHaveBeenCalled();
+  });
+
+  it("menolak bila pemanggil bukan anggota aktif atau kelas arsip", async () => {
+    vi.mocked(requireSubclassParticipant).mockRejectedValue(
+      new ConflictError("Kelas ini sudah diarsipkan, jadi isinya tidak bisa diubah."),
+    );
+
+    await expect(
+      updateMyAssignmentProgress("sub-1", "tugas-1", { status: "doing" }),
+    ).rejects.toThrow(ConflictError);
+  });
+
+  it("melempar NotFoundError bila tugas tidak ditemukan di subkelas tersebut", async () => {
+    vi.mocked(requireSubclassParticipant).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.upsertProgress).mockResolvedValue(null);
+
+    await expect(
+      updateMyAssignmentProgress("sub-1", "tugas-hilang", { status: "doing" }),
+    ).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe("tugas controller - getMyClassProgress", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("mengembalikan progres milik anggota", async () => {
+    const sekarang = new Date();
+    vi.mocked(requireClassMember).mockResolvedValue(mockAksesPj as never);
+    vi.mocked(assignmentModel.listMyProgressByClass).mockResolvedValue([
+      { assignmentId: "tugas-1", userId: "user-pj", status: "doing", updatedAt: sekarang },
+    ]);
+
+    const hasil = await getMyClassProgress("kelas-abc");
+
+    expect(assignmentModel.listMyProgressByClass).toHaveBeenCalledWith("kelas-abc", "user-pj");
+    expect(hasil.items).toEqual([
+      {
+        assignmentId: "tugas-1",
+        userId: "user-pj",
+        status: "doing",
+        updatedAt: sekarang.toISOString(),
+      },
+    ]);
+  });
+
+  it("mengembalikan daftar kosong untuk superadmin yang bukan anggota kelas", async () => {
+    vi.mocked(requireClassMember).mockResolvedValue({
+      ...mockAksesPj,
+      role: null,
+    } as never);
+
+    const hasil = await getMyClassProgress("kelas-abc");
+
+    expect(hasil).toEqual({ items: [] });
+    expect(assignmentModel.listMyProgressByClass).not.toHaveBeenCalled();
+  });
+});
+
+describe("tugas controller - getClassProgress", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("menghitung rekap todo/doing/done dan peta status per anggota untuk PJ subkelas", async () => {
+    vi.mocked(requireClassProgressViewer).mockResolvedValue({
+      ...mockAksesPj,
+      managedSubclassIds: ["sub-1"],
+    } as never);
+    vi.mocked(assignmentModel.listClassProgress).mockResolvedValue({
+      assignments: [{ id: "tugas-1", subclassId: "sub-1", title: "Makalah", dueAt }],
+      members: [
+        { userId: "u-1", name: "Ani", image: null, role: "admin" },
+        { userId: "u-2", name: "Budi", image: null, role: "member" },
+        { userId: "u-3", name: "Citra", image: null, role: "member" },
+      ],
+      progress: [
+        { assignmentId: "tugas-1", userId: "u-1", status: "done" },
+        { assignmentId: "tugas-1", userId: "u-2", status: "doing" },
+      ],
+    });
+
+    const hasil = await getClassProgress("kelas-abc");
+
+    expect(requireClassProgressViewer).toHaveBeenCalledWith("kelas-abc", {
+      subclassId: undefined,
+    });
+    expect(assignmentModel.listClassProgress).toHaveBeenCalledWith("kelas-abc", ["sub-1"]);
+    expect(hasil).toEqual({
+      managedSubclassIds: ["sub-1"],
+      assignments: [
+        {
+          id: "tugas-1",
+          subclassId: "sub-1",
+          title: "Makalah",
+          dueAt: dueAt.toISOString(),
+          counts: { todo: 1, doing: 1, done: 1 },
+        },
+      ],
+      members: [
+        { userId: "u-1", name: "Ani", image: null, role: "admin", statuses: { "tugas-1": "done" } },
+        {
+          userId: "u-2",
+          name: "Budi",
+          image: null,
+          role: "member",
+          statuses: { "tugas-1": "doing" },
+        },
+        { userId: "u-3", name: "Citra", image: null, role: "member", statuses: {} },
+      ],
+    });
+  });
+
+  it("menolak anggota biasa dengan ForbiddenError", async () => {
+    vi.mocked(requireClassProgressViewer).mockRejectedValue(
+      new ForbiddenError("Hanya admin kelas atau PJ subkelas yang boleh melihat progres anggota."),
+    );
+
+    await expect(getClassProgress("kelas-abc")).rejects.toThrow(ForbiddenError);
+    expect(assignmentModel.listClassProgress).not.toHaveBeenCalled();
   });
 });

@@ -195,8 +195,7 @@ export async function muatKonteksKelas(
 
   const anggota: AnggotaItem[] = hasilAnggota.items.map((item) => {
     const pjSubkelas = pjPerUser.get(item.userId) ?? [];
-    const peran =
-      item.role === "admin" ? "Admin kelas" : pjSubkelas.length > 0 ? "PJ" : "Anggota";
+    const peran = item.role === "admin" ? "Admin kelas" : pjSubkelas.length > 0 ? "PJ" : "Anggota";
 
     return {
       userId: item.userId,
@@ -271,9 +270,7 @@ export async function muatKonteksKelas(
     };
   });
 
-  const pertemuanTerdekat = pertemuanAwal.find(
-    (occ) => !occ.cancelled && occ.date >= hariIniKunci,
-  );
+  const pertemuanTerdekat = pertemuanAwal.find((occ) => !occ.cancelled && occ.date >= hariIniKunci);
   const jadwalBerikutnya = pertemuanTerdekat
     ? `${formatTanggalSingkatYmd(pertemuanTerdekat.date)} · ${pertemuanTerdekat.startTime} (${pertemuanTerdekat.subclassName})`
     : null;

@@ -230,8 +230,8 @@ export function KelolaSubkelas({
         {hapusTarget ? (
           <div className="kelas-dialog-form">
             <p className="kelas-dialog-teks">
-              Subkelas <strong>{hapusTarget.name}</strong> beserta seluruh materi, jadwal, dan
-              tugas di dalamnya akan dihapus permanen.
+              Subkelas <strong>{hapusTarget.name}</strong> beserta seluruh materi, jadwal, dan tugas
+              di dalamnya akan dihapus permanen.
             </p>
             {galatHapus ? <FieldError>{galatHapus}</FieldError> : null}
             <div className="modal__footer kelas-dialog-form__aksi">
@@ -417,11 +417,7 @@ function FormSubkelas({
           </button>
         </div>
 
-        <div
-          className="kelas-warna-grid"
-          role="radiogroup"
-          aria-labelledby="subkelas-warna-label"
-        >
+        <div className="kelas-warna-grid" role="radiogroup" aria-labelledby="subkelas-warna-label">
           {daftarPilihanWarna.map((hex) => {
             const dipakaiOleh = pemakaiWarna.get(hex);
             const terpilih = color.toUpperCase() === hex;
@@ -441,7 +437,9 @@ function FormSubkelas({
                 style={gayaWarnaSubkelas(hex)}
                 title={dipakaiOleh ? `Sudah dipakai oleh ${dipakaiOleh}` : `Pilih warna ${hex}`}
                 aria-label={
-                  dipakaiOleh ? `Warna ${hex}, sudah dipakai oleh ${dipakaiOleh}` : `Pilih warna ${hex}`
+                  dipakaiOleh
+                    ? `Warna ${hex}, sudah dipakai oleh ${dipakaiOleh}`
+                    : `Pilih warna ${hex}`
                 }
                 onClick={() => {
                   setColor(hex);
@@ -457,7 +455,9 @@ function FormSubkelas({
         {salahWarna ? (
           <FieldError>{salahWarna}</FieldError>
         ) : warnaDipakaiLain ? (
-          <FieldError>Warna ini sudah dipakai subkelas lain. Pilih warna yang masih tersedia.</FieldError>
+          <FieldError>
+            Warna ini sudah dipakai subkelas lain. Pilih warna yang masih tersedia.
+          </FieldError>
         ) : (
           <FieldHint>
             Terpilih <strong>{color}</strong> · {warnaTersedia.length} dari{" "}
@@ -505,7 +505,9 @@ function FormSubkelas({
           {salahPj ? (
             <FieldError>{salahPj}</FieldError>
           ) : (
-            <FieldHint>PJ juga bisa ditunjuk atau dicabut kapan saja di bagian Penanggung Jawab (PJ).</FieldHint>
+            <FieldHint>
+              PJ juga bisa ditunjuk atau dicabut kapan saja di bagian Penanggung Jawab (PJ).
+            </FieldHint>
           )}
         </Field>
       ) : null}

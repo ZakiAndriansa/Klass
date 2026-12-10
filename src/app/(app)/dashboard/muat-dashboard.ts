@@ -19,11 +19,7 @@ import type {
 } from "@/components/features/meja/tipe";
 import { listClassAdminInvites, listMyAdminInvites } from "@/server/controllers/admin-invite";
 import { listAssignmentsByClass } from "@/server/controllers/assignment";
-import {
-  listClassRequests,
-  listMyClassRequests,
-  listMyClasses,
-} from "@/server/controllers/class";
+import { listClassRequests, listMyClassRequests, listMyClasses } from "@/server/controllers/class";
 import { checkHealth } from "@/server/controllers/health";
 import { listMaterialsByClass } from "@/server/controllers/material";
 import { listPosters } from "@/server/controllers/poster";
@@ -295,9 +291,9 @@ export async function muatDataLoket(): Promise<LoketData> {
   // Kumpulkan undangan admin dari kelas-kelas aktif (maks 20 kelas teratas).
   const hasilUndanganPerKelas = await forPage(() =>
     Promise.all(
-      aktifRes.items.slice(0, 20).map((kelas) =>
-        listClassAdminInvites(kelas.id, new URLSearchParams({ limit: "20" })),
-      ),
+      aktifRes.items
+        .slice(0, 20)
+        .map((kelas) => listClassAdminInvites(kelas.id, new URLSearchParams({ limit: "20" }))),
     ),
   );
 
