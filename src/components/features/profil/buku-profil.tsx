@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDays, ClipboardCheck, Clock, FileText, Layers, Users } from "lucide-react";
 
@@ -9,7 +10,7 @@ import { Lencana } from "@/components/shared/lencana";
 import { TombolKeluar } from "@/components/shared/tombol-keluar";
 import { cn } from "@/lib/utils";
 
-import type { CatatanProfil, JadwalProfil, KelasProfil } from "./tipe";
+import type { CatatanProfil, JadwalProfil, KelasProfil, TugasProfil } from "./tipe";
 import { UbahProfil } from "./ubah-profil";
 
 /* Nilai ini harus seirama dengan durasi transisi di profil.css. */
@@ -36,10 +37,12 @@ type BukuProfilProps = {
   email: string;
   image: string | null;
   nim?: string | null;
+  bio?: string | null;
   deskripsi: string;
   isSuperadmin: boolean;
   kelas: KelasProfil[];
   catatan: CatatanProfil[];
+  tugas: TugasProfil[];
   jadwal: JadwalProfil[];
 };
 
@@ -51,10 +54,12 @@ export function BukuProfil({
   email,
   image,
   nim,
+  bio,
   deskripsi,
   isSuperadmin,
   kelas,
   catatan,
+  tugas,
   jadwal,
 }: BukuProfilProps) {
   const [bentangan, setBentangan] = useState<Bentangan>("identitas");
@@ -84,6 +89,7 @@ export function BukuProfil({
   );
 
   const diIdentitas = bentangan === "identitas";
+  const tugasTerdekat = tugas.find((item) => item.terdekat) ?? tugas[0];
   const catatanTerdekat = jadwal.find((item) => item.terdekat) ?? jadwal[0];
 
   return (
@@ -118,7 +124,7 @@ export function BukuProfil({
               </div>
             </div>
 
-            <p className="profil-deskripsi">{deskripsi}</p>
+            <p className="profil-deskripsi">{bio || deskripsi}</p>
 
             <dl className="profil-data">
               <div>
@@ -132,7 +138,13 @@ export function BukuProfil({
             </dl>
 
             <div className="profil-identitas__aksi">
-              <UbahProfil nama={nama} email={email} image={image} />
+              <UbahProfil
+                nama={nama}
+                email={email}
+                image={image}
+                nim={nim ?? null}
+                bio={bio ?? null}
+              />
             </div>
 
             <div className="profil-keluar">
@@ -194,87 +206,52 @@ export function BukuProfil({
 
           {/* Lembar: halaman 2 di depan, halaman 3 di belakang. */}
           <div className="profil-lembar">
-            {/* Halaman 2 — sisi depan: peran kelas. */}
+            {/* Halaman 2 — sisi depan: tugas terdekat + jadwal terdekat. */}
             <section
               className="profil-muka profil-muka--depan"
-              aria-labelledby="profil-peran"
+              aria-labelledby="profil-agenda"
               inert={!diIdentitas}
               aria-hidden={!diIdentitas}
             >
               <header className="profil-halaman__kepala">
-                <span className="profil-eyebrow">Halaman 2 · Peran</span>
-                <h2 className="profil-halaman__judul" id="profil-peran">
-                  Peran kelasmu
+                <span className="profil-eyebrow">Halaman 2 · Agenda</span>
+                <h2 className="profil-halaman__judul" id="profil-agenda">
+                  Tugas &amp; jadwal
                 </h2>
               </header>
 
-              {kelas.length > 0 ? (
-                <ul className="profil-peran__daftar">
-                  {kelas.map((item) => (
-                    <li key={item.id} className="profil-peran__baris">
-                      <span className="profil-peran__teks">
-                        <span className="profil-peran__nama">{item.nama}</span>
-                        {item.pjSubkelas?.length ? (
-                          <span className="profil-peran__sub">
-                            PJ · {item.pjSubkelas.join(", ")}
+              <div className="profil-tugas">
+                <h3 className="profil-subjudul">Tugas terdekat</h3>
+                {tugas.length > 0 ? (
+                  <ul className="profil-tugas__daftar">
+                    {tugas.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={`/classes/${item.classId}/progress`}
+                          className={cn(
+                            "profil-tugas__tautan",
+                            item.terdekat && "profil-tugas__tautan--terdekat",
+                          )}
+                        >
+                          <span className="profil-jadwal__waktu">
+                            <Clock size={11} strokeWidth={2.4} aria-hidden="true" />
+                            Tenggat {item.deadline}
                           </span>
-                        ) : (
-                          <span className="profil-peran__sub">{item.anggota} anggota</span>
-                        )}
-                      </span>
-                      <Lencana variant={nadaPeran[item.peran]}>{item.peran}</Lencana>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="profil-peran__catatan">
-                  Belum ada peran kelas yang tercatat. Mulai dengan bergabung atau mengajukan kelas
-                  baru di Meja.
-                </p>
-              )}
-
-              <p className="profil-peran__catatan">
-                Peran berlaku per kelas. Kamu bisa admin di satu kelas dan anggota di kelas lain.
-              </p>
-            </section>
-
-            {/* Halaman 3 — sisi belakang: update + jadwal. */}
-            <section
-              className="profil-muka profil-muka--belakang"
-              aria-labelledby="profil-catatan"
-              inert={diIdentitas}
-              aria-hidden={diIdentitas}
-            >
-              <header className="profil-halaman__kepala">
-                <span className="profil-eyebrow">Halaman 3 · Catatan</span>
-                <h2 className="profil-halaman__judul" id="profil-catatan">
-                  Kabar &amp; riwayat
-                </h2>
-              </header>
-
-              {catatan.length > 0 ? (
-                <ol className="profil-catatan__daftar">
-                  {catatan.map((item) => {
-                    const Ikon = ikonCatatan[item.jenis];
-                    return (
-                      <li key={item.id} className="profil-catatan__baris">
-                        <span className="profil-catatan__ikon" aria-hidden="true">
-                          <Ikon size={13} strokeWidth={2.2} />
-                        </span>
-                        <div>
-                          <p className="profil-catatan__judul">{item.judul}</p>
-                          <p className="profil-catatan__isi">{item.isi}</p>
-                          <span className="profil-catatan__waktu">{item.waktu}</span>
-                        </div>
+                          <span className="profil-jadwal__kelas">{item.judul}</span>
+                          <span className="profil-jadwal__ruang">
+                            <Layers size={10} strokeWidth={2.4} aria-hidden="true" />
+                            {item.kelas} · {item.subkelas}
+                          </span>
+                        </Link>
                       </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <p className="profil-peran__catatan">
-                  Belum ada riwayat pengajuan atau kabar terbaru dari kelasmu.
-                </p>
-              )}
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="profil-peran__catatan">
+                    Belum ada tugas dengan tenggat mendatang di kelasmu.
+                  </p>
+                )}
+              </div>
 
               <div className="profil-jadwal">
                 <h3 className="profil-subjudul">Jadwal terdekat</h3>
@@ -307,12 +284,61 @@ export function BukuProfil({
                 )}
               </div>
 
-              {catatanTerdekat ? (
+              {tugasTerdekat ? (
+                <p className="profil-catatan__kaki">
+                  Tenggat terdekat: {tugasTerdekat.judul} ({tugasTerdekat.kelas}),{" "}
+                  {tugasTerdekat.deadline}.
+                </p>
+              ) : catatanTerdekat ? (
                 <p className="profil-catatan__kaki">
                   Berikutnya: {catatanTerdekat.subkelas} ({catatanTerdekat.kelas}),{" "}
                   {catatanTerdekat.hari.toLowerCase()} pukul {catatanTerdekat.jam}.
                 </p>
               ) : null}
+            </section>
+
+            {/* Halaman 3 — sisi belakang: kabar & riwayat. */}
+            <section
+              className="profil-muka profil-muka--belakang"
+              aria-labelledby="profil-catatan"
+              inert={diIdentitas}
+              aria-hidden={diIdentitas}
+            >
+              <header className="profil-halaman__kepala">
+                <span className="profil-eyebrow">Halaman 3 · Kabar</span>
+                <h2 className="profil-halaman__judul" id="profil-catatan">
+                  Kabar &amp; riwayat
+                </h2>
+              </header>
+
+              {catatan.length > 0 ? (
+                <ol className="profil-catatan__daftar">
+                  {catatan.map((item) => {
+                    const Ikon = ikonCatatan[item.jenis];
+                    return (
+                      <li key={item.id} className="profil-catatan__baris">
+                        <span className="profil-catatan__ikon" aria-hidden="true">
+                          <Ikon size={13} strokeWidth={2.2} />
+                        </span>
+                        <div>
+                          <p className="profil-catatan__judul">{item.judul}</p>
+                          <p className="profil-catatan__isi">{item.isi}</p>
+                          <span className="profil-catatan__waktu">{item.waktu}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="profil-peran__catatan">
+                  Belum ada riwayat pengajuan atau kabar terbaru dari kelasmu.
+                </p>
+              )}
+
+              <p className="profil-peran__catatan">
+                Riwayat pengajuan kelas, materi baru, dan tugas terbaru dari kelasmu otomatis
+                tercatat di sini.
+              </p>
             </section>
           </div>
 

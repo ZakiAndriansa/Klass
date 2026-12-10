@@ -415,6 +415,47 @@
   color: var(--ds-color-ink-muted);
 }
 
+.ds .profil-tugas__daftar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds .profil-tugas__tautan {
+  display: grid;
+  gap: 1px;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background-color: var(--ds-color-paper-well);
+  border-left: 3px solid var(--ds-color-folder-edge);
+  border-radius: var(--ds-radius-xs);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .profil-tugas__tautan:hover {
+  background-color: var(--ds-color-warning-soft);
+  transform: translateX(2px);
+}
+
+.ds .profil-tugas__tautan--terdekat {
+  background-color: var(--ds-color-primary);
+  border-left-color: var(--ds-color-border-ink);
+}
+
+.ds .profil-tugas__tautan--terdekat:hover {
+  background-color: var(--ds-color-primary-hover);
+}
+
+.ds .profil-tugas__tautan--terdekat .profil-jadwal__waktu {
+  color: var(--ds-color-ink);
+}
+
 .ds .profil-jadwal {
   margin-top: var(--ds-space-4);
   padding-top: var(--ds-space-4);
@@ -980,6 +1021,43 @@
   font-size: var(--ds-text-xs);
   line-height: 1.55;
   color: var(--ds-color-ink-muted);
+}
+
+.ds .profil-ubah__unggah {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.ds .profil-ubah__hapus-foto {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-error);
+  background: transparent;
+  border: var(--ds-border-thin) solid transparent;
+  border-radius: var(--ds-radius-xs);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    border-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .profil-ubah__hapus-foto:hover {
+  background-color: var(--ds-color-error-soft);
+  border-color: var(--ds-color-error);
+}
+
+.ds .profil-ubah__berkas {
+  margin: 2px 0 0;
+  font-size: var(--ds-text-xs);
+  color: var(--ds-color-ink-secondary);
+  word-break: break-word;
 }
 
 /* Tombol aksi di dalam dialog ikut rata kanan seperti footer modal biasa. */

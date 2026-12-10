@@ -27,8 +27,15 @@ export function AvatarPengguna({ nama, image, ukuran = 32, className }: AvatarPe
       aria-hidden="true"
     >
       {image ? (
-        // eslint-disable-next-line @next/next/no-img-element -- avatar eksternal, ukurannya tetap
-        <img className="avatar__foto" src={image} alt="" width={ukuran} height={ukuran} />
+        // eslint-disable-next-line @next/next/no-img-element -- avatar eksternal/internal, ukurannya tetap
+        <img
+          className="avatar__foto"
+          src={image}
+          alt=""
+          width={ukuran}
+          height={ukuran}
+          referrerPolicy="no-referrer"
+        />
       ) : null}
       <span className="avatar__inisial">{inisialNama(nama)}</span>
     </span>
