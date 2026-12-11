@@ -1128,6 +1128,11 @@
   font-weight: 800;
   line-height: var(--ds-leading-snug);
   letter-spacing: var(--ds-tracking-tight);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .ds .kelas-kartu__deskripsi {
@@ -1520,11 +1525,23 @@
 }
 
 .ds .kelas-mapel__nama {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-weight: 700;
   line-height: var(--ds-leading-snug);
+  overflow-wrap: anywhere;
 }
 
-.ds .kelas-mapel__pj,
+.ds .kelas-mapel__pj {
+  font-size: 11px;
+  color: var(--ds-color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ds .kelas-mapel__meta {
   font-size: 11px;
   color: var(--ds-color-ink-muted);
@@ -3538,16 +3555,34 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-2);
+  height: 100%;
 }
 
-.ds .kelas-mapel__baris-atas {
+.ds .kelas-mapel__kepala {
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.ds .kelas-mapel__badan {
   display: flex;
-  align-items: flex-start;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  min-width: 0;
+}
+
+.ds .kelas-mapel__kaki {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-2);
+  margin-top: auto;
+  padding-top: var(--ds-space-2);
+  border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
 }
 
 .ds .kelas-mapel__nama-tautan {
+  display: block;
   color: inherit;
   text-decoration: none;
 }
@@ -3558,10 +3593,10 @@
 }
 
 .ds .kelas-mapel__deskripsi {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0;
   min-width: 0;
   font-size: var(--ds-text-sm);
@@ -3573,7 +3608,8 @@
 .ds .kelas-mapel__aksi {
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-2);
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .ds .kelas-ikon-tombol {
@@ -5086,6 +5122,10 @@
 }
 
 .ds .kelas-folder-kartu__judul {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0 0 var(--ds-space-2);
   font-size: var(--ds-text-xl);
   font-weight: 800;
@@ -5095,10 +5135,10 @@
 }
 
 .ds .kelas-folder-kartu__deskripsi {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   margin: 0 0 var(--ds-space-4);
   font-size: var(--ds-text-sm);
   line-height: var(--ds-leading-snug);
@@ -5551,4 +5591,154 @@
 
 .ds .kelas-panel--bahaya .kelas-panel__judul {
   color: var(--ds-color-error);
+}
+
+/* ==========================================================================
+   Polesan UX Mobile (Hero ringkas, Clamp teks, Kanban switcher, Touch target)
+   ========================================================================== */
+
+.ds .kelas-page {
+  overflow-x: clip;
+}
+
+/* Clamp teks panjang agar tidak membuat kartu/baris membengkak ke bawah */
+.ds .kelas-tenggat-baris__judul,
+.ds .kelas-tenggat-baris__ket,
+.ds .papan-kartu__judul,
+.ds .papan-kartu__deskripsi {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ds .kelas-materi-baris__judul {
+  overflow-wrap: anywhere;
+}
+
+/* Pill switcher kolom Kanban khusus mobile (< 768px) */
+.ds .papan-mobile-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+
+@media (min-width: 768px) {
+  .ds .papan-mobile-tabs {
+    display: none;
+  }
+}
+
+.ds .papan-mobile-tabs__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: var(--ds-space-2) var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ds-color-ink-secondary);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-base) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .papan-mobile-tabs__btn.is-active {
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-primary);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+}
+
+.ds .papan-mobile-tabs__jumlah {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  font-size: 10px;
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+}
+
+@media (max-width: 767px) {
+  /* Hanya tampilkan kolom Kanban yang dipilih di mobile */
+  .ds .papan-kolom {
+    display: none;
+  }
+
+  .ds .papan-kolom.is-mobile-aktif {
+    display: flex;
+  }
+
+  /* Hero ruang kelas lebih ringkas agar isi tab langsung terlihat di layar pertama */
+  .ds .kelas-hero {
+    padding-block: var(--ds-space-4);
+  }
+
+  .ds .kelas-hero__inner {
+    gap: var(--ds-space-3);
+  }
+
+  .ds .kelas-hero__judul {
+    font-size: clamp(1.35rem, 6vw, 1.75rem);
+  }
+
+  .ds .kelas-hero__deskripsi,
+  .ds .kelas-progres-mini {
+    display: none;
+  }
+
+  .ds .kelas-kode {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-3);
+  }
+
+  .ds .kelas-kode__catatan {
+    display: none;
+  }
+
+  .ds .kelas-main {
+    padding-block: var(--ds-space-5) var(--ds-space-12);
+  }
+
+  .ds .kelas-panel {
+    padding: var(--ds-space-4);
+  }
+
+  /* Kotak kosong jadwal / materi menumpuk vertikal rapi di mobile */
+  .ds .kelas-kosong--kecil {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-5) var(--ds-space-4);
+  }
+
+  .ds .kelas-kosong--kecil svg {
+    flex-shrink: 0;
+  }
+}
+
+/* Perangkat sentuh: sembunyikan ikon drag handle & besarkan target sentuh tombol ikon */
+@media (pointer: coarse) {
+  .ds .papan-kartu__pegangan {
+    display: none;
+  }
+
+  .ds .kelas-ikon-tombol {
+    width: 36px;
+    height: 36px;
+  }
 }

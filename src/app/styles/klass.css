@@ -31,6 +31,8 @@
 @import "./klass/components/tautan-chip.css";
 @import "./klass/components/memuat.css";
 @import "./klass/components/editor-foto.css";
+@import "./klass/components/geser-horizontal.css";
+@import "./klass/components/dock-mobile.css";
 
 /* Landing "Buka Mapnya" */
 @import "./klass/components/bab.css";

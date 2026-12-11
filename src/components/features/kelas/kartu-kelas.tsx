@@ -45,7 +45,9 @@ export function KartuKelas({ kelas }: { kelas: KelasSayaItem }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={kelas.style.logoUrl} alt="" className="kelas-kartu__logo" />
         ) : null}
-        <h2 className="kelas-kartu__judul">{kelas.name}</h2>
+        <h2 className="kelas-kartu__judul" title={kelas.name}>
+          {kelas.name}
+        </h2>
       </div>
 
       <ul className="kelas-kartu__meta">

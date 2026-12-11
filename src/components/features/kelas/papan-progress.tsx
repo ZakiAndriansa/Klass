@@ -138,6 +138,7 @@ export function PapanProgress({
   const bolehLihatAnggota = progresKelasAwal !== null;
 
   const [tabAktif, setTabAktif] = useState<"papan" | "anggota">("papan");
+  const [kolomMobile, setKolomMobile] = useState<StatusTugas>("todo");
   const [statusSaya, setStatusSaya] = useState<Record<string, StatusTugas>>(statusAwal);
   const [menyimpanStatusId, setMenyimpanStatusId] = useState<string | null>(null);
 
@@ -399,158 +400,195 @@ export function PapanProgress({
       ) : null}
 
       {tabAktif === "papan" ? (
-        <div className="papan__kolom-grid" role="region" aria-label="Papan progress saya">
-          {kolom.map((item) => {
-            const daftar = tugasAwal.filter(
-              (tugasItem) => (statusSaya[tugasItem.id] ?? "todo") === item.id,
-            );
+        <>
+          <div className="papan-mobile-tabs" role="tablist" aria-label="Pilih kolom status tugas">
+            {kolom.map((item) => {
+              const jumlah = tugasAwal.filter(
+                (tugasItem) => (statusSaya[tugasItem.id] ?? "todo") === item.id,
+              ).length;
+              const aktif = kolomMobile === item.id;
+              const labelRingkas =
+                item.id === "todo" ? "Belum" : item.id === "doing" ? "Jalan" : "Selesai";
 
-            return (
-              <section key={item.id} className="papan-kolom" aria-labelledby={`kolom-${item.id}`}>
-                <header className="papan-kolom__kepala">
-                  <h2 id={`kolom-${item.id}`} className="papan-kolom__judul">
-                    <span
-                      className={`papan-kolom__titik papan-kolom__titik--${item.id}`}
-                      aria-hidden="true"
-                    />
-                    {item.judul}
-                  </h2>
-                  <span className="papan-kolom__hitung">{daftar.length}</span>
-                </header>
-
-                <div
-                  className={cn(
-                    "papan-kolom__isi",
-                    bolehUbahStatusPribadi && kolomHover === item.id && "is-drag-over",
-                  )}
-                  onDragOver={(e) => {
-                    if (!bolehUbahStatusPribadi) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    if (kolomHover !== item.id) setKolomHover(item.id);
-                  }}
-                  onDragLeave={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setKolomHover(null);
-                  }}
-                  onDrop={(e) => {
-                    if (!bolehUbahStatusPribadi) return;
-                    jatuhkan(e, item.id);
-                  }}
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={aktif}
+                  className={cn("papan-mobile-tabs__btn", aktif && "is-active")}
+                  onClick={() => setKolomMobile(item.id)}
                 >
-                  {daftar.map((itemTugas) => {
-                    const status = statusSaya[itemTugas.id] ?? "todo";
-                    const bolehKelola = bolehKelolaSubkelas(akses, itemTugas.subclassId);
-                    const sub = petaSubkelas.get(itemTugas.subclassId);
+                  <span
+                    className={`papan-kolom__titik papan-kolom__titik--${item.id}`}
+                    aria-hidden="true"
+                  />
+                  <span>{labelRingkas}</span>
+                  <span className="papan-mobile-tabs__jumlah">{jumlah}</span>
+                </button>
+              );
+            })}
+          </div>
 
-                    return (
-                      <article
-                        key={itemTugas.id}
-                        className={cn(
-                          "papan-kartu",
-                          sub && "papan-kartu--berwarna",
-                          seretId === itemTugas.id && "is-dragging",
-                        )}
-                        style={gayaWarnaSubkelas(sub?.color)}
-                        draggable={bolehUbahStatusPribadi}
-                        onDragStart={(e) => {
-                          if (!bolehUbahStatusPribadi) return;
-                          setSeretId(itemTugas.id);
-                          e.dataTransfer.effectAllowed = "move";
-                          e.dataTransfer.setData("text/plain", itemTugas.id);
-                        }}
-                        onDragEnd={() => {
-                          setSeretId(null);
-                          setKolomHover(null);
-                        }}
-                      >
-                        <div className="papan-kartu__atas">
-                          <span className="kelas-lencana papan-kartu__subkelas">
-                            {itemTugas.subclassName}
-                          </span>
-                          {bolehKelola ? (
-                            <div className="papan-kartu__aksi">
-                              <button
-                                type="button"
-                                className="kelas-ikon-tombol"
-                                onClick={() => setUbahTarget(itemTugas)}
-                                aria-label={`Ubah tugas & pengingat ${itemTugas.title}`}
-                                title="Ubah tugas & pengingat"
-                              >
-                                <Pencil size={13} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
-                                onClick={() => {
-                                  setGalatHapus(null);
-                                  setHapusTarget(itemTugas);
-                                }}
-                                aria-label={`Hapus tugas ${itemTugas.title}`}
-                                title="Hapus tugas"
-                              >
-                                <Trash2 size={13} aria-hidden="true" />
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
+          <div className="papan__kolom-grid" role="region" aria-label="Papan progress saya">
+            {kolom.map((item) => {
+              const daftar = tugasAwal.filter(
+                (tugasItem) => (statusSaya[tugasItem.id] ?? "todo") === item.id,
+              );
 
-                        <h3 className="papan-kartu__judul">{itemTugas.title}</h3>
-                        {itemTugas.description ? (
-                          <p className="papan-kartu__deskripsi">
-                            <TeksDenganTautan teks={itemTugas.description} />
-                          </p>
-                        ) : null}
+              return (
+                <section
+                  key={item.id}
+                  className={cn("papan-kolom", kolomMobile === item.id && "is-mobile-aktif")}
+                  aria-labelledby={`kolom-${item.id}`}
+                >
+                  <header className="papan-kolom__kepala">
+                    <h2 id={`kolom-${item.id}`} className="papan-kolom__judul">
+                      <span
+                        className={`papan-kolom__titik papan-kolom__titik--${item.id}`}
+                        aria-hidden="true"
+                      />
+                      {item.judul}
+                    </h2>
+                    <span className="papan-kolom__hitung">{daftar.length}</span>
+                  </header>
 
-                        <div className="papan-kartu__meta">
-                          <span>
-                            <CalendarDays size={13} aria-hidden="true" />
-                            {itemTugas.deadline}
-                          </span>
-                        </div>
+                  <div
+                    className={cn(
+                      "papan-kolom__isi",
+                      bolehUbahStatusPribadi && kolomHover === item.id && "is-drag-over",
+                    )}
+                    onDragOver={(e) => {
+                      if (!bolehUbahStatusPribadi) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (kolomHover !== item.id) setKolomHover(item.id);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) setKolomHover(null);
+                    }}
+                    onDrop={(e) => {
+                      if (!bolehUbahStatusPribadi) return;
+                      jatuhkan(e, item.id);
+                    }}
+                  >
+                    {daftar.map((itemTugas) => {
+                      const status = statusSaya[itemTugas.id] ?? "todo";
+                      const bolehKelola = bolehKelolaSubkelas(akses, itemTugas.subclassId);
+                      const sub = petaSubkelas.get(itemTugas.subclassId);
 
-                        <div className="papan-kartu__kaki">
-                          <label className="sr-only" htmlFor={`status-${itemTugas.id}`}>
-                            Status tugas {itemTugas.title}
-                          </label>
-                          <select
-                            id={`status-${itemTugas.id}`}
-                            className="kelas-pilih kelas-pilih--kecil"
-                            value={status}
-                            disabled={!bolehUbahStatusPribadi || menyimpanStatusId === itemTugas.id}
-                            onChange={(e) =>
-                              void ubahStatus(itemTugas, e.target.value as StatusTugas)
-                            }
-                          >
-                            {kolom.map((pilihan) => (
-                              <option key={pilihan.id} value={pilihan.id}>
-                                {pilihan.judul}
-                              </option>
-                            ))}
-                          </select>
-                          {bolehUbahStatusPribadi ? (
-                            <span className="papan-kartu__pegangan" aria-hidden="true">
-                              <GripVertical size={15} />
+                      return (
+                        <article
+                          key={itemTugas.id}
+                          className={cn(
+                            "papan-kartu",
+                            sub && "papan-kartu--berwarna",
+                            seretId === itemTugas.id && "is-dragging",
+                          )}
+                          style={gayaWarnaSubkelas(sub?.color)}
+                          draggable={bolehUbahStatusPribadi}
+                          onDragStart={(e) => {
+                            if (!bolehUbahStatusPribadi) return;
+                            setSeretId(itemTugas.id);
+                            e.dataTransfer.effectAllowed = "move";
+                            e.dataTransfer.setData("text/plain", itemTugas.id);
+                          }}
+                          onDragEnd={() => {
+                            setSeretId(null);
+                            setKolomHover(null);
+                          }}
+                        >
+                          <div className="papan-kartu__atas">
+                            <span className="kelas-lencana papan-kartu__subkelas">
+                              {itemTugas.subclassName}
                             </span>
-                          ) : null}
-                        </div>
-                      </article>
-                    );
-                  })}
+                            {bolehKelola ? (
+                              <div className="papan-kartu__aksi">
+                                <button
+                                  type="button"
+                                  className="kelas-ikon-tombol"
+                                  onClick={() => setUbahTarget(itemTugas)}
+                                  aria-label={`Ubah tugas & pengingat ${itemTugas.title}`}
+                                  title="Ubah tugas & pengingat"
+                                >
+                                  <Pencil size={13} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
+                                  onClick={() => {
+                                    setGalatHapus(null);
+                                    setHapusTarget(itemTugas);
+                                  }}
+                                  aria-label={`Hapus tugas ${itemTugas.title}`}
+                                  title="Hapus tugas"
+                                >
+                                  <Trash2 size={13} aria-hidden="true" />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
 
-                  {daftar.length === 0 ? (
-                    <p className="papan-kolom__kosong">
-                      {item.id === "todo"
-                        ? "Tidak ada tugas yang menunggu."
-                        : item.id === "doing"
-                          ? "Tarik kartu ke sini saat mulai mengerjakan."
-                          : "Kartu yang selesai akan muncul di sini."}
-                    </p>
-                  ) : null}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+                          <h3 className="papan-kartu__judul">{itemTugas.title}</h3>
+                          {itemTugas.description ? (
+                            <p className="papan-kartu__deskripsi">
+                              <TeksDenganTautan teks={itemTugas.description} />
+                            </p>
+                          ) : null}
+
+                          <div className="papan-kartu__meta">
+                            <span>
+                              <CalendarDays size={13} aria-hidden="true" />
+                              {itemTugas.deadline}
+                            </span>
+                          </div>
+
+                          <div className="papan-kartu__kaki">
+                            <label className="sr-only" htmlFor={`status-${itemTugas.id}`}>
+                              Status tugas {itemTugas.title}
+                            </label>
+                            <select
+                              id={`status-${itemTugas.id}`}
+                              className="kelas-pilih kelas-pilih--kecil"
+                              value={status}
+                              disabled={
+                                !bolehUbahStatusPribadi || menyimpanStatusId === itemTugas.id
+                              }
+                              onChange={(e) =>
+                                void ubahStatus(itemTugas, e.target.value as StatusTugas)
+                              }
+                            >
+                              {kolom.map((pilihan) => (
+                                <option key={pilihan.id} value={pilihan.id}>
+                                  {pilihan.judul}
+                                </option>
+                              ))}
+                            </select>
+                            {bolehUbahStatusPribadi ? (
+                              <span className="papan-kartu__pegangan" aria-hidden="true">
+                                <GripVertical size={15} />
+                              </span>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {daftar.length === 0 ? (
+                      <p className="papan-kolom__kosong">
+                        {item.id === "todo"
+                          ? "Tidak ada tugas yang menunggu."
+                          : item.id === "doing"
+                            ? "Tarik kartu ke sini saat mulai mengerjakan."
+                            : "Kartu yang selesai akan muncul di sini."}
+                      </p>
+                    ) : null}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </>
       ) : progresKelasTersinkron ? (
         <div className="papan-anggota" role="region" aria-label="Tracking progres anggota">
           {subkelasTerpantau.length > 1 ? (

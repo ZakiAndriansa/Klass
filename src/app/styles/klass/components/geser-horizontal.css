@@ -1,0 +1,82 @@
+/* ==========================================================================
+   Component: GeserHorizontal (Indikator Visual Side-Scroll Mobile)
+   Menampilkan gradasi tepi + tombol panah kecil hanya ketika isi melebihi
+   lebar layar, sehingga pengguna langsung tahu bar dapat digeser mendatar.
+   ========================================================================== */
+
+.ds .geser-x {
+  position: relative;
+  min-width: 0;
+}
+
+.ds .geser-x__jalur {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Gradasi penanda bahwa masih ada item di sisi kiri/kanan. */
+.ds .geser-x::before,
+.ds .geser-x::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--ds-duration-fast) var(--ds-ease-standard);
+  z-index: 2;
+}
+
+.ds .geser-x::before {
+  left: 0;
+  background: linear-gradient(90deg, var(--ds-color-paper-bg) 25%, transparent 100%);
+}
+
+.ds .geser-x::after {
+  right: 0;
+  background: linear-gradient(270deg, var(--ds-color-paper-bg) 25%, transparent 100%);
+}
+
+.ds .geser-x--kiri::before {
+  opacity: 1;
+}
+
+.ds .geser-x--kanan::after {
+  opacity: 1;
+}
+
+.ds .geser-x__tombol {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-paper-surface);
+  border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+  border-radius: var(--ds-radius-pill);
+  box-shadow: 0 2px 0 var(--ds-color-border-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-standard),
+    transform var(--ds-duration-fast) var(--ds-ease-standard);
+}
+
+.ds .geser-x__tombol:hover {
+  background-color: var(--ds-color-primary);
+}
+
+.ds .geser-x__tombol--kiri {
+  left: 2px;
+}
+
+.ds .geser-x__tombol--kanan {
+  right: 2px;
+}

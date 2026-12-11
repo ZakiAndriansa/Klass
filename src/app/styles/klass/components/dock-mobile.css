@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Component: DockBawahMobile (Floating Peanut Bottom Navbar < 768px)
+   3 lingkaran tersambung mulus: kiri Profil, tengah Logo Klass lebih besar,
+   kanan ikon Gear (Settings & menu cepat).
+   ========================================================================== */
+
+.ds .dock-mobile {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  /* Di mobile (< 768px), navbar atas area aplikasi digantikan oleh dock bawah */
+  .ds .navbar--aplikasi {
+    display: none;
+  }
+
+  /* Ruang aman di bawah layar agar konten terakhir tidak tertutup dock */
+  .ds.ds-kolom:has(.dock-mobile) {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ds .dock-mobile {
+    position: fixed;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    transform: translateX(-50%);
+    z-index: var(--ds-z-sticky);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .ds .dock-mobile__kacang {
+    position: relative;
+    width: 248px;
+    height: 92px;
+    pointer-events: auto;
+    filter: drop-shadow(0 4px 0 var(--ds-color-border-ink))
+      drop-shadow(0 10px 20px rgba(28, 25, 23, 0.16));
+  }
+
+  .ds .dock-mobile__bentuk {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .ds .dock-mobile__jalur {
+    fill: var(--ds-color-paper-surface);
+    stroke: var(--ds-color-border-ink);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+
+  .ds .dock-mobile__tombol {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--ds-color-ink);
+    background-color: transparent;
+    border: 0;
+    border-radius: var(--ds-radius-pill);
+    text-decoration: none;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+    transition:
+      transform var(--ds-duration-fast) var(--ds-ease-standard),
+      background-color var(--ds-duration-fast) var(--ds-ease-standard);
+  }
+
+  .ds .dock-mobile__tombol:active {
+    transform: translate(-50%, -50%) scale(0.93);
+  }
+
+  /* Lingkaran kiri (Profil): pusat SVG (48, 52) */
+  .ds .dock-mobile__tombol--kiri {
+    left: 48px;
+    top: 52px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .ds .dock-mobile__tombol--kiri.is-active {
+    background-color: var(--ds-color-primary);
+    box-shadow: 0 0 0 2px var(--ds-color-border-ink);
+  }
+
+  /* Lingkaran tengah (Logo Klass, lebih besar): pusat SVG (124, 46) */
+  .ds .dock-mobile__tombol--tengah {
+    left: 124px;
+    top: 46px;
+    width: 62px;
+    height: 62px;
+  }
+
+  .ds .dock-mobile__tombol--tengah.is-active {
+    background-color: color-mix(
+      in srgb,
+      var(--ds-color-primary) 38%,
+      var(--ds-color-paper-surface)
+    );
+  }
+
+  .ds .dock-mobile__logo {
+    display: block;
+    width: 42px;
+    height: auto;
+  }
+
+  /* Lingkaran kanan (Gear): pusat SVG (200, 52) */
+  .ds .dock-mobile__tombol--kanan {
+    left: 200px;
+    top: 52px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .ds .dock-mobile__tombol--kanan.is-open {
+    background-color: var(--ds-color-primary);
+    box-shadow: 0 0 0 2px var(--ds-color-border-ink);
+  }
+
+  .ds .dock-mobile__gear {
+    transition: transform 220ms var(--ds-ease-standard);
+  }
+
+  .ds .dock-mobile__tombol--kanan.is-open .dock-mobile__gear {
+    transform: rotate(60deg);
+  }
+
+  /* Popover menu yang muncul di atas dock saat ikon gear ditekan */
+  @keyframes dock-menu-muncul {
+    0% {
+      opacity: 0;
+      transform: translateY(14px) scale(0.86);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .ds .dock-mobile__menu {
+    pointer-events: auto;
+    width: min(260px, calc(100vw - var(--ds-space-8)));
+    margin-bottom: var(--ds-space-2);
+    padding: var(--ds-space-2);
+    background-color: var(--ds-color-paper-surface);
+    border: var(--ds-border-thick) solid var(--ds-color-border-ink);
+    border-radius: var(--ds-radius-md);
+    box-shadow: var(--ds-shadow-paper);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transform-origin: bottom right;
+    animation: dock-menu-muncul 240ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .ds .dock-mobile__item {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    width: 100%;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    font-family: var(--ds-font-sans);
+    font-size: var(--ds-text-sm);
+    font-weight: 700;
+    text-align: left;
+    text-decoration: none;
+    color: var(--ds-color-ink);
+    background: transparent;
+    border: 0;
+    border-radius: var(--ds-radius-xs);
+    cursor: pointer;
+    transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+  }
+
+  .ds .dock-mobile__item:hover,
+  .ds .dock-mobile__item.is-active {
+    background-color: var(--ds-color-primary);
+  }
+
+  .ds .dock-mobile__item-ikon {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    background-color: var(--ds-color-folder-bg);
+    border: var(--ds-border-thin) solid var(--ds-color-border-ink);
+    border-radius: var(--ds-radius-xs);
+  }
+
+  .ds .dock-mobile__garis {
+    margin: var(--ds-space-1) var(--ds-space-2);
+    border: 0;
+    border-top: var(--ds-border-thin) dashed var(--ds-color-rule-dashed);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds .dock-mobile__menu {
+    animation: none;
+  }
+}

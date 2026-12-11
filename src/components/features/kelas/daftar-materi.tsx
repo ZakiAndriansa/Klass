@@ -294,10 +294,12 @@ export function DaftarMateri({
                       />
                     </div>
 
-                    <h3 className="kelas-folder-kartu__judul">{sub.name}</h3>
+                    <h3 className="kelas-folder-kartu__judul" title={sub.name}>
+                      {sub.name}
+                    </h3>
 
                     {sub.description ? (
-                      <p className="kelas-folder-kartu__deskripsi">
+                      <p className="kelas-folder-kartu__deskripsi" title={sub.description}>
                         <TeksDenganTautan teks={sub.description} interaktif={false} />
                       </p>
                     ) : null}
