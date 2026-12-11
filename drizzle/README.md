@@ -17,5 +17,6 @@ Satu pengecualian yang disetujui Zaki: `0005_indeks_daftar.sql` disusun ulang se
 | `0009_avatar_pengguna` | Tabel `user_avatars` untuk menyimpan berkas foto profil unggahan manual pengguna |
 | `0010_detail_profil` | Tabel `user_profiles` untuk menyimpan NIM dan bio pengguna |
 | `0011_pengaman_constraint` | Sepuluh constraint `CHECK` untuk rentang `member_limit`, konsistensi jam & tanggal `schedules`, panjang teks, serta ukuran & sumber berkas |
+| `0012_indeks_tanggal_jadwal` | Indeks gabungan `schedules(subclass_id, date)` untuk mempercepat query kalender per rentang tanggal |
 
 Setelah `git pull` yang membawa migrasi baru, jalankan `npm run db:migrate`.
