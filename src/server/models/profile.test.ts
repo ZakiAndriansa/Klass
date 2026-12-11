@@ -4,6 +4,7 @@ import { profileModel } from "./profile";
 
 // Membuat database tiruan agar tidak mengubah MySQL asli
 const mock = vi.hoisted(() => ({
+  transaction: vi.fn(),
   select: vi.fn(),
   from: vi.fn(),
   leftJoin: vi.fn(),
@@ -19,6 +20,7 @@ const mock = vi.hoisted(() => ({
 
 vi.mock("@/server/db", () => ({
   db: {
+    transaction: mock.transaction,
     select: mock.select,
     update: mock.update,
     insert: mock.insert,
@@ -38,6 +40,14 @@ const pengguna = {
 describe("profileModel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
+    mock.transaction.mockImplementation(async (callback) =>
+      callback({
+        select: mock.select,
+        update: mock.update,
+        insert: mock.insert,
+      }),
+    );
 
     mock.select.mockReturnValue({ from: mock.from });
     mock.from.mockReturnValue({ leftJoin: mock.leftJoin, where: mock.whereBaca });
@@ -135,8 +145,40 @@ describe("profileModel", () => {
 
     const hasil = await profileModel.update("user-1", {});
 
+    expect(mock.transaction).not.toHaveBeenCalled();
     expect(mock.update).not.toHaveBeenCalled();
     expect(mock.insert).not.toHaveBeenCalled();
     expect(hasil).toEqual(pengguna);
+  });
+
+  it("menjalankan perubahan users dan user_profiles dalam satu transaksi serta membatalkan bila detail gagal", async () => {
+    mock.limit.mockResolvedValueOnce([pengguna]);
+    mock.onDuplicateKeyUpdate.mockRejectedValueOnce(new Error("gagal simpan user_profiles"));
+
+    await expect(
+      profileModel.update("user-1", {
+        name: "Nama Baru",
+        nim: "230101001",
+      }),
+    ).rejects.toThrow("gagal simpan user_profiles");
+
+    expect(mock.transaction).toHaveBeenCalledTimes(1);
+    expect(mock.update).toHaveBeenCalledTimes(1);
+    expect(mock.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("menolak masukan nama, nim, atau bio di luar batas sebelum menyentuh database", async () => {
+    await expect(profileModel.update("user-1", { name: "ab" })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(profileModel.update("user-1", { nim: "1".repeat(41) })).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(profileModel.update("user-1", { bio: "b".repeat(281) })).rejects.toMatchObject({
+      status: 400,
+    });
+
+    expect(mock.transaction).not.toHaveBeenCalled();
+    expect(mock.select).not.toHaveBeenCalled();
   });
 });

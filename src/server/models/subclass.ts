@@ -5,7 +5,7 @@ import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { classMembers } from "@/server/db/schema/class";
 import { materials, subclassPj, subclasses } from "@/server/db/schema/subclass";
-import { ConflictError } from "@/server/http/errors";
+import { ConflictError, ValidationError } from "@/server/http/errors";
 import { SUBCLASS_COLOR_PALETTE } from "@/types/api/subclass";
 
 import { lockEditableClass, lockSubclassForContent } from "./membership";
@@ -93,6 +93,13 @@ export const subclassModel = {
     { classId, name, description, color }: NewSubclass,
     pjUserIds: readonly Pj["userId"][] = [],
   ) {
+    if (pjUserIds.length > 2) {
+      throw new ValidationError("PJ awal maksimal 2 orang.");
+    }
+    if (description !== undefined && description !== null && description.length > 125) {
+      throw new ValidationError("Deskripsi maksimal 125 karakter.");
+    }
+
     return db.transaction(async (transaksi) => {
       if (!(await lockEditableClass(transaksi, classId))) return null;
       const warna =
@@ -118,6 +125,10 @@ export const subclassModel = {
 
   // Mengubah nama, deskripsi, warna, atau gabungannya. Yang tidak dikirim tidak disentuh.
   async update(classId: string, subclassId: string, { name, description, color }: SubclassChanges) {
+    if (description !== undefined && description !== null && description.length > 125) {
+      throw new ValidationError("Deskripsi maksimal 125 karakter.");
+    }
+
     return db.transaction(async (transaksi) => {
       if (!(await lockEditableClass(transaksi, classId))) return null;
       const perubahan = { name, description, color };
