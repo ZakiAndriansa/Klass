@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { Dialog } from "@/components/shared/dialog";
+import { GeserHorizontal } from "@/components/shared/geser-horizontal";
 import {
   Field,
   FieldError,
@@ -272,7 +273,7 @@ export function PengaturanKelas({
   return (
     <div className="kelas-setelan">
       <aside className="kelas-setelan__nav" aria-label="Bagian pengaturan kelas">
-        <nav className="kelas-setelan__daftar-nav">
+        <GeserHorizontal kelasIsi="kelas-setelan__daftar-nav" ariaLabel="Bagian pengaturan kelas">
           {daftarBagian.map((bagian) => {
             const Ikon = bagian.ikon;
             return (
@@ -288,7 +289,7 @@ export function PengaturanKelas({
               </a>
             );
           })}
-        </nav>
+        </GeserHorizontal>
       </aside>
 
       <div className="kelas-setelan__isi">

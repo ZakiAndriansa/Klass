@@ -118,13 +118,33 @@ export function KelolaSubkelas({
                     aria-hidden="true"
                   />
 
-                  <div className="kelas-mapel__baris-atas">
+                  <div className="kelas-mapel__kepala">
                     <Link
                       className="kelas-mapel__nama-tautan"
                       href={`/classes/${classId}/materials?subkelas=${item.id}`}
+                      title={item.name}
                     >
                       <span className="kelas-mapel__nama">{item.name}</span>
                     </Link>
+                  </div>
+
+                  <div className="kelas-mapel__badan">
+                    {item.description ? (
+                      <p className="kelas-mapel__deskripsi" title={item.description}>
+                        <TeksDenganTautan teks={item.description} />
+                      </p>
+                    ) : null}
+
+                    <span className="kelas-mapel__pj" title={`PJ · ${daftarPj}`}>
+                      PJ · {daftarPj}
+                    </span>
+                  </div>
+
+                  <div className="kelas-mapel__kaki">
+                    <span className="kelas-mapel__meta">
+                      {item.jumlahMateri} materi · {item.jumlahJadwal} jadwal · {item.jumlahTugas}{" "}
+                      tugas
+                    </span>
 
                     {bolehUbah ? (
                       <div className="kelas-mapel__aksi">
@@ -132,6 +152,7 @@ export function KelolaSubkelas({
                           type="button"
                           className="kelas-ikon-tombol"
                           aria-label={`Ubah subkelas ${item.name}`}
+                          title="Ubah subkelas"
                           onClick={() => setUbahTarget(item)}
                         >
                           <Pencil size={14} aria-hidden="true" />
@@ -140,6 +161,7 @@ export function KelolaSubkelas({
                           type="button"
                           className="kelas-ikon-tombol kelas-ikon-tombol--bahaya"
                           aria-label={`Hapus subkelas ${item.name}`}
+                          title="Hapus subkelas"
                           onClick={() => {
                             setGalatHapus(null);
                             setHapusTarget(item);
@@ -150,18 +172,6 @@ export function KelolaSubkelas({
                       </div>
                     ) : null}
                   </div>
-
-                  {item.description ? (
-                    <p className="kelas-mapel__deskripsi">
-                      <TeksDenganTautan teks={item.description} />
-                    </p>
-                  ) : null}
-
-                  <span className="kelas-mapel__pj">PJ · {daftarPj}</span>
-                  <span className="kelas-mapel__meta">
-                    {item.jumlahMateri} materi · {item.jumlahJadwal} jadwal · {item.jumlahTugas}{" "}
-                    tugas
-                  </span>
                 </article>
               );
             })}

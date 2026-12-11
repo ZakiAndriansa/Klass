@@ -10,9 +10,10 @@ const DURASI_KONFIRMASI_MS = 3_500;
  * Dialog memakai elemen <dialog> asli, jadi focus trap, Escape, dan
  * pengembalian fokus ke tombol pemicu ditangani peramban.
  *
- * Perlindungan tutup tidak sengaja: klik backdrop, tombol `×`, atau tekan `Esc`
- * pertama kali memunculkan notifikasi "Klik lagi untuk menutup" selama 3,5 detik;
- * klik/tekan kedua barulah menutup dialog.
+ * Perlindungan tutup tidak sengaja: klik di area backdrop (di luar modal)
+ * pertama kali memunculkan notifikasi "Klik lagi untuk menutup" di bagian bawah
+ * modal selama 3,5 detik; klik kedua barulah menutup dialog. Tombol `×` di
+ * kanan atas tetap menutup langsung dalam sekali klik.
  *
  * Pemakaian: kendalikan lewat props `terbuka` dan `saatTutup`.
  */
@@ -22,7 +23,7 @@ type DialogProps = {
   judul: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  /** Default `true`: butuh dua kali klik/Esc untuk mencegah modal tertutup tidak sengaja. */
+  /** Default `true`: klik backdrop butuh dua kali klik agar modal tidak tertutup tidak sengaja. */
   konfirmasiSaatTutup?: boolean;
   className?: string;
 };
@@ -38,7 +39,7 @@ export function Dialog({
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const timerKonfirmasiRef = useRef<number | null>(null);
-  const [pesanKonfirmasi, setPesanKonfirmasi] = useState<string | null>(null);
+  const [konfirmasiBackdrop, setKonfirmasiBackdrop] = useState(false);
 
   // Satu halaman bisa punya lebih dari satu dialog (mis. antrean + panel tolak).
   // Tanpa id unik, `aria-labelledby` menunjuk judul dialog yang salah.
@@ -68,36 +69,32 @@ export function Dialog({
       window.clearTimeout(timerKonfirmasiRef.current);
       timerKonfirmasiRef.current = null;
     }
-    setPesanKonfirmasi(null);
+    setKonfirmasiBackdrop(false);
   }
 
-  function mintaTutup(sumber: "klik" | "esc") {
-    if (!konfirmasiSaatTutup) {
-      resetKonfirmasi();
-      saatTutup();
+  function tutupLangsung() {
+    resetKonfirmasi();
+    saatTutup();
+  }
+
+  function tanganiKlikBackdrop() {
+    if (!konfirmasiSaatTutup || konfirmasiBackdrop) {
+      tutupLangsung();
       return;
     }
 
-    if (pesanKonfirmasi !== null) {
-      resetKonfirmasi();
-      saatTutup();
-      return;
-    }
-
-    setPesanKonfirmasi(
-      sumber === "esc" ? "Tekan Esc atau klik lagi untuk menutup" : "Klik lagi untuk menutup",
-    );
+    setKonfirmasiBackdrop(true);
 
     if (timerKonfirmasiRef.current !== null) {
       window.clearTimeout(timerKonfirmasiRef.current);
     }
     timerKonfirmasiRef.current = window.setTimeout(() => {
       timerKonfirmasiRef.current = null;
-      setPesanKonfirmasi(null);
+      setKonfirmasiBackdrop(false);
     }, DURASI_KONFIRMASI_MS);
   }
 
-  const tampilKonfirmasi = terbuka && pesanKonfirmasi !== null;
+  const tampilKonfirmasi = terbuka && konfirmasiBackdrop;
 
   return (
     <dialog
@@ -110,36 +107,34 @@ export function Dialog({
       }}
       onCancel={(e) => {
         e.preventDefault();
-        mintaTutup("esc");
+        tutupLangsung();
       }}
       onClick={(e) => {
         // Klik tepat pada <dialog> berarti di area backdrop, bukan isi sheet.
-        if (e.target === dialogRef.current) mintaTutup("klik");
+        if (e.target === dialogRef.current) tanganiKlikBackdrop();
       }}
     >
       <div className="modal__sheet">
-        {tampilKonfirmasi ? (
-          <div className="modal__peringatan-tutup" role="status" aria-live="polite">
-            {pesanKonfirmasi}
-          </div>
-        ) : null}
-
         <div className="modal__header">
           <h3 className="modal__title" id={idJudul}>
             {judul}
           </h3>
           <button
             type="button"
-            className={cn("modal__close", tampilKonfirmasi && "is-konfirmasi")}
-            aria-label={tampilKonfirmasi ? "Klik lagi untuk menutup dialog" : "Tutup dialog"}
-            title={tampilKonfirmasi ? "Klik lagi untuk menutup" : "Tutup"}
-            onClick={() => mintaTutup("klik")}
+            className="modal__close"
+            aria-label="Tutup dialog"
+            onClick={tutupLangsung}
           >
             &times;
           </button>
         </div>
         <div className="modal__body">{children}</div>
         {footer ? <div className="modal__footer">{footer}</div> : null}
+        {tampilKonfirmasi ? (
+          <div className="modal__peringatan-tutup" role="status" aria-live="polite">
+            Klik lagi di luar modal untuk menutup
+          </div>
+        ) : null}
       </div>
     </dialog>
   );

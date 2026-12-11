@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { BookOpen, CalendarDays, LayoutDashboard, ListChecks, Settings, Users } from "lucide-react";
 
+import { GeserHorizontal } from "@/components/shared/geser-horizontal";
 import { cn } from "@/lib/utils";
 
 import type { TabKelas } from "./rangka-kelas";
@@ -77,7 +78,7 @@ export function TabNavigasiKelas({
   const tabAktif = aktif ?? tabDariSegmen(segmen);
 
   return (
-    <nav className="kelas-nav" aria-label="Navigasi kelas">
+    <GeserHorizontal kelasIsi="kelas-nav" ariaLabel="Navigasi kelas" kunciAktif={tabAktif}>
       {tabKelas.map((tab) => {
         const Ikon = tab.ikon;
         const tujuan = tab.segmen ? `/classes/${kelasId}/${tab.segmen}` : `/classes/${kelasId}`;
@@ -119,6 +120,6 @@ export function TabNavigasiKelas({
           <PenandaPendingTab />
         </Link>
       ) : null}
-    </nav>
+    </GeserHorizontal>
   );
 }
