@@ -182,6 +182,7 @@ describe("assignmentModel", () => {
     queueResults(
       writeResult,
       kelasAktif,
+      readResult(["anggota-1"]),
       readResult(barisTugas),
       writeResult,
       readResult(["tugas", "anggota-1", "doing", sampleTime]),
@@ -202,12 +203,26 @@ describe("assignmentModel", () => {
       status: "doing",
     });
     expect(executedSql()[1]).toContain("for share");
-    expect(executedSql()[3]).toContain("on duplicate key update");
+    expect(executedSql()[2]).toContain("from `class_members`");
+    expect(executedSql()[4]).toContain("on duplicate key update");
     expect(executedSql().at(-1)).toBe("commit");
   });
 
-  it("mengembalikan null saat memperbarui progres tugas yang bukan milik subkelas", async () => {
+  it("menolak pembaruan progres jika pengguna bukan anggota kelas", async () => {
     queueResults(writeResult, kelasAktif, readResult(), writeResult);
+
+    await expect(
+      assignmentModel.upsertProgress("kelas", "subkelas", "tugas", "bukan-anggota", "doing"),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: "Pengguna bukan anggota kelas ini.",
+    });
+    expect(executedSql().some((sql) => sql.startsWith("insert"))).toBe(false);
+    expect(executedSql().at(-1)).toBe("rollback");
+  });
+
+  it("mengembalikan null saat memperbarui progres tugas yang bukan milik subkelas", async () => {
+    queueResults(writeResult, kelasAktif, readResult(["anggota-1"]), readResult(), writeResult);
 
     await expect(
       assignmentModel.upsertProgress("kelas", "sub-lain", "tugas", "anggota-1", "done"),

@@ -85,11 +85,17 @@ describe("classMemberModel", () => {
       writeResult,
       writeResult,
       writeResult,
+      writeResult,
     );
 
     await expect(classMemberModel.removeMember("kelas", "pengguna")).resolves.toMatchObject({
       role: "admin",
     });
+    expect(executedSql()).toContainEqual(
+      expect.stringContaining("delete from `assignment_progress`"),
+    );
+    expect(executedSql()).toContainEqual(expect.stringContaining("delete from `subclass_pj`"));
+    expect(executedSql()).toContainEqual(expect.stringContaining("delete from `class_members`"));
     expect(executedSql().at(-1)).toBe("commit");
   });
 
@@ -156,11 +162,12 @@ describe("classMemberModel", () => {
     expect(executedSql().at(-1)).toBe("rollback");
   });
 
-  it("membatalkan kick dan penghapusan PJ jika penulisan ban gagal", async () => {
+  it("membatalkan kick dan penghapusan progres/PJ jika penulisan ban gagal", async () => {
     queueResults(
       writeResult,
       readResult(kelas),
       readResult(member),
+      writeResult,
       writeResult,
       writeResult,
       new Error("insert ban gagal"),
@@ -168,14 +175,43 @@ describe("classMemberModel", () => {
     );
 
     await expect(
-      classMemberModel.removeMember("kelas", "pengguna", { ban: {} }),
+      classMemberModel.removeMember("kelas", "pengguna", { ban: { reason: "Melanggar aturan" } }),
     ).rejects.toHaveProperty("cause.message", "insert ban gagal");
-    expect(executedSql().slice(-4)).toEqual([
+    expect(executedSql().slice(-5)).toEqual([
+      expect.stringContaining("delete from `assignment_progress`"),
       expect.stringContaining("delete from `subclass_pj`"),
       expect.stringContaining("delete from `class_members`"),
       expect.stringContaining("insert into `class_bans`"),
       "rollback",
     ]);
+  });
+
+  it("membersihkan progres hanya untuk tugas di kelas yang ditinggalkan saat kick", async () => {
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      readResult(member),
+      writeResult,
+      writeResult,
+      writeResult,
+      writeResult,
+    );
+
+    await expect(
+      classMemberModel.removeMember("kelas-a", "pengguna", { onlyMembers: true }),
+    ).resolves.toMatchObject({
+      classId: "kelas",
+      userId: "pengguna",
+    });
+
+    const queryHapusProgres = query.mock.calls.find(([perintah]) =>
+      perintah.sql.startsWith("delete from `assignment_progress`"),
+    );
+    expect(queryHapusProgres).toBeDefined();
+    expect(queryHapusProgres?.[0].sql).toContain("`assignments`.`subclass_id` in");
+    expect(queryHapusProgres?.[0].sql).toContain("`subclasses`.`class_id` = ?");
+    expect(queryHapusProgres?.[1]).toEqual(["pengguna", "kelas-a"]);
+    expect(executedSql().at(-1)).toBe("commit");
   });
 
   it("menolak undangan admin ulang jika status masih pending", async () => {

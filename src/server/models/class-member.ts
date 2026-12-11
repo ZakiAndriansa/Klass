@@ -4,7 +4,12 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { classAdminInvites, classBans, classMembers, classes } from "@/server/db/schema/class";
-import { subclassPj, subclasses } from "@/server/db/schema/subclass";
+import {
+  assignmentProgress,
+  assignments,
+  subclassPj,
+  subclasses,
+} from "@/server/db/schema/subclass";
 import { ConflictError, ForbiddenError } from "@/server/http/errors";
 
 import { sameInviteCode } from "./invite-code";
@@ -147,6 +152,19 @@ export const classMemberModel = {
         .select({ id: subclasses.id })
         .from(subclasses)
         .where(eq(subclasses.classId, classId));
+      const tugasDiKelas = transaksi
+        .select({ id: assignments.id })
+        .from(assignments)
+        .where(inArray(assignments.subclassId, subkelasDiKelas));
+      // Bersihkan progres tugas dan jabatan PJ milik anggota hanya di kelas ini.
+      await transaksi
+        .delete(assignmentProgress)
+        .where(
+          and(
+            eq(assignmentProgress.userId, userId),
+            inArray(assignmentProgress.assignmentId, tugasDiKelas),
+          ),
+        );
       await transaksi
         .delete(subclassPj)
         .where(and(eq(subclassPj.userId, userId), inArray(subclassPj.subclassId, subkelasDiKelas)));

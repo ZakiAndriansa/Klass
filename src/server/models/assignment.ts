@@ -232,6 +232,15 @@ export const assignmentModel = {
   ) {
     return db.transaction(async (transaksi) => {
       if (!(await lockClassForContent(transaksi, classId))) return null;
+      const [anggota] = await transaksi
+        .select({ userId: classMembers.userId })
+        .from(classMembers)
+        .where(and(eq(classMembers.classId, classId), eq(classMembers.userId, userId)))
+        .limit(1);
+      if (!anggota) {
+        throw new ConflictError("Pengguna bukan anggota kelas ini.");
+      }
+
       const tugas = await readAssignment(
         transaksi,
         assignmentId,
