@@ -164,6 +164,7 @@ Tampilan memakai **design system Klass** bergaya kertas dan map manila. Gayanya 
 | `docker compose up`   | Menjalankan aplikasi dan MySQL di Docker                      |
 | `npm run db:generate` | Membuat migrasi dari perubahan tabel                          |
 | `npm run db:migrate`  | Menerapkan migrasi ke database                                |
+| `npm run db:seed`     | Mengisi data contoh BE-F12 untuk pengujian lokal (idempoten)  |
 | `npm run db:studio`   | Melihat isi database di peramban                              |
 
 Sebelum membuka pull request, jalankan `npm run lint`, `npm run typecheck`, dan `npm run test`.

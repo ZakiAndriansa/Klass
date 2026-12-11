@@ -34,4 +34,8 @@ Daftar lengkap indeks dan alasannya ada di `drizzle/0005_indeks_daftar.sql` dan 
 
 Database lokal boleh dari Docker (`npm run db:up`, port 3307) atau dari Laragon (port 3306); caranya ada di `README.md` utama. Isinya bisa dilihat dengan `npm run db:studio`.
 
+## Data contoh pengembangan (`BE-F12`)
+
+Setelah `npm run db:migrate`, jalankan `npm run db:seed` untuk mengisi akun contoh (`/dev/login`), satu kelas contoh, dua subkelas, penugasan PJ, materi, jadwal, tugas, dan progres secara idempoten. Skrip menolak berjalan apabila `NODE_ENV=production` atau host `DATABASE_URL` bukan host lokal.
+
 Skill: `klass-db`.
