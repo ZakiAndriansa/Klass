@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { GabungKelasTerdaftar } from "@/components/features/kelas/gabung-kelas-terdaftar";
 import { PengaturanKelas } from "@/components/features/kelas/pengaturan-kelas";
-import { RangkaKelasMemuat } from "@/components/features/kelas/rangka-kelas-memuat";
+import type { BlokirItem } from "@/components/features/kelas/tipe";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
+import { listClassBans } from "@/server/controllers/class-member";
+import { forPage } from "@/server/permissions";
 
 import { muatKonteksKelas } from "../muat-kelas";
-import { RangkaKelasSesi } from "../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Pengaturan kelas",
@@ -24,7 +25,15 @@ export default function HalamanPengaturanKelas({
   params: Promise<{ classId: string }>;
 }) {
   return (
-    <Suspense fallback={<RangkaKelasMemuat />}>
+    <Suspense
+      fallback={
+        <MemuatKlass
+          padat
+          label="Membuka pengaturan kelas…"
+          catatan="Menyiapkan konfigurasi subkelas, tema, dan daftar blokir."
+        />
+      }
+    >
       <IsiPengaturanKelas params={params} />
     </Suspense>
   );
@@ -32,30 +41,21 @@ export default function HalamanPengaturanKelas({
 
 async function IsiPengaturanKelas({ params }: { params: Promise<{ classId: string }> }) {
   const { classId } = await params;
-  const konteks = await muatKonteksKelas(classId, { muatBlokir: true });
+  const konteks = await muatKonteksKelas(classId);
 
-  if (konteks.status === "perlu-gabung") {
-    return (
-      <GabungKelasTerdaftar
-        classId={classId}
-        namaKelas={konteks.namaKelas}
-        terkunci={konteks.akses.readOnly}
-        pengguna={{ name: konteks.pengguna.name, image: konteks.pengguna.image }}
-      />
-    );
-  }
+  if (konteks.status === "perlu-gabung") return null;
 
   if (konteks.akses.role !== "admin" && !konteks.pengguna.isSuperadmin) {
     redirect(`/classes/${classId}`);
   }
 
+  const hasilBlokir =
+    konteks.akses.role === "admin"
+      ? await forPage(() => listClassBans(classId, new URLSearchParams({ limit: "100" })))
+      : { items: [] as BlokirItem[] };
+
   return (
-    <RangkaKelasSesi
-      kelas={konteks.kelas}
-      pengguna={konteks.pengguna}
-      akses={konteks.akses}
-      aktif="pengaturan"
-    >
+    <>
       <header className="kelas-halaman__kepala">
         <p className="kelas-eyebrow">Admin kelas</p>
         <h2 className="kelas-halaman__judul">Pengaturan kelas</h2>
@@ -69,10 +69,10 @@ async function IsiPengaturanKelas({ params }: { params: Promise<{ classId: strin
         kelas={konteks.kelas}
         subkelas={konteks.subkelas}
         anggota={konteks.anggota}
-        blokir={konteks.blokir}
+        blokir={hasilBlokir.items}
         akses={konteks.akses}
         isSuperadmin={konteks.pengguna.isSuperadmin}
       />
-    </RangkaKelasSesi>
+    </>
   );
 }

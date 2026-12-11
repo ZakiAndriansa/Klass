@@ -2,14 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { GabungKelasTerdaftar } from "@/components/features/kelas/gabung-kelas-terdaftar";
 import { IsiMateri } from "@/components/features/kelas/isi-materi";
-import { RangkaKelasMemuat } from "@/components/features/kelas/rangka-kelas-memuat";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 import { getMaterial } from "@/server/controllers/material";
 import { forPage } from "@/server/permissions";
 
 import { muatKonteksKelas } from "../../muat-kelas";
-import { RangkaKelasSesi } from "../../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Detail materi",
@@ -28,7 +26,15 @@ export default function HalamanIsiMateri({
   params: Promise<{ classId: string; materialId: string }>;
 }) {
   return (
-    <Suspense fallback={<RangkaKelasMemuat />}>
+    <Suspense
+      fallback={
+        <MemuatKlass
+          padat
+          label="Membuka detail materi…"
+          catatan="Memuat pratinjau dan materi terkait di subkelas ini."
+        />
+      }
+    >
       <Isi params={params} />
     </Suspense>
   );
@@ -38,16 +44,7 @@ async function Isi({ params }: { params: Promise<{ classId: string; materialId: 
   const { classId, materialId } = await params;
   const konteks = await muatKonteksKelas(classId);
 
-  if (konteks.status === "perlu-gabung") {
-    return (
-      <GabungKelasTerdaftar
-        classId={classId}
-        namaKelas={konteks.namaKelas}
-        terkunci={konteks.akses.readOnly}
-        pengguna={{ name: konteks.pengguna.name, image: konteks.pengguna.image }}
-      />
-    );
-  }
+  if (konteks.status === "perlu-gabung") return null;
 
   const indeks = konteks.materi.findIndex((item) => item.id === materialId);
   if (indeks === -1) notFound();
@@ -64,20 +61,13 @@ async function Isi({ params }: { params: Promise<{ classId: string; materialId: 
     .slice(0, 4);
 
   return (
-    <RangkaKelasSesi
+    <IsiMateri
       kelas={konteks.kelas}
-      pengguna={konteks.pengguna}
+      materi={materi}
       akses={konteks.akses}
-      aktif="materi"
-    >
-      <IsiMateri
-        kelas={konteks.kelas}
-        materi={materi}
-        akses={konteks.akses}
-        sebelumnya={sebelumnya}
-        berikutnya={berikutnya}
-        terkait={terkait}
-      />
-    </RangkaKelasSesi>
+      sebelumnya={sebelumnya}
+      berikutnya={berikutnya}
+      terkait={terkait}
+    />
   );
 }

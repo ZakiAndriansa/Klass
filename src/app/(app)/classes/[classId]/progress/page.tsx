@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { GabungKelasTerdaftar } from "@/components/features/kelas/gabung-kelas-terdaftar";
 import { PapanProgress } from "@/components/features/kelas/papan-progress";
-import { RangkaKelasMemuat } from "@/components/features/kelas/rangka-kelas-memuat";
 import type { StatusTugas } from "@/components/features/kelas/tipe";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 import { getClassProgress, getMyClassProgress } from "@/server/controllers/assignment";
 import { forPage } from "@/server/permissions";
 
 import { muatKonteksKelas } from "../muat-kelas";
-import { RangkaKelasSesi } from "../rangka-sesi";
 
 export const metadata: Metadata = {
   title: "Papan progress",
@@ -25,7 +23,15 @@ export const metadata: Metadata = {
  */
 export default function HalamanProgress({ params }: { params: Promise<{ classId: string }> }) {
   return (
-    <Suspense fallback={<RangkaKelasMemuat />}>
+    <Suspense
+      fallback={
+        <MemuatKlass
+          padat
+          label="Memeriksa papan progress…"
+          catatan="Menyiapkan daftar tugas dan status pengerjaanmu."
+        />
+      }
+    >
       <IsiProgress params={params} />
     </Suspense>
   );
@@ -35,16 +41,7 @@ async function IsiProgress({ params }: { params: Promise<{ classId: string }> })
   const { classId } = await params;
   const konteks = await muatKonteksKelas(classId);
 
-  if (konteks.status === "perlu-gabung") {
-    return (
-      <GabungKelasTerdaftar
-        classId={classId}
-        namaKelas={konteks.namaKelas}
-        terkunci={konteks.akses.readOnly}
-        pengguna={{ name: konteks.pengguna.name, image: konteks.pengguna.image }}
-      />
-    );
-  }
+  if (konteks.status === "perlu-gabung") return null;
 
   const bolehLihatProgresAnggota =
     konteks.akses.role === "admin" || konteks.akses.pjSubclassIds.length > 0;
@@ -61,12 +58,7 @@ async function IsiProgress({ params }: { params: Promise<{ classId: string }> })
   );
 
   return (
-    <RangkaKelasSesi
-      kelas={konteks.kelas}
-      pengguna={konteks.pengguna}
-      akses={konteks.akses}
-      aktif="progress"
-    >
+    <>
       <header className="kelas-halaman__kepala">
         <p className="kelas-eyebrow">Progress</p>
         <h2 className="kelas-halaman__judul">Papan progress</h2>
@@ -86,6 +78,6 @@ async function IsiProgress({ params }: { params: Promise<{ classId: string }> })
         statusAwal={statusAwal}
         progresKelasAwal={progresKelas}
       />
-    </RangkaKelasSesi>
+    </>
   );
 }

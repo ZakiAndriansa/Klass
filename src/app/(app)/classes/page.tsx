@@ -6,10 +6,9 @@ import { DaftarKelas } from "@/components/features/kelas/daftar-kelas";
 import { warnaDariId } from "@/components/features/kelas/bantuan";
 import type { KelasSayaItem } from "@/components/features/kelas/tipe";
 import { KartuUndanganAdminSaya } from "@/components/features/meja/aksi-meja";
-import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 import { listMyAdminInvites } from "@/server/controllers/admin-invite";
 import { listListedClasses, listMyClasses } from "@/server/controllers/class";
-import { getMySession } from "@/server/controllers/session";
 import { forPage } from "@/server/permissions";
 
 export const metadata: Metadata = {
@@ -28,10 +27,6 @@ export const metadata: Metadata = {
 export default function HalamanDaftarKelas() {
   return (
     <div className="kelas-page kelas-aksen--kuning">
-      <Suspense fallback={<NavbarAplikasi aktif="kelas" />}>
-        <NavbarDaftarKelas />
-      </Suspense>
-
       <main className="kelas-daftar-halaman">
         <div className="container">
           <Suspense fallback={<DaftarKelasMemuat />}>
@@ -113,25 +108,10 @@ async function IsiDaftarKelas() {
 
 function DaftarKelasMemuat() {
   return (
-    <div aria-busy="true" aria-label="Memuat daftar kelas">
-      <div className="kelas-memuat__panel kelas-memuat__panel--pendek" />
-      <div className="kelas-memuat__panel" />
-    </div>
-  );
-}
-
-/**
- * Navbar daftar kelas. Dibaca terpisah di dalam `<Suspense>` supaya isi
- * halaman tetap bisa diprerender walau sesi butuh cookie.
- */
-async function NavbarDaftarKelas() {
-  const pengguna = await getMySession();
-
-  return (
-    <NavbarAplikasi
-      aktif="kelas"
-      isSuperadmin={pengguna?.isSuperadmin ?? false}
-      pengguna={pengguna ? { name: pengguna.name, image: pengguna.image } : null}
+    <MemuatKlass
+      label="Memuat daftar kelas…"
+      catatan="Mengambil kelas yang kamu ikuti dan kelas terdaftar."
+      penuh
     />
   );
 }

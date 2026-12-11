@@ -18,17 +18,11 @@ export function RangkaKelasSesi({
   kelas: KelasInfo;
   pengguna: PenggunaHalaman;
   akses: AksesKelas;
-  aktif: TabKelas;
+  aktif?: TabKelas;
   children: React.ReactNode;
 }) {
   return (
-    <RangkaKelas
-      kelas={kelas}
-      aktif={aktif}
-      pengguna={{ name: pengguna.name, image: pengguna.image }}
-      akses={akses}
-      isSuperadmin={pengguna.isSuperadmin}
-    >
+    <RangkaKelas kelas={kelas} aktif={aktif} akses={akses} isSuperadmin={pengguna.isSuperadmin}>
       {children}
     </RangkaKelas>
   );

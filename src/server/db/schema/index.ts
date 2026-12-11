@@ -14,5 +14,6 @@
 // users, sessions, accounts, verifications. Dibuat dari konfigurasi Better Auth, jangan diubah.
 export * from "./auth";
 export * from "./class";
+export * from "./profile";
 export * from "./subclass";
 export * from "./website";

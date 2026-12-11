@@ -445,7 +445,12 @@ export function PapanProgress({
                     return (
                       <article
                         key={itemTugas.id}
-                        className={cn("papan-kartu", seretId === itemTugas.id && "is-dragging")}
+                        className={cn(
+                          "papan-kartu",
+                          sub && "papan-kartu--berwarna",
+                          seretId === itemTugas.id && "is-dragging",
+                        )}
+                        style={gayaWarnaSubkelas(sub?.color)}
                         draggable={bolehUbahStatusPribadi}
                         onDragStart={(e) => {
                           if (!bolehUbahStatusPribadi) return;
@@ -459,14 +464,7 @@ export function PapanProgress({
                         }}
                       >
                         <div className="papan-kartu__atas">
-                          <span className="kelas-lencana kelas-lencana--lembut">
-                            {sub ? (
-                              <span
-                                className="kelas-folder-dot kelas-pita--subkelas"
-                                style={gayaWarnaSubkelas(sub.color)}
-                                aria-hidden="true"
-                              />
-                            ) : null}
+                          <span className="kelas-lencana papan-kartu__subkelas">
                             {itemTugas.subclassName}
                           </span>
                           {bolehKelola ? (

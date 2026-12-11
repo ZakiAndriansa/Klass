@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import {
   formatTanggal,
+  formatTanggalJam,
   formatTanggalSingkatYmd,
   warnaDariId,
 } from "@/components/features/kelas/bantuan";
@@ -13,16 +14,17 @@ import type {
   JadwalProfil,
   KelasProfil,
   PeranProfil,
+  TugasProfil,
 } from "@/components/features/profil/tipe";
-import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
+import { MemuatKlass } from "@/components/shared/memuat-klass";
 import { ringkasTeksTautan } from "@/lib/tautan-ringkas";
+import { listAssignmentsByClass } from "@/server/controllers/assignment";
 import { listMyClassRequests, listMyClasses } from "@/server/controllers/class";
 import { getMyClassAccess } from "@/server/controllers/class-access";
 import { listClassMembers } from "@/server/controllers/class-member";
 import { listMaterialsByClass } from "@/server/controllers/material";
 import { getProfile } from "@/server/controllers/profile";
 import { getScheduleCalendar } from "@/server/controllers/schedule";
-import { getMySession } from "@/server/controllers/session";
 import { listSubclasses } from "@/server/controllers/subclass";
 import { forPage } from "@/server/permissions";
 import { addDays, daysBetween } from "@/types/api/schedule";
@@ -43,36 +45,18 @@ export const metadata: Metadata = {
  */
 export default function HalamanProfil() {
   return (
-    <div className="ds-kolom">
-      <Suspense fallback={<NavbarFallback />}>
-        <NavbarProfil />
-      </Suspense>
-
-      <main className="profil-halaman-luar">
-        <div className="container">
-          <Suspense fallback={<ProfilMemuat />}>
-            <IsiProfil />
-          </Suspense>
-        </div>
-      </main>
-    </div>
+    <main className="profil-halaman-luar">
+      <div className="container">
+        <Suspense fallback={<ProfilMemuat />}>
+          <IsiProfil />
+        </Suspense>
+      </div>
+    </main>
   );
 }
 
-async function NavbarProfil() {
-  const pengguna = await getMySession();
-
-  return (
-    <NavbarAplikasi
-      aktif="profil"
-      isSuperadmin={pengguna?.isSuperadmin ?? false}
-      pengguna={pengguna ? { name: pengguna.name, image: pengguna.image } : null}
-    />
-  );
-}
-
-function NavbarFallback() {
-  return <NavbarAplikasi aktif="profil" />;
+function waktuSekarangMs(): number {
+  return Date.now();
 }
 
 async function IsiProfil() {
@@ -84,18 +68,20 @@ async function IsiProfil() {
     ]),
   );
 
-  // Muat rincian peran PJ, jumlah anggota, materi terbaru, dan pertemuan 14 hari ke depan untuk maks 8 kelas.
+  // Muat rincian peran, jumlah anggota, materi terbaru, tugas, dan pertemuan 14 hari ke depan untuk maks 8 kelas.
+  const sekarangMs = waktuSekarangMs();
   const hariIniKunci = kunciHariIniJakarta();
   const batasKalenderKunci = addDays(hariIniKunci, 13);
 
   const kelasDetail = await forPage(() =>
     Promise.all(
       hasilKelas.items.slice(0, 8).map(async (item) => {
-        const [akses, subkelas, anggota, materi, pertemuan] = await Promise.all([
+        const [akses, subkelas, anggota, materi, tugas, pertemuan] = await Promise.all([
           getMyClassAccess(item.id),
           listSubclasses(item.id, { limit: 100 }),
           listClassMembers(item.id, new URLSearchParams({ limit: "1" })),
           listMaterialsByClass(item.id, { limit: 3 }),
+          listAssignmentsByClass(item.id, { limit: 20 }),
           getScheduleCalendar(item.id, { from: hariIniKunci, to: batasKalenderKunci }),
         ]);
 
@@ -105,6 +91,7 @@ async function IsiProfil() {
           subkelas: subkelas.data,
           totalAnggota: anggota.meta.total,
           materi: materi.data,
+          tugas: tugas.data,
           pertemuan,
         };
       }),
@@ -159,8 +146,8 @@ async function IsiProfil() {
     });
   }
 
-  // Materi terbaru dari kelas yang diikuti
-  for (const { kelas, subkelas, materi } of kelasDetail) {
+  // Materi & tugas terbaru dari kelas yang diikuti
+  for (const { kelas, subkelas, materi, tugas } of kelasDetail) {
     const petaSub = new Map(subkelas.map((s) => [s.id, s.name]));
     for (const m of materi.slice(0, 2)) {
       catatanMentah.push({
@@ -172,14 +159,55 @@ async function IsiProfil() {
         waktuMs: Date.parse(m.createdAt) || 0,
       });
     }
+    for (const t of tugas.slice(0, 2)) {
+      catatanMentah.push({
+        id: `tugas-${t.id}`,
+        judul: `Tugas baru di ${kelas.name}`,
+        isi: `${t.title} (${petaSub.get(t.subclassId) ?? "Subkelas"})`,
+        waktu: formatTanggal(t.createdAt),
+        jenis: "tugas",
+        waktuMs: Date.parse(t.createdAt) || 0,
+      });
+    }
   }
 
   const catatan: CatatanProfil[] = catatanMentah
     .sort((a, b) => b.waktuMs - a.waktuMs)
-    .slice(0, 4)
+    .slice(0, 5)
     .map(({ waktuMs: _ignored, ...rest }) => {
       void _ignored;
       return rest;
+    });
+
+  // Tugas terbaru lintas kelas diurutkan dari tenggat terdekat
+  const tugasMentah: (TugasProfil & { dueMs: number })[] = [];
+
+  for (const { kelas, subkelas, tugas } of kelasDetail) {
+    const petaSub = new Map(subkelas.map((s) => [s.id, s.name]));
+    for (const t of tugas) {
+      const dueMs = Date.parse(t.dueAt);
+      if (Number.isNaN(dueMs) || dueMs < sekarangMs) continue;
+      tugasMentah.push({
+        id: t.id,
+        classId: kelas.id,
+        judul: t.title,
+        kelas: kelas.name,
+        subkelas: petaSub.get(t.subclassId) ?? "Subkelas",
+        deadline: formatTanggalJam(t.dueAt),
+        dueMs,
+      });
+    }
+  }
+
+  const tugasProfil: TugasProfil[] = tugasMentah
+    .sort((a, b) => a.dueMs - b.dueMs)
+    .slice(0, 5)
+    .map(({ dueMs: _ignored, ...rest }, idx) => {
+      void _ignored;
+      return {
+        ...rest,
+        terdekat: idx === 0,
+      };
     });
 
   // Jadwal terdekat lintas kelas (dari kalender nyata, mengabaikan yang ditiadakan)
@@ -219,11 +247,13 @@ async function IsiProfil() {
       nama={profil.name}
       email={profil.email}
       image={profil.image}
-      nim={null}
-      deskripsi="Anggota Klass. Kelas yang kamu ikuti, peranmu di dalamnya, dan catatan terbaru ada di buku ini."
+      nim={profil.nim}
+      bio={profil.bio}
+      deskripsi="Anggota Klass. Kabar terbaru, tugas dengan tenggat terdekat, dan pintasan kelasmu ada di buku ini."
       isSuperadmin={profil.isSuperadmin}
       kelas={kelasProfil}
       catatan={catatan}
+      tugas={tugasProfil}
       jadwal={jadwalProfil}
     />
   );
@@ -231,10 +261,10 @@ async function IsiProfil() {
 
 function ProfilMemuat() {
   return (
-    <div className="profil-buku" aria-hidden="true">
-      <div className="profil-buku__panggung">
-        <div className="profil-buku__badan profil-buku__badan--memuat" />
-      </div>
-    </div>
+    <MemuatKlass
+      label="Memuat buku profil…"
+      catatan="Menyiapkan data diri, daftar kelas, dan jadwal terdekatmu."
+      penuh
+    />
   );
 }

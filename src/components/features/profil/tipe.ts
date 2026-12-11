@@ -32,3 +32,13 @@ export type JadwalProfil = {
   catatan: string | null;
   terdekat?: boolean;
 };
+
+export type TugasProfil = {
+  id: string;
+  classId: string;
+  judul: string;
+  kelas: string;
+  subkelas: string;
+  deadline: string;
+  terdekat?: boolean;
+};

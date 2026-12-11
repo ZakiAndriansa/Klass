@@ -6,17 +6,22 @@ import { profileModel } from "./profile";
 const mock = vi.hoisted(() => ({
   select: vi.fn(),
   from: vi.fn(),
+  leftJoin: vi.fn(),
   whereBaca: vi.fn(),
   limit: vi.fn(),
   update: vi.fn(),
   set: vi.fn(),
   whereUbah: vi.fn(),
+  insert: vi.fn(),
+  values: vi.fn(),
+  onDuplicateKeyUpdate: vi.fn(),
 }));
 
 vi.mock("@/server/db", () => ({
   db: {
     select: mock.select,
     update: mock.update,
+    insert: mock.insert,
   },
 }));
 
@@ -25,6 +30,8 @@ const pengguna = {
   name: "Fadlan",
   email: "fadlan@example.com",
   image: null,
+  nim: null,
+  bio: null,
   isSuperadmin: false,
 };
 
@@ -33,12 +40,17 @@ describe("profileModel", () => {
     vi.clearAllMocks();
 
     mock.select.mockReturnValue({ from: mock.from });
-    mock.from.mockReturnValue({ where: mock.whereBaca });
+    mock.from.mockReturnValue({ leftJoin: mock.leftJoin, where: mock.whereBaca });
+    mock.leftJoin.mockReturnValue({ where: mock.whereBaca });
     mock.whereBaca.mockReturnValue({ limit: mock.limit });
 
     mock.update.mockReturnValue({ set: mock.set });
     mock.set.mockReturnValue({ where: mock.whereUbah });
     mock.whereUbah.mockResolvedValue([]);
+
+    mock.insert.mockReturnValue({ values: mock.values });
+    mock.values.mockReturnValue({ onDuplicateKeyUpdate: mock.onDuplicateKeyUpdate });
+    mock.onDuplicateKeyUpdate.mockResolvedValue([]);
   });
 
   it("mengambil profil berdasarkan ID", async () => {
@@ -49,13 +61,13 @@ describe("profileModel", () => {
     expect(hasil).toEqual(pengguna);
   });
 
-  it("hanya membaca kolom profil, termasuk penanda superadmin", async () => {
+  it("hanya membaca kolom profil, termasuk nim, bio, dan penanda superadmin", async () => {
     mock.limit.mockResolvedValue([pengguna]);
 
     await profileModel.findById("user-1");
 
     const kolom = Object.keys(mock.select.mock.calls[0][0]);
-    expect(kolom).toEqual(["id", "name", "email", "image", "isSuperadmin"]);
+    expect(kolom).toEqual(["id", "name", "email", "image", "nim", "bio", "isSuperadmin"]);
   });
 
   it("mengembalikan null jika pengguna tidak ada", async () => {
@@ -80,6 +92,26 @@ describe("profileModel", () => {
     expect(hasil?.name).toBe("Fadlan Baru");
   });
 
+  it("mengubah nim dan bio lewat upsert user_profiles", async () => {
+    mock.limit
+      .mockResolvedValueOnce([pengguna])
+      .mockResolvedValueOnce([{ ...pengguna, nim: "230101001", bio: "Mahasiswa TI" }]);
+
+    const hasil = await profileModel.update("user-1", {
+      nim: "230101001",
+      bio: "Mahasiswa TI",
+    });
+
+    expect(mock.insert).toHaveBeenCalledTimes(1);
+    expect(mock.values).toHaveBeenCalledWith({
+      userId: "user-1",
+      nim: "230101001",
+      bio: "Mahasiswa TI",
+    });
+    expect(hasil?.nim).toBe("230101001");
+    expect(hasil?.bio).toBe("Mahasiswa TI");
+  });
+
   it("menghapus foto bila image diisi null", async () => {
     mock.limit.mockResolvedValue([pengguna]);
 
@@ -88,7 +120,7 @@ describe("profileModel", () => {
     expect(mock.set).toHaveBeenCalledWith({ image: null });
   });
 
-  it("tidak menyimpan kunci selain name dan image", async () => {
+  it("tidak menyimpan kunci selain name dan image ke tabel users", async () => {
     mock.limit.mockResolvedValue([pengguna]);
 
     // Meniru controller yang keliru meneruskan objek berisi kunci tambahan.
@@ -104,6 +136,7 @@ describe("profileModel", () => {
     const hasil = await profileModel.update("user-1", {});
 
     expect(mock.update).not.toHaveBeenCalled();
+    expect(mock.insert).not.toHaveBeenCalled();
     expect(hasil).toEqual(pengguna);
   });
 });

@@ -86,6 +86,37 @@
   box-shadow: var(--ds-shadow-btn-active);
 }
 
+.ds .modal__close.is-konfirmasi {
+  background-color: var(--ds-color-warning-soft);
+  border-color: var(--ds-color-warning);
+  color: var(--ds-color-ink);
+}
+
+@keyframes modal-peringatan-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ds .modal__peringatan-tutup {
+  flex-shrink: 0;
+  padding: var(--ds-space-2) var(--ds-space-4);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--ds-color-ink);
+  background-color: var(--ds-color-warning-soft);
+  border-bottom: var(--ds-border-base) solid var(--ds-color-border-ink);
+  animation: modal-peringatan-masuk 160ms var(--ds-ease-standard);
+}
+
 .ds .modal__body {
   flex: 1 1 auto;
   min-height: 0;

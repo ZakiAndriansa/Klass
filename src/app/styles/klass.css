@@ -29,6 +29,8 @@
 @import "./klass/components/tooltip.css";
 @import "./klass/components/pagination.css";
 @import "./klass/components/tautan-chip.css";
+@import "./klass/components/memuat.css";
+@import "./klass/components/editor-foto.css";
 
 /* Landing "Buka Mapnya" */
 @import "./klass/components/bab.css";

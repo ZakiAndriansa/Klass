@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
   ChevronRight,
+  Crop,
   FolderOpen,
   Image as ImageIcon,
   Layers,
@@ -14,11 +15,13 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
 
 import { Dialog } from "@/components/shared/dialog";
+import { EditorFoto, type PilihanRasio } from "@/components/shared/editor-foto";
 import { ChipTautan, TeksDenganTautan } from "@/components/shared/tautan-ringkas";
 import {
   Field,
@@ -623,6 +626,13 @@ export function DaftarMateri({
   );
 }
 
+const pilihanRasioMateri: PilihanRasio[] = [
+  { label: "4:3", nilai: 4 / 3 },
+  { label: "16:9", nilai: 16 / 9 },
+  { label: "1:1", nilai: 1 },
+  { label: "3:4", nilai: 3 / 4 },
+];
+
 function FormTambahMateri({
   subkelasDikelola,
   subkelasAwal,
@@ -635,16 +645,31 @@ function FormTambahMateri({
   saatBatal: () => void;
 }) {
   const router = useRouter();
+  const inputFotoRef = useRef<HTMLInputElement>(null);
+  const pratinjauUrlRef = useRef<string | null>(null);
+
   const [mode, setMode] = useState<"tautan" | "foto">("tautan");
   const [subclassId, setSubclassId] = useState(subkelasAwal);
   const [title, setTitle] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
+  const [berkasCrop, setBerkasCrop] = useState<File | null>(null);
+  const [berkasMentah, setBerkasMentah] = useState<File | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [pratinjauUrl, setPratinjauUrl] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const [salahJudul, setSalahJudul] = useState<string | null>(null);
   const [salahTautan, setSalahTautan] = useState<string | null>(null);
   const [salahFile, setSalahFile] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pratinjauUrlRef.current) {
+        URL.revokeObjectURL(pratinjauUrlRef.current);
+        pratinjauUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const judulRapi = title.trim();
   const tautanRapi = linkUrl.trim();
@@ -656,22 +681,42 @@ function FormTambahMateri({
 
   function pilihBerkas(berkas: File | null) {
     setSalahFile(null);
-    setFile(berkas);
     if (!berkas) return;
 
     if (berkas.size === 0) {
       setSalahFile("Foto tidak boleh kosong.");
       return;
     }
-    if (berkas.size > MAX_PHOTO_SIZE) {
-      setSalahFile("Ukuran foto maksimal 5 MB.");
+    if (berkas.size > 15 * 1024 * 1024) {
+      setSalahFile("Ukuran foto mentah terlalu besar (maksimal 15 MB sebelum dipotong).");
       return;
     }
     if (!(ALLOWED_PHOTO_TYPES as readonly string[]).includes(berkas.type)) {
       setSalahFile(
         "Hanya foto JPG, PNG, WEBP, atau GIF. Video dan berkas lain kirim sebagai tautan.",
       );
+      return;
     }
+
+    setBerkasMentah(berkas);
+    setBerkasCrop(berkas);
+  }
+
+  function selesaiCrop(berkasHasil: File) {
+    if (berkasHasil.size > MAX_PHOTO_SIZE) {
+      setSalahFile("Hasil potongan masih melebihi 5 MB. Coba pilih foto lain.");
+      setBerkasCrop(null);
+      return;
+    }
+
+    if (pratinjauUrlRef.current) {
+      URL.revokeObjectURL(pratinjauUrlRef.current);
+    }
+    const urlBaru = URL.createObjectURL(berkasHasil);
+    pratinjauUrlRef.current = urlBaru;
+    setPratinjauUrl(urlBaru);
+    setFile(berkasHasil);
+    setBerkasCrop(null);
   }
 
   async function simpan(e: React.FormEvent<HTMLFormElement>) {
@@ -722,6 +767,21 @@ function FormTambahMateri({
     } finally {
       setMenyimpan(false);
     }
+  }
+
+  if (berkasCrop) {
+    return (
+      <EditorFoto
+        key={`${berkasCrop.name}-${berkasCrop.size}-${berkasCrop.lastModified}`}
+        berkas={berkasCrop}
+        rasio={4 / 3}
+        pilihanRasio={pilihanRasioMateri}
+        lebarOutput={1600}
+        judul="Potong foto materi"
+        saatSelesai={selesaiCrop}
+        saatBatal={() => setBerkasCrop(null)}
+      />
+    );
   }
 
   return (
@@ -809,19 +869,59 @@ function FormTambahMateri({
         <Field salah={Boolean(salahFile)}>
           <FieldLabel htmlFor="materi-foto">Berkas foto</FieldLabel>
           <input
+            ref={inputFotoRef}
             id="materi-foto"
             type="file"
-            className="field__input"
+            className="sr-only"
             accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={(e) => pilihBerkas(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              pilihBerkas(e.target.files?.[0] ?? null);
+              e.target.value = "";
+            }}
           />
+
+          <div className="editor-foto-pratinjau">
+            {pratinjauUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- pratinjau blob hasil crop lokal
+              <img
+                src={pratinjauUrl}
+                alt="Pratinjau foto materi"
+                className="editor-foto-pratinjau__gambar"
+              />
+            ) : null}
+
+            <div className="editor-foto-pratinjau__aksi">
+              <TombolKertas
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => inputFotoRef.current?.click()}
+              >
+                <Upload size={14} strokeWidth={2.2} aria-hidden="true" />
+                {file ? "Ganti foto" : "Pilih foto"}
+              </TombolKertas>
+
+              {berkasMentah ? (
+                <TombolKertas
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setBerkasCrop(berkasMentah)}
+                >
+                  <Crop size={13} strokeWidth={2.2} aria-hidden="true" />
+                  Potong ulang
+                </TombolKertas>
+              ) : null}
+            </div>
+          </div>
+
           {salahFile ? (
             <FieldError>{salahFile}</FieldError>
           ) : (
             <FieldHint>
               {file
                 ? `${file.name} (${formatUkuranBerkas(file.size)})`
-                : "Maksimal 5 MB, format JPG, PNG, WEBP, atau GIF."}
+                : "JPG, PNG, WEBP, atau GIF · maks 5 MB. Foto akan melewati editor potong (4:3, 16:9, 1:1, atau 3:4)."}
             </FieldHint>
           )}
         </Field>

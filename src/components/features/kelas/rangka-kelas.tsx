@@ -1,57 +1,30 @@
 import Link from "next/link";
-import {
-  Archive,
-  ArrowLeft,
-  BookOpen,
-  CalendarDays,
-  Globe,
-  Layers,
-  LayoutDashboard,
-  ListChecks,
-  Lock,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Archive, ArrowLeft, CalendarDays, Globe, Layers, Lock, Users } from "lucide-react";
 
-import { NavbarAplikasi } from "@/components/features/navigasi/navbar-aplikasi";
-import type { PenggunaNavbar } from "@/components/shared/navbar";
 import { hakKelas, labelPeran, type AksesKelas } from "@/lib/akses-kelas";
 import { cn } from "@/lib/utils";
 
 import { AksiKelas, AksiKodeUndangan } from "./aksi-kelas";
 import { formatTanggal, gayaTemaKelas } from "./bantuan";
+import { TabNavigasiKelas } from "./tab-navigasi-kelas";
 import type { KelasInfo } from "./tipe";
 
 export type TabKelas = "ringkasan" | "jadwal" | "materi" | "progress" | "anggota" | "pengaturan";
 
-const tabKelas: {
-  id: TabKelas;
-  label: string;
-  segmen: string;
-  ikon: typeof LayoutDashboard;
-}[] = [
-  { id: "ringkasan", label: "Ringkasan", segmen: "", ikon: LayoutDashboard },
-  { id: "jadwal", label: "Jadwal", segmen: "schedule", ikon: CalendarDays },
-  { id: "materi", label: "Materi", segmen: "materials", ikon: BookOpen },
-  { id: "progress", label: "Progress", segmen: "progress", ikon: ListChecks },
-  { id: "anggota", label: "Anggota", segmen: "members", ikon: Users },
-];
-
 /**
- * Rangka halaman kelas: navbar, hero map kelas (dengan dukungan tema F6),
- * penanda arsip, tab navigasi, dan isi.
+ * Rangka halaman kelas: hero map kelas (dengan dukungan tema F6),
+ * penanda arsip, tab navigasi, dan isi. Navbar global dipasang sekali di
+ * `(app)/layout.tsx`.
  */
 export function RangkaKelas({
   kelas,
   aktif,
-  pengguna,
   akses,
   isSuperadmin = false,
   children,
 }: {
   kelas: KelasInfo;
-  aktif: TabKelas;
-  pengguna?: PenggunaNavbar | null;
+  aktif?: TabKelas;
   akses?: AksesKelas | null;
   isSuperadmin?: boolean;
   children: React.ReactNode;
@@ -71,8 +44,6 @@ export function RangkaKelas({
       )}
       style={gayaTemaKelas(kelas.style)}
     >
-      <NavbarAplikasi aktif="kelas" isSuperadmin={isSuperadmin} pengguna={pengguna ?? null} />
-
       <header className="kelas-hero">
         {kelas.style?.bannerUrl ? (
           <div className="kelas-hero__banner">
@@ -199,53 +170,15 @@ export function RangkaKelas({
 
       <div className="kelas-navbar">
         <div className="container">
-          <nav className="kelas-nav" aria-label="Navigasi kelas">
-            {tabKelas.map((tab) => {
-              const Ikon = tab.ikon;
-              const tujuan = tab.segmen
-                ? `/classes/${kelas.id}/${tab.segmen}`
-                : `/classes/${kelas.id}`;
-              const dipilih = tab.id === aktif;
-
-              return (
-                <Link
-                  key={tab.id}
-                  href={tujuan}
-                  className={cn("kelas-nav__tautan", dipilih && "is-active")}
-                  aria-current={dipilih ? "page" : undefined}
-                >
-                  <Ikon size={16} aria-hidden="true" />
-                  {tab.label}
-                  {tab.id === "jadwal" ? (
-                    <span className="kelas-nav__jumlah">{kelas.jumlahJadwal}</span>
-                  ) : null}
-                  {tab.id === "materi" ? (
-                    <span className="kelas-nav__jumlah">{kelas.jumlahMateri}</span>
-                  ) : null}
-                  {tab.id === "progress" ? (
-                    <span className="kelas-nav__jumlah">{kelas.jumlahTugas}</span>
-                  ) : null}
-                  {tab.id === "anggota" ? (
-                    <span className="kelas-nav__jumlah">{kelas.jumlahAnggota}</span>
-                  ) : null}
-                </Link>
-              );
-            })}
-
-            {tampilPengaturan ? (
-              <Link
-                href={`/classes/${kelas.id}/settings`}
-                className={cn(
-                  "kelas-nav__tautan kelas-nav__tautan--kanan",
-                  aktif === "pengaturan" && "is-active",
-                )}
-                aria-current={aktif === "pengaturan" ? "page" : undefined}
-              >
-                <Settings size={16} aria-hidden="true" />
-                Pengaturan
-              </Link>
-            ) : null}
-          </nav>
+          <TabNavigasiKelas
+            kelasId={kelas.id}
+            aktif={aktif}
+            tampilPengaturan={tampilPengaturan}
+            jumlahJadwal={kelas.jumlahJadwal}
+            jumlahMateri={kelas.jumlahMateri}
+            jumlahTugas={kelas.jumlahTugas}
+            jumlahAnggota={kelas.jumlahAnggota}
+          />
         </div>
       </div>
 

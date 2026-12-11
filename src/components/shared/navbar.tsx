@@ -53,6 +53,8 @@ type NavbarProps = {
   aksiTambahan?: React.ReactNode;
   /** Identitas pengguna yang sedang login. Kosong berarti belum masuk. */
   pengguna?: PenggunaNavbar | null;
+  /** Tampilkan rangka chip profil seukuran aslinya saat sesi sedang dimuat. */
+  profilMemuat?: boolean;
   /** Tandai halaman profil sedang dibuka. */
   profilAktif?: boolean;
   className?: string;
@@ -109,6 +111,7 @@ export function Navbar({
   aksi,
   aksiTambahan,
   pengguna,
+  profilMemuat = false,
   profilAktif = false,
   className,
 }: NavbarProps) {
@@ -167,10 +170,15 @@ export function Navbar({
               href="/profile"
               className={cn("navbar__profil", profilAktif && "is-active")}
               aria-current={profilAktif ? "page" : undefined}
+              aria-label={`Profil ${pengguna.name}`}
+              title={pengguna.name}
             >
               <AvatarPengguna nama={pengguna.name} image={pengguna.image} ukuran={30} />
-              <span className="navbar__profil-nama">{pengguna.name}</span>
             </Link>
+          ) : profilMemuat ? (
+            <span className="navbar__profil navbar__profil--memuat" aria-hidden="true">
+              <span className="navbar__profil-avatar-rangka" />
+            </span>
           ) : null}
 
           {aksi ? (
