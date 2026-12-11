@@ -64,6 +64,12 @@ export const classes = mysqlTable(
       "classes_rejection_reason_length_check",
       sql`CHAR_LENGTH(${table.rejectionReason}) <= 500`,
     ),
+
+    // Batas anggota harus kosong (tanpa batas) atau sesuai rentang API (1-10.000).
+    check(
+      "classes_member_limit_check",
+      sql`${table.memberLimit} IS NULL OR (${table.memberLimit} >= 1 AND ${table.memberLimit} <= 10000)`,
+    ),
   ],
 );
 
@@ -143,6 +149,8 @@ export const classBans = mysqlTable(
 
     // Daftar blokir satu kelas, urut waktu diblokir.
     index("class_bans_class_created_idx").on(table.classId, table.createdAt),
+
+    check("class_bans_reason_length_check", sql`CHAR_LENGTH(${table.reason}) <= 500`),
   ],
 );
 

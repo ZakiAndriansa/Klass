@@ -14,5 +14,8 @@ Satu pengecualian yang disetujui Zaki: `0005_indeks_daftar.sql` disusun ulang se
 | `0006_jadwal_status_catatan` | Kolom `status` (offline, online, hybrid; bawaan offline) dan `note` (TEXT, maksimal 250 karakter) di tabel `schedules` |
 | `0007_warna_subkelas_jadwal_tanggal` | Kolom `color` (hex `#RRGGBB`, subkelas lama diberi warna bergiliran) di `subclasses`, kolom `date` (jadwal satu tanggal) di `schedules`, dan tabel baru `schedule_exceptions` (pengecualian satu pertemuan) |
 | `0008_progres_tugas` | Tabel `assignment_progress` untuk menyimpan status pengerjaan tugas tiap anggota (`todo`, `doing`, `done`) |
+| `0009_avatar_pengguna` | Tabel `user_avatars` untuk menyimpan berkas foto profil unggahan manual pengguna |
+| `0010_detail_profil` | Tabel `user_profiles` untuk menyimpan NIM dan bio pengguna |
+| `0011_pengaman_constraint` | Sepuluh constraint `CHECK` untuk rentang `member_limit`, konsistensi jam & tanggal `schedules`, panjang teks, serta ukuran & sumber berkas |
 
 Setelah `git pull` yang membawa migrasi baru, jalankan `npm run db:migrate`.

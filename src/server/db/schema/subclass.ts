@@ -58,6 +58,8 @@ export const subclasses = mysqlTable(
     index("subclasses_class_name_idx").on(table.classId, table.name),
 
     check("subclasses_color_check", sql`REGEXP_LIKE(${table.color}, '^#[0-9A-F]{6}$', 'c')`),
+
+    check("subclasses_description_length_check", sql`CHAR_LENGTH(${table.description}) <= 125`),
   ],
 );
 
@@ -155,6 +157,16 @@ export const materials = mysqlTable(
     index("materials_subclass_created_idx").on(table.subclassId, table.createdAt),
 
     index("materials_uploaded_by_idx").on(table.uploadedBy),
+
+    check(
+      "materials_source_check",
+      sql`${table.fileUrl} IS NOT NULL OR ${table.linkUrl} IS NOT NULL OR ${table.fileData} IS NOT NULL`,
+    ),
+
+    check(
+      "materials_file_size_check",
+      sql`(${table.fileSize} IS NULL OR ${table.fileSize} > 0) AND (${table.fileData} IS NULL OR (${table.fileSize} IS NOT NULL AND ${table.fileSize} <= 5242880))`,
+    ),
   ],
 );
 
@@ -208,6 +220,13 @@ export const schedules = mysqlTable(
     index("schedules_subclass_weekday_idx").on(table.subclassId, table.weekday, table.startTime),
 
     check("schedules_weekday_check", sql`${table.weekday} BETWEEN 1 AND 7`),
+
+    check("schedules_time_check", sql`${table.endTime} > ${table.startTime}`),
+
+    check(
+      "schedules_date_weekday_check",
+      sql`${table.date} IS NULL OR WEEKDAY(${table.date}) + 1 = ${table.weekday}`,
+    ),
 
     check("schedules_note_length_check", sql`CHAR_LENGTH(${table.note}) <= 250`),
   ],
@@ -325,6 +344,8 @@ export const assignments = mysqlTable(
     index("assignments_created_by_idx").on(table.createdBy),
 
     index("assignments_due_at_idx").on(table.dueAt),
+
+    check("assignments_description_length_check", sql`CHAR_LENGTH(${table.description}) <= 250`),
   ],
 );
 
