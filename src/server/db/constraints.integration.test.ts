@@ -2,11 +2,14 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/env", () => ({
-  env: {
-    DATABASE_URL: process.env.TEST_DATABASE_URL ?? "mysql://localhost/klass_test_skipped",
-  },
-}));
+vi.mock("@/env", async () => {
+  const { resolveTestDatabaseUrl } = await import("./test-db-safety");
+  return {
+    env: {
+      DATABASE_URL: resolveTestDatabaseUrl(process.env.TEST_DATABASE_URL),
+    },
+  };
+});
 
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
@@ -14,8 +17,10 @@ import { classBans, classes } from "@/server/db/schema/class";
 import { userAvatars, userProfiles } from "@/server/db/schema/profile";
 import { assignments, materials, schedules, subclasses } from "@/server/db/schema/subclass";
 
+import { assertSafeTestDatabaseUrl } from "./test-db-safety";
+
 const testDbUrl = process.env.TEST_DATABASE_URL;
-const jalankanDenganDb = testDbUrl ? describe : describe.skip;
+const jalankanDenganDb = testDbUrl !== undefined ? describe : describe.skip;
 
 function dapatkanErrorCode(galat: unknown): string | undefined {
   if (!galat || typeof galat !== "object") return undefined;
@@ -34,6 +39,7 @@ async function expectConstraintDitolak(aksi: Promise<unknown>) {
 }
 
 async function bersihkanData() {
+  assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
   await db.delete(assignments);
   await db.delete(schedules);
   await db.delete(materials);
@@ -47,6 +53,7 @@ async function bersihkanData() {
 
 jalankanDenganDb("pengaman CHECK constraint database (MySQL 8.4 nyata)", () => {
   beforeAll(async () => {
+    assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
     await migrate(db, { migrationsFolder: "./drizzle" });
   });
 
