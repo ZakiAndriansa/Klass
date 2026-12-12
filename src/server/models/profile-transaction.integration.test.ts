@@ -1,28 +1,34 @@
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/env", () => ({
-  env: {
-    DATABASE_URL: process.env.TEST_DATABASE_URL ?? "mysql://localhost/klass_test_skipped",
-  },
-}));
+vi.mock("@/env", async () => {
+  const { resolveTestDatabaseUrl } = await import("@/server/db/test-db-safety");
+  return {
+    env: {
+      DATABASE_URL: resolveTestDatabaseUrl(process.env.TEST_DATABASE_URL),
+    },
+  };
+});
 
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema/auth";
 import { userProfiles } from "@/server/db/schema/profile";
+import { assertSafeTestDatabaseUrl } from "@/server/db/test-db-safety";
 
 import { profileModel } from "./profile";
 
 const testDbUrl = process.env.TEST_DATABASE_URL;
-const jalankanDenganDb = testDbUrl ? describe : describe.skip;
+const jalankanDenganDb = testDbUrl !== undefined ? describe : describe.skip;
 
 async function bersihkanData() {
+  assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
   await db.delete(userProfiles);
   await db.delete(users);
 }
 
 jalankanDenganDb("transaksi update profil (MySQL 8.4 nyata)", () => {
   beforeAll(async () => {
+    assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
     await migrate(db, { migrationsFolder: "./drizzle" });
   });
 
