@@ -73,18 +73,7 @@ export const classes = mysqlTable(
   ],
 );
 
-export const classesRelations = relations(classes, ({ one, many }) => ({
-  creator: one(users, {
-    fields: [classes.createdBy],
-    references: [users.id],
-  }),
-
-  members: many(classMembers),
-
-  bans: many(classBans),
-
-  adminInvites: many(classAdminInvites),
-}));
+// `classesRelations` didefinisikan di `./relations` agar tidak memicu circular import dengan `./subclass`.
 
 export const classMembers = mysqlTable(
   "class_members",

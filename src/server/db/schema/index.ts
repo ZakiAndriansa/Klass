@@ -17,3 +17,10 @@ export * from "./class";
 export * from "./profile";
 export * from "./subclass";
 export * from "./website";
+// Re-export eksplisit menggantikan `usersRelations` dari `./auth` tanpa mengubah berkas Better Auth.
+export {
+  classesRelations,
+  userAvatarsRelations,
+  userProfilesRelations,
+  usersRelations,
+} from "./relations";

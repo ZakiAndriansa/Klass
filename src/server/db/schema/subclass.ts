@@ -219,6 +219,9 @@ export const schedules = mysqlTable(
     // Jadwal satu subkelas, urut hari lalu jam mulai.
     index("schedules_subclass_weekday_idx").on(table.subclassId, table.weekday, table.startTime),
 
+    // Kalender menyaring jadwal satu tanggal per subkelas (`date IS NULL` atau rentang `date`).
+    index("schedules_subclass_date_idx").on(table.subclassId, table.date),
+
     check("schedules_weekday_check", sql`${table.weekday} BETWEEN 1 AND 7`),
 
     check("schedules_time_check", sql`${table.endTime} > ${table.startTime}`),

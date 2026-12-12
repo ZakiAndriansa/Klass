@@ -1,0 +1,1 @@
+CREATE INDEX `schedules_subclass_date_idx` ON `schedules` (`subclass_id`,`date`);
