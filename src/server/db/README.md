@@ -36,6 +36,13 @@ Database lokal boleh dari Docker (`npm run db:up`, port 3307) atau dari Laragon 
 
 ## Data contoh pengembangan (`BE-F12`)
 
-Setelah `npm run db:migrate`, jalankan `npm run db:seed` untuk mengisi akun contoh (`/dev/login`), satu kelas contoh, dua subkelas, penugasan PJ, materi, jadwal, tugas, dan progres secara idempoten. Skrip menolak berjalan apabila `NODE_ENV=production` atau host `DATABASE_URL` bukan host lokal.
+Setelah `npm run db:migrate`, isi `ALLOW_DEV_SEED=true` di `.env` lokal lalu jalankan `npm run db:seed` untuk mengisi akun contoh (`/dev/login`), satu kelas contoh, dua subkelas, penugasan PJ, materi, jadwal, tugas, dan progres secara idempoten.
+
+Pengaman seed (`assertSafeForDevSeed`):
+
+1. Wajib ada `ALLOW_DEV_SEED=true` di `.env` lokal (bawaannya nonaktif).
+2. `NODE_ENV` harus `development` atau `test` (selalu ditolak saat `NODE_ENV=production` meskipun `ALLOW_DEV_SEED=true`).
+3. Host `DATABASE_URL` harus host lokal (`localhost`, `127.0.0.1`, `::1`, atau `db`).
+4. **Jangan pernah mengisi `ALLOW_DEV_SEED` di konfigurasi server** (`beta.klass.my.id` maupun `klass.my.id`).
 
 Skill: `klass-db`.

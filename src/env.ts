@@ -33,6 +33,10 @@ const skemaEnv = z.object({
     .string()
     .regex(/^(https:\/\/|mailto:)/, "VAPID_SUBJECT harus diawali https:// atau mailto:")
     .default("https://klass.my.id"),
+
+  // Izin eksplisit untuk menjalankan `npm run db:seed` di lingkungan lokal.
+  // Bawaannya tidak aktif; jangan pernah diisi di server (beta.klass.my.id dan klass.my.id).
+  ALLOW_DEV_SEED: z.string().optional(),
 });
 
 const hasil = skemaEnv.safeParse(process.env);

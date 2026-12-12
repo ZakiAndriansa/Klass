@@ -33,13 +33,39 @@ function kodeUndanganAcak() {
   return kode;
 }
 
+export type DevSeedSafetyOptions = {
+  databaseUrl?: string;
+  nodeEnv?: string;
+  allowDevSeed?: string;
+};
+
 /**
  * Pengaman berlapis agar data contoh BE-F12 tidak pernah dijalankan pada database
- * produksi atau database jarak jauh (`beta.klass.my.id` / `klass.my.id`).
+ * produksi, server (`beta.klass.my.id` / `klass.my.id`), atau tanpa izin eksplisit.
  */
-export function assertSafeForDevSeed(databaseUrl = env.DATABASE_URL, nodeEnv = env.NODE_ENV): void {
+export function assertSafeForDevSeed(opsi?: DevSeedSafetyOptions): void {
+  const databaseUrl = opsi ? opsi.databaseUrl : env.DATABASE_URL;
+  const nodeEnv = opsi ? opsi.nodeEnv : env.NODE_ENV;
+  const allowDevSeed = opsi ? opsi.allowDevSeed : env.ALLOW_DEV_SEED;
+
   if (nodeEnv === "production" || process.env.NODE_ENV === "production") {
     throw new Error("Seed data contoh dilarang dijalankan di lingkungan produksi.");
+  }
+
+  if (allowDevSeed !== "true") {
+    throw new Error(
+      "Seed data contoh ditolak: setel ALLOW_DEV_SEED=true secara eksplisit di lingkungan pengembangan lokal.",
+    );
+  }
+
+  if (nodeEnv !== "development" && nodeEnv !== "test") {
+    throw new Error(
+      "Seed data contoh hanya boleh dijalankan saat NODE_ENV bernilai development atau test.",
+    );
+  }
+
+  if (typeof databaseUrl !== "string" || databaseUrl.trim() === "") {
+    throw new Error("DATABASE_URL tidak valid untuk menjalankan seed data contoh.");
   }
 
   let parsed: URL;
