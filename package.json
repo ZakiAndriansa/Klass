@@ -20,6 +20,7 @@
     "db:down": "docker compose down",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx --conditions=react-server src/server/db/seed-dev-cli.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

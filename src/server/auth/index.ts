@@ -8,4 +8,4 @@ import "server-only";
  */
 export { getAuth, authHandler, type Session } from "./config";
 export { getSession, signOut, requireAuth } from "./session";
-export { DEV_ACCOUNTS, findDevAccount, signInDevAccount } from "./dev-accounts";
+export { DEV_ACCOUNTS, findDevAccount, prepareDevAccounts, signInDevAccount } from "./dev-accounts";

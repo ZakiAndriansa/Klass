@@ -84,31 +84,56 @@ export function findDevAccount(id: string): DevAccountDto | undefined {
   return DEV_ACCOUNTS.find((akun) => akun.id === id);
 }
 
-/** Memasukkan akun contoh ke tabel `users` bila belum ada. Aman dipanggil berulang. */
+/**
+ * Memastikan baris `users` dan `accounts` milik akun contoh tersedia tanpa
+ * menimpa data yang sudah diubah. Aman dipanggil berulang kali.
+ */
 async function prepareDevAccount(akun: DevAccountDto): Promise<void> {
-  const [ada] = await db.select({ id: users.id }).from(users).where(eq(users.id, akun.id)).limit(1);
-  if (ada) return;
+  const accountRowId = `${akun.id}-akun`;
+  const [adaUser] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, akun.id))
+    .limit(1);
+  const [adaAkun] = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.id, accountRowId))
+    .limit(1);
 
-  const kataSandi = await hashPassword(DEV_PASSWORD);
+  if (adaUser && adaAkun) return;
+
+  const kataSandi = adaAkun ? null : await hashPassword(DEV_PASSWORD);
 
   await db.transaction(async (tx) => {
-    await tx.insert(users).values({
-      id: akun.id,
-      name: akun.name,
-      email: akun.email,
-      emailVerified: true,
-      isSuperadmin: akun.role === "superadmin",
-    });
+    if (!adaUser) {
+      await tx.insert(users).values({
+        id: akun.id,
+        name: akun.name,
+        email: akun.email,
+        emailVerified: true,
+        isSuperadmin: akun.role === "superadmin",
+      });
+    }
 
-    // Better Auth menyimpan kata sandi di tabel `accounts` dengan penyedia `credential`.
-    await tx.insert(accounts).values({
-      id: `${akun.id}-akun`,
-      userId: akun.id,
-      accountId: akun.id,
-      providerId: "credential",
-      password: kataSandi,
-    });
+    if (!adaAkun && kataSandi) {
+      // Better Auth menyimpan kata sandi di tabel `accounts` dengan penyedia `credential`.
+      await tx.insert(accounts).values({
+        id: accountRowId,
+        userId: akun.id,
+        accountId: akun.id,
+        providerId: "credential",
+        password: kataSandi,
+      });
+    }
   });
+}
+
+/** Menyiapkan seluruh akun contoh ke database secara idempoten. */
+export async function prepareDevAccounts(): Promise<void> {
+  for (const akun of DEV_ACCOUNTS) {
+    await prepareDevAccount(akun);
+  }
 }
 
 /** Masuk sebagai akun contoh: membuat sesi dan memasang cookie-nya. */
