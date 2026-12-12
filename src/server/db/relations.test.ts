@@ -2,11 +2,14 @@ import { createTableRelationsHelpers, eq, extractTablesRelationalConfig } from "
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/env", () => ({
-  env: {
-    DATABASE_URL: process.env.TEST_DATABASE_URL ?? "mysql://localhost/klass_test_skipped",
-  },
-}));
+vi.mock("@/env", async () => {
+  const { resolveTestDatabaseUrl } = await import("./test-db-safety");
+  return {
+    env: {
+      DATABASE_URL: resolveTestDatabaseUrl(process.env.TEST_DATABASE_URL),
+    },
+  };
+});
 
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
@@ -14,6 +17,8 @@ import { users } from "@/server/db/schema/auth";
 import { classes } from "@/server/db/schema/class";
 import { userAvatars, userProfiles } from "@/server/db/schema/profile";
 import { schedules, subclasses } from "@/server/db/schema/subclass";
+
+import { assertSafeTestDatabaseUrl } from "./test-db-safety";
 
 describe("relasi schema Drizzle", () => {
   it("mendaftarkan seluruh relasi yang sebelumnya belum lengkap tanpa konflik", () => {
@@ -43,9 +48,10 @@ describe("relasi schema Drizzle", () => {
 });
 
 const testDbUrl = process.env.TEST_DATABASE_URL;
-const jalankanDenganDb = testDbUrl ? describe : describe.skip;
+const jalankanDenganDb = testDbUrl !== undefined ? describe : describe.skip;
 
 async function bersihkanData() {
+  assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
   await db.delete(schedules);
   await db.delete(subclasses);
   await db.delete(classes);
@@ -56,6 +62,7 @@ async function bersihkanData() {
 
 jalankanDenganDb("relasi Drizzle dan indeks jadwal kalender (MySQL 8.4 nyata)", () => {
   beforeAll(async () => {
+    assertSafeTestDatabaseUrl(process.env.TEST_DATABASE_URL);
     await migrate(db, { migrationsFolder: "./drizzle" });
   });
 
