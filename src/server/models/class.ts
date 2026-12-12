@@ -56,6 +56,13 @@ async function readPendingRequest(transaksi: Transaction, id: string) {
   return kelas;
 }
 
+function ensureValidMemberLimit(memberLimit: number | null | undefined) {
+  if (memberLimit === undefined || memberLimit === null) return;
+  if (!Number.isSafeInteger(memberLimit) || memberLimit < 1 || memberLimit > 10_000) {
+    throw new ValidationError("Batas anggota harus bilangan bulat antara 1 dan 10.000.");
+  }
+}
+
 export const classModel = {
   async findById(id: string): Promise<ClassRow | null> {
     return readClassById(db, id);
@@ -63,6 +70,7 @@ export const classModel = {
 
   /** Kode undangan selalu dibuat di sini, termasuk untuk kelas yang terdaftar. */
   async create({ name, createdBy, isListed, memberLimit }: CreateClassData): Promise<ClassRow> {
+    ensureValidMemberLimit(memberLimit);
     return db.transaction(async (transaksi) => {
       const [hasil] = await withFreshInviteCode((inviteCode) =>
         transaksi
@@ -187,6 +195,7 @@ export const classModel = {
     { name, isListed, memberLimit, style, regenerateInviteCode }: ClassSettings,
     { allowArchived = false }: { allowArchived?: boolean } = {},
   ) {
+    ensureValidMemberLimit(memberLimit);
     return db.transaction(async (transaksi) => {
       const kelas = await (allowArchived ? lockClass : lockEditableClass)(transaksi, id);
       if (!kelas) return null;

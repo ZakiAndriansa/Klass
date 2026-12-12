@@ -112,6 +112,44 @@ describe("subclassModel", () => {
     expect(executedSql().at(-1)).toBe("rollback");
   });
 
+  it("menolak pembuatan subkelas bila PJ awal lebih dari 2 orang sebelum menjalankan SQL", async () => {
+    await expect(
+      subclassModel.create({ classId: "kelas", name: "Basis Data" }, ["pj-1", "pj-2", "pj-3"]),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: "PJ awal maksimal 2 orang.",
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("mengizinkan pembuatan subkelas dengan tepat 2 PJ awal", async () => {
+    queueResults(
+      writeResult,
+      readResult(kelas),
+      countResult(0),
+      writeResult,
+      countResult(2),
+      writeResult,
+      readResult(subkelas),
+      writeResult,
+    );
+
+    await expect(
+      subclassModel.create({ classId: "kelas", name: "Basis Data" }, ["pj-1", "pj-2"]),
+    ).resolves.toMatchObject({ id: "subkelas" });
+    expect(executedSql().at(-1)).toBe("commit");
+  });
+
+  it("menolak deskripsi subkelas lebih dari 125 karakter sebelum menjalankan SQL", async () => {
+    await expect(
+      subclassModel.create({ classId: "kelas", name: "Basis Data", description: "x".repeat(126) }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      subclassModel.update("kelas", "subkelas", { description: "x".repeat(126) }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(query).not.toHaveBeenCalled();
+  });
+
   it("membatalkan pembuatan subkelas jika PJ awal berasal dari luar kelas", async () => {
     queueResults(
       writeResult,

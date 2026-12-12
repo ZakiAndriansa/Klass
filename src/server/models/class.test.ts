@@ -455,4 +455,17 @@ describe("classModel", () => {
       status: 409,
     });
   });
+
+  it.each([0, -5, 10_001, 2.5])(
+    "menolak memberLimit tidak valid (%s) pada create dan updateSettings sebelum SQL",
+    async (memberLimit) => {
+      await expect(classModel.create({ ...dataKelas, memberLimit })).rejects.toThrow(
+        ValidationError,
+      );
+      await expect(classModel.updateSettings(idKelas, { memberLimit })).rejects.toThrow(
+        ValidationError,
+      );
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
 });
