@@ -1,0 +1,10 @@
+ALTER TABLE `class_bans` ADD CONSTRAINT `class_bans_reason_length_check` CHECK (CHAR_LENGTH(`class_bans`.`reason`) <= 500);--> statement-breakpoint
+ALTER TABLE `classes` ADD CONSTRAINT `classes_member_limit_check` CHECK (`classes`.`member_limit` IS NULL OR (`classes`.`member_limit` >= 1 AND `classes`.`member_limit` <= 10000));--> statement-breakpoint
+ALTER TABLE `user_avatars` ADD CONSTRAINT `user_avatars_file_size_check` CHECK (`user_avatars`.`file_size` > 0 AND `user_avatars`.`file_size` <= 2097152);--> statement-breakpoint
+ALTER TABLE `user_profiles` ADD CONSTRAINT `user_profiles_bio_length_check` CHECK (CHAR_LENGTH(`user_profiles`.`bio`) <= 280);--> statement-breakpoint
+ALTER TABLE `assignments` ADD CONSTRAINT `assignments_description_length_check` CHECK (CHAR_LENGTH(`assignments`.`description`) <= 250);--> statement-breakpoint
+ALTER TABLE `materials` ADD CONSTRAINT `materials_source_check` CHECK (`materials`.`file_url` IS NOT NULL OR `materials`.`link_url` IS NOT NULL OR `materials`.`file_data` IS NOT NULL);--> statement-breakpoint
+ALTER TABLE `materials` ADD CONSTRAINT `materials_file_size_check` CHECK ((`materials`.`file_size` IS NULL OR `materials`.`file_size` > 0) AND (`materials`.`file_data` IS NULL OR (`materials`.`file_size` IS NOT NULL AND `materials`.`file_size` <= 5242880)));--> statement-breakpoint
+ALTER TABLE `schedules` ADD CONSTRAINT `schedules_time_check` CHECK (`schedules`.`end_time` > `schedules`.`start_time`);--> statement-breakpoint
+ALTER TABLE `schedules` ADD CONSTRAINT `schedules_date_weekday_check` CHECK (`schedules`.`date` IS NULL OR WEEKDAY(`schedules`.`date`) + 1 = `schedules`.`weekday`);--> statement-breakpoint
+ALTER TABLE `subclasses` ADD CONSTRAINT `subclasses_description_length_check` CHECK (CHAR_LENGTH(`subclasses`.`description`) <= 125);
