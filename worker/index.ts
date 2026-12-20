@@ -1,8 +1,8 @@
 /**
- * Worker pengingat tugas (F10). Pemilik: Zaki.
+ * Worker pengingat tugas dan jadwal (F10). Pemilik: Zaki.
  *
- * Program terpisah dari aplikasi web. Setiap menit memanggil `sendDueReminders()`,
- * yang mengirim web push untuk pengingat yang sudah waktunya.
+ * Program terpisah dari aplikasi web. Setiap menit memanggil `sendDueReminders()` (tugas)
+ * dan `sendScheduleReminders()` (30 menit sebelum kelas) untuk mengirim web push.
  *
  * Jalankan: `npm run worker` (di laptop berdampingan dengan `npm run dev`).
  * Berhenti: Ctrl+C. Putaran yang sedang berjalan diselesaikan dulu.
@@ -25,6 +25,7 @@ function waktu() {
 
 async function main() {
   const { sendDueReminders } = await import("@/server/jobs/send-reminders");
+  const { sendScheduleReminders } = await import("@/server/jobs/send-schedule-reminders");
 
   async function putaran() {
     try {
@@ -46,6 +47,19 @@ async function main() {
     } catch (galat) {
       // Misalnya database sedang mati. Worker tetap hidup dan mencoba lagi menit berikutnya.
       console.error(`[${waktu()}] Putaran pengingat gagal:`, galat);
+    }
+
+    // Dipisah dari pengingat tugas, supaya kegagalan salah satunya tidak menahan yang lain.
+    try {
+      const hasil = await sendScheduleReminders();
+      if (hasil.meetings > 0) {
+        console.log(
+          `[${waktu()}] ${hasil.meetings} pengingat jadwal: ${hasil.sent} terkirim, ` +
+            `${hasil.failed} gagal, ${hasil.expired} langganan mati dihapus.`,
+        );
+      }
+    } catch (galat) {
+      console.error(`[${waktu()}] Putaran pengingat jadwal gagal:`, galat);
     }
 
     if (!berhenti) pengatur = setTimeout(jalankan, JEDA_MS);

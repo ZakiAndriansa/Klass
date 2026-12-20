@@ -2,7 +2,9 @@ import "server-only";
 
 import { assignmentModel } from "@/server/models/assignment";
 import { pushSubscriptionModel } from "@/server/models/push-subscription";
-import { isPushEnabled, sendPush, type PushMessage, type PushResult } from "@/server/push";
+import { isPushEnabled, type PushMessage } from "@/server/push";
+
+import { deliver } from "./deliver";
 
 /**
  * Mengirim pengingat tenggat tugas lewat web push (F10). Pemilik: Zaki.
@@ -41,8 +43,6 @@ const UKURAN_BATCH = 50;
 // Pengaman supaya satu putaran tidak berjalan tanpa akhir; sisanya diambil putaran berikutnya.
 const BATCH_MAKS = 20;
 const PANJANG_JUDUL_MAKS = 80;
-// Kelas besar bisa punya ratusan perangkat; jangan membuka ratusan koneksi sekaligus.
-const KIRIM_BERSAMAAN = 20;
 
 // Tanggal dan jam diformat terpisah, karena gabungannya memberi koma ganda ("11 Des, 21.00").
 const formatTanggal = new Intl.DateTimeFormat("id-ID", {
@@ -74,26 +74,6 @@ export function buildReminderMessage(baris: DueReminder): PushMessage {
   };
 }
 
-type Recipient = Awaited<ReturnType<typeof pushSubscriptionModel.listForReminder>>[number];
-
-/** Mengirim ke satu perangkat. Tidak pernah melempar galat, supaya perangkat lain tetap dikirimi. */
-async function sendToRecipient(
-  langganan: Recipient,
-  pesan: PushMessage,
-  ttlDetik: number,
-): Promise<PushResult> {
-  const status = await sendPush(langganan, pesan, ttlDetik);
-  if (status !== "expired") return status;
-
-  try {
-    await pushSubscriptionModel.removeExpired(langganan.id);
-  } catch (galat) {
-    // Tidak fatal: langganan ini dicoba dihapus lagi saat pengingat berikutnya.
-    console.error("Gagal menghapus langganan push yang mati:", galat);
-  }
-  return "expired";
-}
-
 async function sendOne(baris: DueReminder, sekarang: Date, ringkasan: ReminderRunSummary) {
   const sisaMs = baris.assignment.dueAt.getTime() - sekarang.getTime();
   if (sisaMs <= 0) {
@@ -112,13 +92,10 @@ async function sendOne(baris: DueReminder, sekarang: Date, ringkasan: ReminderRu
   // Notifikasi tidak berguna setelah tenggat lewat, jadi TTL tidak melebihi sisa waktu.
   const ttlDetik = sisaMs / 1000;
 
-  for (let awal = 0; awal < penerima.length; awal += KIRIM_BERSAMAAN) {
-    const kelompok = penerima.slice(awal, awal + KIRIM_BERSAMAAN);
-    const hasil = await Promise.all(
-      kelompok.map((langganan) => sendToRecipient(langganan, pesan, ttlDetik)),
-    );
-    for (const status of hasil) ringkasan[status] += 1;
-  }
+  const jumlah = await deliver(penerima, pesan, ttlDetik);
+  ringkasan.sent += jumlah.sent;
+  ringkasan.expired += jumlah.expired;
+  ringkasan.failed += jumlah.failed;
 }
 
 /**

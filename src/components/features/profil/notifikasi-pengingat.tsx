@@ -14,7 +14,7 @@ import {
 } from "@/lib/push";
 
 /**
- * Pengaturan notifikasi pengingat tugas (web push) di buku profil. Pemilik: Aqil.
+ * Pengaturan notifikasi pengingat tugas dan jadwal (web push) di buku profil. Pemilik: Aqil.
  *
  * Keadaan yang ditampilkan mengikuti tabel di `docs/panduan-frontend-notifikasi.md`.
  * Izin hanya diminta dari klik tombol, karena iOS menolak permintaan tanpa klik.
@@ -63,7 +63,7 @@ export function NotifikasiPengingat() {
 
   return (
     <div className="profil-notifikasi">
-      <p className="profil-notifikasi__judul">Notifikasi pengingat tugas</p>
+      <p className="profil-notifikasi__judul">Notifikasi tugas dan jadwal</p>
 
       {status === "perlu-home-screen" ? (
         <Alert
@@ -92,7 +92,8 @@ export function NotifikasiPengingat() {
       {status === "aktif" ? (
         <div className="profil-notifikasi__baris">
           <p className="profil-notifikasi__catatan">
-            Notifikasi aktif di perangkat ini. Pengingat dikirim sesuai jadwal yang diatur PJ.
+            Notifikasi aktif di perangkat ini. Pengingat tugas mengikuti pengaturan PJ, pengingat
+            jadwal dikirim 30 menit sebelum kelas mulai.
           </p>
           <TombolKertas
             variant="secondary"
@@ -113,7 +114,7 @@ export function NotifikasiPengingat() {
       {status === "belum-aktif" ? (
         <div className="profil-notifikasi__baris">
           <p className="profil-notifikasi__catatan">
-            Terima pengingat tenggat tugas di perangkat ini.
+            Terima pengingat tenggat tugas dan jadwal kelas di perangkat ini.
           </p>
           <TombolKertas
             variant="primary"

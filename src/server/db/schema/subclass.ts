@@ -234,6 +234,35 @@ export const schedulesRelations = relations(schedules, ({ one, many }) => ({
     references: [subclasses.id],
   }),
   exceptions: many(scheduleExceptions),
+  reminders: many(scheduleReminders),
+}));
+
+/**
+ * Pengingat pertemuan yang sudah dikirim worker. Kunci utamanya membuat satu pertemuan
+ * hanya bisa diklaim sekali; pertemuan yang dipindah ke waktu lain dihitung baru.
+ */
+export const scheduleReminders = mysqlTable(
+  "schedule_reminders",
+  {
+    scheduleId: varchar("schedule_id", { length: 36 })
+      .notNull()
+      .references(() => schedules.id, {
+        onDelete: "cascade",
+      }),
+
+    // Waktu mulai pertemuan yang diingatkan, dalam UTC.
+    startsAt: timestamp("starts_at").notNull(),
+
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.scheduleId, table.startsAt] })],
+);
+
+export const scheduleRemindersRelations = relations(scheduleReminders, ({ one }) => ({
+  schedule: one(schedules, {
+    fields: [scheduleReminders.scheduleId],
+    references: [schedules.id],
+  }),
 }));
 
 /**

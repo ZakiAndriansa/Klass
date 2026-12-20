@@ -3,7 +3,7 @@ import type { PushPublicKeyDto, PushSubscriptionDto } from "@/types/api/push-sub
 import { api } from "./api-client";
 
 /**
- * Langganan notifikasi pengingat tugas (web push, F10) dari browser. Pemilik: Aqil.
+ * Langganan notifikasi pengingat tugas dan jadwal (web push, F10) dari browser. Pemilik: Aqil.
  *
  * Hanya dipakai di Client Component. Alur lengkapnya di `docs/panduan-frontend-notifikasi.md`.
  * Semua panggilan API memakai `alihkanSaat401: false`, supaya kegagalan notifikasi tidak
