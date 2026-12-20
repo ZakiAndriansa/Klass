@@ -102,6 +102,24 @@ export const pushSubscriptionModel = {
       .orderBy(asc(pushSubscriptions.userId), asc(pushSubscriptions.id));
   },
 
+  /** Langganan push semua anggota kelas, untuk pengingat jadwal. Berisi kunci push, khusus worker. */
+  listForSchedule(classId: string) {
+    return db
+      .select({
+        id: pushSubscriptions.id,
+        userId: pushSubscriptions.userId,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .innerJoin(
+        classMembers,
+        and(eq(classMembers.userId, pushSubscriptions.userId), eq(classMembers.classId, classId)),
+      )
+      .orderBy(asc(pushSubscriptions.userId), asc(pushSubscriptions.id));
+  },
+
   /** Menghapus langganan yang dilaporkan mati oleh layanan push (404 atau 410). Khusus worker. */
   async removeExpired(id: string) {
     const [hasil] = await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, id));

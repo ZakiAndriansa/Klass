@@ -14,7 +14,7 @@ import {
 } from "@/lib/push";
 
 /**
- * Popup ajakan mengaktifkan notifikasi pengingat tugas. Pemilik: Aqil.
+ * Popup ajakan mengaktifkan notifikasi pengingat tugas dan jadwal. Pemilik: Aqil.
  *
  * Dipasang sekali di layout area login (`src/app/(app)/layout.tsx`), jadi muncul saat
  * pengguna pertama kali membuka dasbor, kelas, atau profil setelah login.
@@ -156,8 +156,9 @@ export function AjakanNotifikasi() {
         </p>
       ) : (
         <p>
-          Dapatkan pengingat sebelum tenggat tugas kelasmu, langsung di perangkat ini. Pengingat
-          dikirim sesuai jadwal yang diatur PJ dan berhenti setelah tugas kamu tandai selesai.
+          Dapatkan pengingat tenggat tugas dan jadwal kelas, langsung di perangkat ini. Pengingat
+          tugas berhenti setelah kamu tandai selesai, dan pengingat jadwal datang 30 menit sebelum
+          kelas mulai.
         </p>
       )}
       {galat ? <Alert varian="error" judul="Belum aktif" pesan={galat} /> : null}

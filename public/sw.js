@@ -1,6 +1,6 @@
 // Service worker Klass. Pemilik: Aqil.
 //
-// Sengaja tanpa cache offline: service worker ini hanya untuk notifikasi pengingat tugas,
+// Sengaja tanpa cache offline: service worker ini hanya untuk notifikasi pengingat tugas dan jadwal,
 // supaya tidak ada halaman lama yang tersangkut di HP pengguna.
 //
 // Isi pesan dari server (tipe `PushMessage` di `src/server/push/index.ts`):
@@ -28,7 +28,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(pesan.title || "Klass", {
       body: pesan.body || "Ada pengingat baru di Klass.",
-      tag: pesan.tag, // pengingat H-3 dan H-1 tugas yang sama saling menggantikan
+      tag: pesan.tag, // pengingat tugas atau jadwal yang sama saling menggantikan
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       data: { url: pesan.url || "/dashboard" },

@@ -2,7 +2,13 @@ import "server-only";
 import { and, asc, between, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/server/db";
-import { scheduleExceptions, schedules, subclasses } from "@/server/db/schema/subclass";
+import { classes } from "@/server/db/schema/class";
+import {
+  scheduleExceptions,
+  scheduleReminders,
+  schedules,
+  subclasses,
+} from "@/server/db/schema/subclass";
 import { ValidationError } from "@/server/http/errors";
 import { weekdayOf } from "@/types/api/schedule";
 
@@ -74,6 +80,33 @@ async function readException(koneksi: Koneksi, scheduleId: string, originalDate:
     .where(exceptionFilter(scheduleId, originalDate))
     .limit(1);
   return pengecualian ?? null;
+}
+
+/** Pengecualian jadwal mingguan yang tanggal asli atau tanggal barunya di dalam rentang. */
+async function listExceptionsInRange(
+  daftarJadwal: (typeof schedules.$inferSelect)[],
+  from: string,
+  to: string,
+) {
+  const idJadwalMingguan = daftarJadwal.filter((j) => j.date === null).map(({ id }) => id);
+  if (idJadwalMingguan.length === 0) return [];
+  return db
+    .select()
+    .from(scheduleExceptions)
+    .where(
+      and(
+        inArray(scheduleExceptions.scheduleId, idJadwalMingguan),
+        or(
+          between(scheduleExceptions.originalDate, from, to),
+          between(scheduleExceptions.date, from, to),
+        ),
+      ),
+    );
+}
+
+/** Tanggal `YYYY-MM-DD` menurut WIB (UTC+7, tanpa waktu musim panas). */
+function jakartaDate(waktu: Date) {
+  return new Date(waktu.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 async function listSchedules(filter: SQL, halaman: Pagination) {
@@ -296,21 +329,7 @@ export const scheduleModel = {
         ),
       );
 
-    const idJadwalMingguan = daftarJadwal.filter((j) => j.date === null).map(({ id }) => id);
-    const exceptions = idJadwalMingguan.length
-      ? await db
-          .select()
-          .from(scheduleExceptions)
-          .where(
-            and(
-              inArray(scheduleExceptions.scheduleId, idJadwalMingguan),
-              or(
-                between(scheduleExceptions.originalDate, from, to),
-                between(scheduleExceptions.date, from, to),
-              ),
-            ),
-          )
-      : [];
+    const exceptions = await listExceptionsInRange(daftarJadwal, from, to);
 
     return expandCalendar({
       from,
@@ -319,5 +338,87 @@ export const scheduleModel = {
       schedules: daftarJadwal,
       exceptions,
     });
+  },
+
+  /**
+   * Pertemuan kelas aktif yang mulai setelah `dari` sampai `sampai` dan belum diingatkan.
+   * Pertemuan yang ditiadakan tidak ikut, dan yang dipindah memakai waktu barunya.
+   */
+  async listUpcoming(dari: Date, sampai: Date) {
+    const tanggalDari = jakartaDate(dari);
+    const tanggalSampai = jakartaDate(sampai);
+    const dipindahKeRentang = db
+      .select({ id: scheduleExceptions.scheduleId })
+      .from(scheduleExceptions)
+      .where(between(scheduleExceptions.date, tanggalDari, tanggalSampai));
+    const baris = await db
+      .select({
+        jadwal: schedules,
+        subkelas: {
+          id: subclasses.id,
+          name: subclasses.name,
+          color: subclasses.color,
+          classId: subclasses.classId,
+        },
+      })
+      .from(schedules)
+      .innerJoin(subclasses, eq(schedules.subclassId, subclasses.id))
+      .innerJoin(classes, eq(subclasses.classId, classes.id))
+      .where(
+        and(
+          eq(classes.status, "active"),
+          or(
+            between(schedules.date, tanggalDari, tanggalSampai),
+            and(
+              isNull(schedules.date),
+              inArray(schedules.weekday, [weekdayOf(tanggalDari), weekdayOf(tanggalSampai)]),
+            ),
+            inArray(schedules.id, dipindahKeRentang),
+          ),
+        ),
+      );
+    if (baris.length === 0) return [];
+
+    const daftarJadwal = baris.map(({ jadwal }) => jadwal);
+    const subkelasMenurutId = new Map(baris.map(({ subkelas }) => [subkelas.id, subkelas]));
+    const pertemuan = expandCalendar({
+      from: tanggalDari,
+      to: tanggalSampai,
+      subclasses: [...subkelasMenurutId.values()],
+      schedules: daftarJadwal,
+      exceptions: await listExceptionsInRange(daftarJadwal, tanggalDari, tanggalSampai),
+    }).flatMap((p) => {
+      const startsAt = new Date(`${p.date}T${p.startTime}+07:00`);
+      const subkelas = subkelasMenurutId.get(p.subclassId);
+      if (!subkelas || p.cancelled || startsAt <= dari || startsAt > sampai) return [];
+      return [{ ...p, classId: subkelas.classId, startsAt }];
+    });
+    if (pertemuan.length === 0) return [];
+
+    const terkirim = await db
+      .select({ scheduleId: scheduleReminders.scheduleId, startsAt: scheduleReminders.startsAt })
+      .from(scheduleReminders)
+      .where(
+        and(
+          inArray(
+            scheduleReminders.scheduleId,
+            pertemuan.map(({ scheduleId }) => scheduleId),
+          ),
+          between(scheduleReminders.startsAt, dari, sampai),
+        ),
+      );
+    const kunci = (p: { scheduleId: string; startsAt: Date }) =>
+      `${p.scheduleId}:${p.startsAt.getTime()}`;
+    const sudahDikirim = new Set(terkirim.map(kunci));
+    return pertemuan.filter((p) => !sudahDikirim.has(kunci(p)));
+  },
+
+  /**
+   * Klaim pengingat satu pertemuan sebelum dikirim. Hanya satu pemanggil yang mendapat `true`.
+   * `INSERT IGNORE` juga memberi `false` bila jadwalnya baru saja dihapus.
+   */
+  async claimReminder(scheduleId: string, startsAt: Date) {
+    const [hasil] = await db.insert(scheduleReminders).ignore().values({ scheduleId, startsAt });
+    return hasil.affectedRows > 0;
   },
 };

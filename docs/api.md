@@ -1447,7 +1447,7 @@ Mengambil rekap progres tugas seluruh anggota aktif di satu kelas (query opsiona
 
 ### Langganan notifikasi (F10)
 
-Cara memakai semua endpoint ini di frontend (service worker, tombol aktifkan) ada di `docs/panduan-frontend-notifikasi.md`. Pengingatnya dikirim worker (`worker/README.md`).
+Cara memakai semua endpoint ini di frontend (service worker, tombol aktifkan) ada di `docs/panduan-frontend-notifikasi.md`. Pengingatnya dikirim worker (`npm run worker`): pengingat tugas ke anggota yang belum menandai tugasnya selesai, dan pengingat jadwal ke semua anggota kelas 30 menit sebelum pertemuan mulai. Pertemuan yang ditiadakan tidak diingatkan, dan yang dipindah mengikuti waktu barunya.
 
 `GET /api/v1/push-subscriptions/public-key`
 
